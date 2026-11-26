@@ -113,6 +113,14 @@ export function BomWorkList({
     { id: "all", label: "ทั้งหมด", count: counts.all },
   ];
 
+  // Coverage of the current scope, in three buckets that add up to the total.
+  const coverage = {
+    ready: all.filter(isComplete).length,
+    draft: all.filter((r) => !isComplete(r) && r.bom !== "none" && r.workflow !== "none").length,
+    missing: all.filter((r) => r.bom === "none" || r.workflow === "none").length,
+  };
+  const scopeLabel = scope === "products" ? "สินค้า" : "วัตถุดิบภายใน";
+
   function open(row: WorkRow) {
     setTab(isComplete(row) ? "diagram" : "versions");
     setOpenId(row.id);
@@ -144,15 +152,29 @@ export function BomWorkList({
               </button>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" onClick={() => onCreate("product")}>
-              <Plus className="size-4" aria-hidden="true" /> สร้างสินค้า
-            </Button>
-            <Button type="button" variant="outline" onClick={() => onCreate("material")}>
-              <Plus className="size-4" aria-hidden="true" /> สร้างวัตถุดิบภายใน
-            </Button>
-          </div>
+          <Button type="button" onClick={() => onCreate(scope === "products" ? "product" : "material")}>
+            <Plus className="size-4" aria-hidden="true" />
+            {scope === "products" ? "สร้างสินค้าครบชุด" : "สร้าง BOM วัตถุดิบภายใน"}
+          </Button>
         </div>
+        {all.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <div
+              className="flex h-2 overflow-hidden rounded-full bg-surface-2"
+              role="img"
+              aria-label={`${scopeLabel} ${all.length} รายการ: พร้อมผลิต ${coverage.ready}, มีร่างรอเปิดใช้ ${coverage.draft}, ยังขาด BOM หรือ Workflow ${coverage.missing}`}
+            >
+              <span className="bg-success" style={{ width: `${(coverage.ready / all.length) * 100}%` }} />
+              <span className="bg-warning" style={{ width: `${(coverage.draft / all.length) * 100}%` }} />
+              <span className="bg-danger" style={{ width: `${(coverage.missing / all.length) * 100}%` }} />
+            </div>
+            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-fg-secondary" aria-hidden="true">
+              <li className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-success" />พร้อมผลิต <span className="font-semibold tabular-nums text-fg">{coverage.ready}</span></li>
+              <li className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-warning" />มีร่างรอเปิดใช้ <span className="font-semibold tabular-nums text-fg">{coverage.draft}</span></li>
+              <li className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-danger" />ยังขาด BOM หรือ Workflow <span className="font-semibold tabular-nums text-fg">{coverage.missing}</span></li>
+            </ul>
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div role="group" aria-label="กรองตามความครบถ้วน" className="flex flex-wrap gap-2">
             {filters.map((f) => (
@@ -187,30 +209,56 @@ export function BomWorkList({
       </div>
 
       {shown.length === 0 ? (
-        <p className="px-4 py-12 text-center text-sm text-fg-muted">
-          {filter === "incomplete" && !q ? "ทุกรายการครบแล้ว 🎉" : "ไม่พบรายการ"}
-        </p>
+        filter === "incomplete" && !q && all.length > 0 ? (
+          <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
+            <CheckCircle2 className="size-8 text-success" aria-hidden="true" />
+            <p className="text-sm font-medium text-fg">{scopeLabel}ทุกรายการมี BOM และ Workflow ที่เปิดใช้แล้ว</p>
+            <Button type="button" size="sm" variant="link" onClick={() => setFilter("all")}>
+              ดูทั้งหมด {all.length} รายการ
+            </Button>
+          </div>
+        ) : (
+          <p className="px-4 py-12 text-center text-sm text-fg-muted">
+            {all.length === 0 ? `ยังไม่มี${scopeLabel}ที่ใช้งาน` : "ไม่พบรายการที่ตรงกับคำค้นหรือตัวกรอง"}
+          </p>
+        )
       ) : (
-        <ul className="divide-y divide-border">
-          {shown.map((row) => {
-            const complete = isComplete(row);
-            return (
-              <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-surface-2/50">
-                <div className="min-w-0 flex-1 basis-56">
-                  <p className="truncate text-sm font-semibold text-fg">{row.code}</p>
-                  <p className="truncate text-xs text-fg-muted">{row.name}</p>
+        <div role="table" aria-label={`${scopeLabel}และสถานะ BOM / Workflow`}>
+          <div role="rowgroup" className="hidden border-b border-border bg-surface-2 sm:block">
+            <div role="row" className="grid grid-cols-[minmax(0,1fr)_10rem_10rem_7rem] gap-4 px-4 py-2 text-xs font-semibold text-fg-secondary">
+              <span role="columnheader">รายการ</span>
+              <span role="columnheader">BOM</span>
+              <span role="columnheader">Workflow</span>
+              <span role="columnheader" className="sr-only">การทำงาน</span>
+            </div>
+          </div>
+          <div role="rowgroup" className="divide-y divide-border">
+            {shown.map((row) => {
+              const complete = isComplete(row);
+              return (
+                <div
+                  key={row.id}
+                  role="row"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-surface-2/50 sm:grid sm:grid-cols-[minmax(0,1fr)_10rem_10rem_7rem]"
+                >
+                  {/* Phone: code + action on the first line, the two chips on the second. */}
+                  <div role="cell" className="order-1 min-w-0 flex-1 sm:order-none">
+                    <p className="truncate font-mono text-[13px] font-semibold text-fg">{row.code}</p>
+                    <p className="truncate text-xs text-fg-muted">{row.name}</p>
+                  </div>
+                  <span aria-hidden="true" className="order-3 basis-full sm:hidden" />
+                  <div role="cell" className="order-4 sm:order-none"><PartChip name="BOM" state={row.bom} /></div>
+                  <div role="cell" className="order-5 sm:order-none"><PartChip name="Workflow" state={row.workflow} /></div>
+                  <div role="cell" className="order-2 shrink-0 sm:order-none">
+                    <Button type="button" size="sm" variant={complete ? "secondary" : "primary"} className="w-full" onClick={() => open(row)}>
+                      {complete ? "เปิดดู" : "ทำให้ครบ"}
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <PartChip name="BOM" state={row.bom} />
-                  <PartChip name="Workflow" state={row.workflow} />
-                </div>
-                <Button type="button" size="sm" variant={complete ? "outline" : "primary"} className="w-24" onClick={() => open(row)}>
-                  {complete ? "เปิดดู" : "ทำให้ครบ"}
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
+              );
+            })}
+          </div>
+        </div>
       )}
 
       {filtered.length > PAGE_SIZE && (

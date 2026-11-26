@@ -193,7 +193,7 @@ function buildPrintContent(summary: MaterialTraceabilitySummary, items: Material
   const others = items.filter((r) => r.transactionType !== "RECEIVE" && r.transactionType !== "ISSUE");
   const kpi = (label: string, value: string | number) =>
     `<div style="border:1px solid #E2E8F0;border-radius:6px;padding:6px 10px;">
-      <div style="font-size:9.5px;color:#64748B;">${label}</div>
+      <div style="font-size:9.5px;color:#5B6B80;">${label}</div>
       <div style="font-size:14px;font-weight:600;">${htmlEscape(value)}</div>
     </div>`;
 

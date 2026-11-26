@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Boxes, Package, Check, ChevronLeft, ChevronRight, CheckCircle2, Loader2, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
+import { Boxes, Package, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CheckCircle2, Loader2, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -21,8 +21,9 @@ import type { BomOverview } from "@/lib/api/bom-overview";
 import type { ProductLookupItem, ProductLookups } from "@/lib/api/products";
 import type { SetupDraftRecord, SetupDraftSummary, SetupOverview } from "@/lib/api/setup-wizard";
 import { emptyMaterial, emptyOwnerMaterial, ownerInfo, isNewMaterialRef, newMaterialKey, newMaterialRef, SETUP_STEPS, stepLabels, visibleSteps, emptySetupData, nextRowKey, resetRowKeys, setupDraftTitle, validateSetupStep, type SetupData, type SetupMaterialData } from "@/lib/setup-wizard";
-import { Field, SourceSwitch, CodeFeedback, StepHeading, Notice, ReviewRow } from "./wizard-ui";
+import { Field, FieldGroup, SourceSwitch, CodeFeedback, StepHeading, Notice, ReviewRow } from "./wizard-ui";
 import { StepRail, ExistingMaterialList, MaterialCard, ExistingInternalCard, ImageField, ModeChooser } from "./wizard-sections";
+import { SetupSummary, type SummarySection } from "./setup-summary";
 
 export type ManageCan = Record<"products" | "materials", { bom: boolean; workflow: boolean }>;
 
@@ -129,8 +130,9 @@ export function SetupWizardClient({ materialLookups, productLookups, products, m
   const ownerSourceValue = data.ownerSource ?? "existing";
   const canBom = materialMode ? can.materialBom : can.bom;
   const canWorkflow = materialMode ? can.materialWorkflow : can.workflow;
-  const hasInternalMaterial = data.materialsEnabled && data.materials.some((m) => m.locationType === "internal");
   const materialCan = { materialBom: can.materialBom, materialWorkflow: can.materialWorkflow };
+  /** BOM and Workflow are always activated on create; only drafts if the account cannot activate. */
+  const activateNow = can.activateBom && can.activateWorkflow;
   const stepErrors = SETUP_STEPS.map((_, i) => (i < 4 ? validateSetupStep(i, data, materialCan) : null));
   const done = SETUP_STEPS.map((_, i) => i < 4 && visible.indexOf(i) !== -1 && visible.indexOf(i) < visible.indexOf(step) && stepErrors[i] === null);
 
@@ -272,8 +274,11 @@ export function SetupWizardClient({ materialLookups, productLookups, products, m
       setRunning(false);
       return;
     }
-    const result = await runSetupAction(data);
-    const nextData = { ...data, created: result.created };
+    // No draft versions from this page: BOM and Workflow are activated as they are
+    // created (overrides `activate` saved in older drafts).
+    const runData = { ...data, activate: activateNow };
+    const result = await runSetupAction(runData);
+    const nextData = { ...runData, created: result.created };
     setData(nextData);
     if (result.status === "success") {
       if (draftRef) await deleteSetupDraftAction(draftRef.id);
@@ -356,12 +361,73 @@ export function SetupWizardClient({ materialLookups, productLookups, products, m
 
   const locked = running;
   const isLast = step === SETUP_STEPS.length - 1;
+  const onSaveStep = step === 2 || step === 3;
+  // The review step is no longer part of the flow (Workflow saves directly); it only
+  // shows for an older draft that was saved on it.
+  const railSteps = step === 4 ? visible : visible.filter((i) => i !== 4);
 
-  const position = visible.indexOf(step) + 1;
+  const position = railSteps.indexOf(step) + 1;
+
+  // Live summary of what will be created, built from the same state the form edits.
+  const materialLabel = (id: string) =>
+    newMaterialOptions.find((o) => o.id === id)?.label.replace(/ \(ใหม่\)$/, "") ??
+    materials.find((m) => m.id === id)?.code ??
+    "—";
+  const unitLabel = (id: string) => unitOptions.find((o) => o.id === id)?.label.split(" · ").pop() ?? "";
+  const sectionState = (i: number, created: boolean, skipped: boolean): SummarySection["state"] =>
+    created ? "created" : skipped ? "skipped" : stepErrors[i] === null ? "done" : attempted ? "error" : "todo";
+  const owner = ownerInfo(data);
+  const summarySections: SummarySection[] = visible
+    .filter((i) => i < 4)
+    .map((i): SummarySection => {
+      if (i === 0) {
+        return {
+          step: 0,
+          title: labels[0],
+          state: sectionState(0, data.materialsEnabled && data.materials.length > 0 && data.materials.every((m) => data.created.materialIds?.[m.key]), !data.materialsEnabled),
+          lines: data.materialsEnabled ? data.materials.map((m) => (m.code.trim() ? `${m.code.trim()} · ${m.name.trim() || "—"}${m.source === "existing" ? " (ที่มีอยู่)" : ""}` : "วัสดุใหม่ (ยังไม่กรอกรหัส)")) : [],
+          empty: "ไม่สร้างวัสดุใหม่ ใช้วัสดุที่มีอยู่",
+        };
+      }
+      if (i === 1) {
+        const line = materialMode
+          ? owner ? `${owner.code} · ${owner.name}${owner.isNew ? " (สร้างใหม่)" : ""}` : ""
+          : data.product.code.trim() ? `${data.product.code.trim()} · ${data.product.name.trim() || "—"}${data.product.source === "existing" ? " (ที่มีอยู่)" : " (ใหม่)"}` : "";
+        return {
+          step: 1,
+          title: labels[1],
+          state: sectionState(1, materialMode ? !!(data.created.bomId || data.created.workflowId) : !!data.created.productId, false),
+          lines: line ? [line] : [],
+          empty: materialMode ? "ยังไม่ได้เลือกวัสดุภายใน" : "ยังไม่ได้กรอกสินค้า",
+        };
+      }
+      if (i === 2) {
+        return {
+          step: 2,
+          title: "BOM",
+          state: sectionState(2, !!data.created.bomId, !data.bomEnabled),
+          lines: data.bomEnabled
+            ? data.bomRows.filter((r) => r.materialId).map((r) => `${materialLabel(r.materialId)} × ${r.quantity || "?"} ${unitLabel(r.unitId)}`.trim())
+            : [],
+          empty: data.bomEnabled ? "ยังไม่มีวัตถุดิบ" : "ข้าม ทำภายหลัง",
+        };
+      }
+      return {
+        step: 3,
+        title: "Workflow",
+        state: sectionState(3, !!data.created.workflowId, !data.workflowEnabled),
+        lines: data.workflowEnabled
+          ? data.workflowRows.filter((r) => r.processStepId).map((r) => stepOptions.find((o) => o.id === r.processStepId)?.label ?? "—")
+          : [],
+        empty: data.workflowEnabled ? "ยังไม่มีขั้นตอน" : "ข้าม ทำภายหลัง",
+        ordered: true,
+      };
+    });
+
   return (
     <div className="flex flex-col gap-4">
-      <StepRail current={step} done={done} visible={visible} labels={labels} onSelect={goToStep} />
-      <div className="grid items-start gap-4">
+      <StepRail current={step} done={done} visible={railSteps} labels={labels} onSelect={goToStep} />
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
 
       <div className="min-w-0 rounded-lg border border-border bg-surface">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-xl border-b border-border px-5 py-3">
@@ -374,7 +440,7 @@ export function SetupWizardClient({ materialLookups, productLookups, products, m
                 {mode === "material" ? "BOM + Workflow ของวัสดุ" : "สร้างสินค้าครบชุด"}
                 {draftRef && <Badge variant="primary">ร่าง</Badge>}
               </p>
-              <p className="text-xs text-fg-muted">ขั้นตอนที่ {position} จาก {visible.length}</p>
+              <p className="text-xs text-fg-muted">ขั้นตอนที่ {position} จาก {railSteps.length}</p>
             </div>
           </div>
           <Button type="button" size="sm" variant="ghost" disabled={locked} onClick={() => setData((d) => ({ ...d, mode: undefined }))}>
@@ -496,7 +562,7 @@ export function SetupWizardClient({ materialLookups, productLookups, products, m
                   onChange={(source) => setData((d) => ({ ...d, ownerSource: source, ownerNew: source === "new" ? d.ownerNew ?? emptyOwnerMaterial() : d.ownerNew }))}
                   options={[
                     { value: "existing", title: "เลือกจากวัสดุภายในที่มีอยู่", desc: "ใช้วัสดุเดิม แล้วเพิ่ม BOM / Workflow ให้" },
-                    { value: "new", title: "สร้างวัสดุภายในใหม่", desc: "กรอกข้อมูลวัสดุใหม่ (Location Type ภายใน)" },
+                    { value: "new", title: "สร้างวัสดุภายในใหม่", desc: "กรอกข้อมูลวัสดุใหม่ (ที่ตั้งวัสดุ: ภายใน)" },
                   ]}
                 />
               )}
@@ -521,7 +587,7 @@ export function SetupWizardClient({ materialLookups, productLookups, products, m
                   />
                 )
               ) : internalCatalog.length === 0 ? (
-                <Notice>ยังไม่มีวัสดุที่ Location Type เป็นภายใน — เลือก “สร้างวัสดุภายในใหม่” หรือเพิ่ม/แก้ไขที่ทะเบียนวัสดุก่อน</Notice>
+                <Notice>ยังไม่มีวัสดุที่ตั้งวัสดุเป็นภายใน — เลือก “สร้างวัสดุภายในใหม่” หรือเพิ่ม/แก้ไขที่ทะเบียนวัสดุก่อน</Notice>
               ) : (
                 <div className="flex flex-col gap-3">
                   <Field label="วัสดุภายใน" htmlFor="sw-owner" required hint="ค้นหาด้วยรหัสหรือชื่อ (ไม่รวม Pipe/Sheet/Coil)">
@@ -587,7 +653,8 @@ export function SetupWizardClient({ materialLookups, productLookups, products, m
               ) : !can.product ? (
                 <Notice>บัญชีของคุณไม่มีสิทธิ์สร้างสินค้า (PRODUCTS_CREATE)</Notice>
               ) : (
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="flex flex-col divide-y divide-border">
+                <FieldGroup title="ข้อมูลสินค้า" first>
                   <Field label="รหัสสินค้า" htmlFor="sw-p-code" required>
                     <Input id="sw-p-code" maxLength={50} value={data.product.code} aria-invalid={productCodeState.status === "duplicate"} aria-describedby={productCodeState.status === "idle" ? undefined : "sw-p-code-status"} onChange={(e) => patchProduct({ code: e.target.value })} />
                     <CodeFeedback id="sw-p-code-status" state={productCodeState} label="รหัสสินค้า" />
@@ -601,6 +668,17 @@ export function SetupWizardClient({ materialLookups, productLookups, products, m
                   <Field label="ประเภทสินค้า" required>
                     <MasterDataSelect options={productOptions(productLookups.productTypes)} value={data.product.productTypeId} onValueChange={(v) => patchProduct({ productTypeId: v })} placeholder="เลือกประเภท" href="/master-data/product-types" resourceLabel="ประเภทสินค้า" />
                   </Field>
+                  <div className="sm:col-span-2">
+                    <ImageField
+                      id="sw-p-image"
+                      label="รูปภาพสินค้า (ไม่บังคับ)"
+                      path={data.product.imagePath}
+                      onChange={(imagePath) => patchProduct({ imagePath })}
+                      upload={uploadProductImageAction}
+                    />
+                  </div>
+                </FieldGroup>
+                <FieldGroup title="ลูกค้าและการผลิต" desc="ใช้กำหนดว่าผลิตให้ใคร ที่ไหน และส่งอย่างไร">
                   <Field label="รุ่น" required>
                     <MasterDataSelect options={productOptions(productLookups.productModels)} value={data.product.modelId} onValueChange={(v) => patchProduct({ modelId: v })} placeholder="เลือกรุ่น" href="/master-data/product-models" resourceLabel="รุ่น" />
                   </Field>
@@ -619,6 +697,8 @@ export function SetupWizardClient({ materialLookups, productLookups, products, m
                   <Field label="สายการผลิต" required>
                     <MasterDataSelect options={productOptions(productLookups.processLines)} value={data.product.processLineId} onValueChange={(v) => patchProduct({ processLineId: v })} placeholder="เลือกสายการผลิต" href="/master-data/process-lines" resourceLabel="สายการผลิต" />
                   </Field>
+                </FieldGroup>
+                <FieldGroup title="การบรรจุ" desc="ไม่บังคับ แก้ภายหลังได้ที่ทะเบียนสินค้า" columns={3}>
                   <Field label="จำนวนต่อแพ็ก" htmlFor="sw-p-pack">
                     <Input id="sw-p-pack" type="number" min={1} value={data.product.packing} onChange={(e) => patchProduct({ packing: e.target.value })} />
                   </Field>
@@ -628,15 +708,7 @@ export function SetupWizardClient({ materialLookups, productLookups, products, m
                   <Field label="มาตราส่วน" htmlFor="sw-p-scale">
                     <Input id="sw-p-scale" maxLength={50} value={data.product.scale} onChange={(e) => patchProduct({ scale: e.target.value })} />
                   </Field>
-                  <div className="sm:col-span-2">
-                    <ImageField
-                      id="sw-p-image"
-                      label="รูปภาพสินค้า (ไม่บังคับ)"
-                      path={data.product.imagePath}
-                      onChange={(imagePath) => patchProduct({ imagePath })}
-                      upload={uploadProductImageAction}
-                    />
-                  </div>
+                </FieldGroup>
                 </div>
               )}
             </div>
@@ -778,8 +850,8 @@ export function SetupWizardClient({ materialLookups, productLookups, products, m
                                   </td>
                                   <td className="px-2 py-2">
                                     <div className="flex justify-end gap-1">
-                                      <Button type="button" size="icon" variant="ghost" aria-label="เลื่อนขึ้น" disabled={index === 0} onClick={() => move(-1)}>↑</Button>
-                                      <Button type="button" size="icon" variant="ghost" aria-label="เลื่อนลง" disabled={index === data.workflowRows.length - 1} onClick={() => move(1)}>↓</Button>
+                                      <Button type="button" size="icon" variant="ghost" aria-label="เลื่อนขึ้น" disabled={index === 0} onClick={() => move(-1)}><ChevronUp className="size-4" aria-hidden="true" /></Button>
+                                      <Button type="button" size="icon" variant="ghost" aria-label="เลื่อนลง" disabled={index === data.workflowRows.length - 1} onClick={() => move(1)}><ChevronDown className="size-4" aria-hidden="true" /></Button>
                                       <Button type="button" size="icon" variant="ghost" aria-label="ลบขั้นตอน" onClick={() => setData((d) => ({ ...d, workflowRows: d.workflowRows.filter((r) => r.key !== row.key) }))}>
                                         <Trash2 className="size-4" aria-hidden="true" />
                                       </Button>
@@ -827,39 +899,36 @@ export function SetupWizardClient({ materialLookups, productLookups, products, m
                 <ReviewRow label="BOM" status={data.created.bomId ? "created" : data.bomEnabled ? "todo" : "skip"} value={data.bomEnabled ? `${data.bomRows.length} รายการ` : "ข้าม"} />
                 <ReviewRow label="Workflow" status={data.created.workflowId ? "created" : data.workflowEnabled ? "todo" : "skip"} value={data.workflowEnabled ? `${data.workflowRows.length} ขั้นตอน` : "ข้าม"} />
               </dl>
-              {(data.bomEnabled || data.workflowEnabled || hasInternalMaterial) && (
-                <label className="flex items-center gap-2 text-sm text-fg">
-                  <Checkbox
-                    checked={data.activate && can.activateBom && can.activateWorkflow}
-                    disabled={!can.activateBom || !can.activateWorkflow}
-                    onCheckedChange={(v) => setData((d) => ({ ...d, activate: v === true }))}
-                  />
-                  เปิดใช้งาน BOM และ Workflow ทันที (ไม่เลือก = เก็บเป็นฉบับร่าง)
-                </label>
-              )}
-              {problem && <Notice tone="danger">{problem}</Notice>}
             </div>
           )}
         </fieldset>
+        {problem && <div className="px-5 pb-4"><Notice tone="danger">{problem}</Notice></div>}
 
         <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-b-xl border-t border-border bg-surface-2 px-5 py-4 shadow-[0_-4px_12px_-8px_rgb(0_0_0/0.25)]">
           <Button type="button" variant="outline" disabled={step === visible[0] || locked} onClick={() => goToStep(visible[Math.max(0, visible.indexOf(step) - 1)])}>
             <ChevronLeft className="size-4" aria-hidden="true" /> ย้อนกลับ
           </Button>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="ghost" disabled={savingDraft || locked} onClick={() => void persistDraft(data, step)}>
-              {savingDraft ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Save className="size-4" aria-hidden="true" />} บันทึกร่าง
-            </Button>
-            {!isLast && (step === 2 || step === 3) && (
-              <Button type="button" variant="outline" disabled={locked} onClick={() => void handleRun()}>
-                {running ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />} บันทึกทันที
+            {/* BOM and Workflow save straight away (activated), so no draft button there. */}
+            {!onSaveStep && (
+              <Button type="button" variant="ghost" disabled={savingDraft || locked} onClick={() => void persistDraft(data, step)}>
+                {savingDraft ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Save className="size-4" aria-hidden="true" />} บันทึกร่าง
               </Button>
             )}
-            {isLast ? (
+            {isLast || step === 3 ? (
               <Button type="button" disabled={locked} onClick={() => void handleRun()}>
                 {running ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}
-                {Object.keys(data.created).length > 0 ? "สร้างส่วนที่เหลือ" : "สร้างทั้งหมด"}
+                {Object.keys(data.created).length > 0 ? "บันทึกส่วนที่เหลือ" : "บันทึก"}
               </Button>
+            ) : step === 2 ? (
+              <>
+                <Button type="button" variant="outline" disabled={locked} onClick={() => void handleRun()}>
+                  {running ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />} บันทึก
+                </Button>
+                <Button type="button" disabled={checking || locked} onClick={() => void goNext()}>
+                  ถัดไป <ChevronRight className="size-4" aria-hidden="true" />
+                </Button>
+              </>
             ) : (
               <Button type="button" disabled={checking} onClick={() => void goNext()}>
                 ถัดไป <ChevronRight className="size-4" aria-hidden="true" />
@@ -868,6 +937,15 @@ export function SetupWizardClient({ materialLookups, productLookups, products, m
           </div>
         </div>
       </div>
+
+      <SetupSummary
+        title={materialMode ? "BOM + Workflow ของวัสดุ" : "สินค้าครบชุดที่จะสร้าง"}
+        sections={summarySections}
+        current={step}
+        activate={activateNow}
+        onGo={goToStep}
+        running={running}
+      />
       </div>
 
       <ConfirmDialog

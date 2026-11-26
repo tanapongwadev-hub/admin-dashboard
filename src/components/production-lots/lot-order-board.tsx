@@ -352,14 +352,14 @@ export function LotOrderBoard({
                         )}
                         {i > 0 && (
                           <Button
-                            size="icon"
+                            size="sm"
                             variant="ghost"
-                            className="ml-auto size-7"
-                            title={`QR ส่งต่อที่เข้า ${step.code}`}
+                            className="ml-auto h-7"
                             aria-label={`QR ส่งต่อที่เข้า ${step.code}`}
                             onClick={() => open({ kind: "tags", lineId: line.id, step })}
                           >
-                            <QrCode className="size-4" />
+                            <QrCode className="size-4" aria-hidden />
+                            QR ส่งต่อ
                           </Button>
                         )}
                         {isReceiving && (
@@ -516,14 +516,14 @@ export function LotOrderBoard({
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="shrink-0 px-2"
-                              aria-label={`ปิดยอดค้างที่ ${step.code}`}
-                              title="ปิดยอดค้าง (ชิ้นงานที่จะไม่ผลิตต่อ)"
+                              className="shrink-0 text-danger-fg hover:bg-danger-soft hover:text-danger-fg sm:order-first sm:mr-auto"
+                              aria-label={`ปิดยอดค้างที่ ${step.code} (ชิ้นงานที่จะไม่ผลิตต่อ)`}
                               onClick={() =>
                                 open({ kind: "close", lineId: line.id, step })
                               }
                             >
-                              <Ban className="size-4" />
+                              <Ban className="size-4" aria-hidden />
+                              ปิดยอดค้าง
                             </Button>
                           )}
                         </footer>

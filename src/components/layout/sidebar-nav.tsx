@@ -120,7 +120,12 @@ function MenuTreeItem({
   const href = node.path ? menuHref(node.path) : undefined;
   const hasChildren = node.children.some((child) => child.menuType !== "BUTTON");
   const isOpen = overrides[node.id] ?? autoOpenIds.has(node.id);
-  const active = node.id === activeId;
+  // A parent's own page (e.g. คลังวัสดุ → /materials) is reached through a
+  // "ภาพรวม" child row, so the parent row itself is never the active link.
+  const ownPageActive = node.id === activeId;
+  const active = ownPageActive && !hasChildren;
+  // Expanded sidebar: a row with children toggles from anywhere on the row.
+  const togglesOnly = hasChildren && !collapsed;
   const topLevel = depth === 0;
   const emphasized = active || (topLevel && hasChildren && isOpen);
 
@@ -134,6 +139,12 @@ function MenuTreeItem({
         <Icon className={cn("size-[18px] shrink-0 transition-colors", iconTone(active, emphasized))} strokeWidth={1.75} />
       ) : null}
       {!collapsed && <span className="min-w-0 flex-1 truncate text-left">{node.name}</span>}
+      {togglesOnly && (
+        <ChevronRight
+          className={cn("mr-1 size-3.5 shrink-0 text-fg-muted transition-transform duration-200 group-hover:text-fg", isOpen && "rotate-90")}
+          aria-hidden="true"
+        />
+      )}
     </>
   );
 
@@ -150,7 +161,7 @@ function MenuTreeItem({
             (to anchor the indent guide rail), but with the new bg-primary-soft
             tint a left bar on every active row is the unmistakable cue. */}
         {active && <span className={activeAccentBar} aria-hidden="true" />}
-        {href ? (
+        {href && !togglesOnly ? (
           <Link
             href={href}
             onClick={() => {
@@ -158,7 +169,9 @@ function MenuTreeItem({
               onNavigate?.();
             }}
             aria-label={collapsed ? node.name : undefined}
-            title={collapsed ? node.name : undefined}
+            // Full name on hover: expanded rows truncate at the fixed width.
+            title={node.name}
+            aria-current={active ? "page" : undefined}
             className={rowClasses}
           >
             {rowInner}
@@ -169,29 +182,33 @@ function MenuTreeItem({
             onClick={() => onToggle(node.id, isOpen)}
             aria-expanded={hasChildren ? isOpen : undefined}
             aria-label={collapsed ? node.name : undefined}
-            title={collapsed ? node.name : undefined}
+            title={node.name}
             className={rowClasses}
           >
             {rowInner}
           </button>
         )}
-        {hasChildren && !collapsed && (
-          <button
-            type="button"
-            onClick={() => onToggle(node.id, isOpen)}
-            aria-expanded={isOpen}
-            aria-label={isOpen ? "ยุบ" : "ขยาย"}
-            className={cn(
-              "flex size-6 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-              active ? "text-primary-fg/80 hover:bg-white/15 hover:text-primary-fg" : "text-fg-muted hover:bg-surface hover:text-fg"
-            )}
-          >
-            <ChevronRight className={cn("h-3.5 w-3.5 transition-transform duration-200", isOpen && "rotate-90")} />
-          </button>
-        )}
       </div>
       {hasChildren && !collapsed && isOpen && (
         <div className="relative ml-[1.55rem] mt-0.5 flex flex-col gap-0.5 border-l border-border pl-3">
+          {/* The parent's own page, now that the parent row only toggles. */}
+          {href && (
+            <div className={cn(rowBase, rowTone(ownPageActive), "pr-0.5")}>
+              {ownPageActive && <span className={activeAccentBar} aria-hidden="true" />}
+              <Link
+                href={href}
+                onClick={() => {
+                  onSelect(node.id);
+                  onNavigate?.();
+                }}
+                title={`ภาพรวม ${node.name}`}
+                aria-current={ownPageActive ? "page" : undefined}
+                className="flex min-h-8 min-w-0 flex-1 items-center gap-2 py-1 pl-2.5 pr-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <span className="min-w-0 flex-1 truncate text-left">ภาพรวม</span>
+              </Link>
+            </div>
+          )}
           {node.children.map((child) => (
             <MenuTreeItem
               key={child.id}
@@ -213,6 +230,15 @@ function MenuTreeItem({
 }
 
 const EMPTY_OVERRIDES: Record<string, boolean> = {};
+
+const OVERVIEW_PATHS = new Set(["/dashboard", "/menu-hub", "/scan"]);
+
+function sectionOf(node: ResolvedMenuNode): "overview" | "work" | "help" {
+  const path = node.path ? menuHref(node.path) : "";
+  if (OVERVIEW_PATHS.has(path)) return "overview";
+  if (path === "/manuals" || path.startsWith("/manuals/")) return "help";
+  return "work";
+}
 
 export function SidebarNav({
   collapsed,
@@ -251,30 +277,49 @@ export function SidebarNav({
     });
   }
 
+  // Three visual groups, decided by the menu's path so no backend change is
+  // needed; any new top-level menu lands in "งาน".
+  const groups = [
+    { id: "overview", label: "ภาพรวม", items: items.filter((m) => sectionOf(m) === "overview") },
+    { id: "work", label: "งาน", items: items.filter((m) => sectionOf(m) === "work") },
+    { id: "help", label: "ช่วยเหลือ", items: items.filter((m) => sectionOf(m) === "help") },
+  ].filter((group) => group.items.length > 0);
+
+  const renderItem = (item: ResolvedMenuNode) => (
+    <MenuTreeItem
+      key={item.id}
+      node={item}
+      depth={0}
+      collapsed={collapsed}
+      activeId={activeId}
+      onSelect={setClickedId}
+      autoOpenIds={autoOpenIds}
+      overrides={overrides}
+      onToggle={toggle}
+      onNavigate={onNavigate}
+    />
+  );
+
   return (
-    <nav className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-2.5 py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <div className="flex flex-col gap-0.5">
-        {!collapsed && (
-          <p className="mb-2 px-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-fg-muted">พื้นที่ทำงาน</p>
-        )}
-        {items.length === 0 && !collapsed && (
-          <p className="px-2.5 py-1 text-xs text-fg-muted">ไม่มีรายการเมนูสำหรับสิทธิ์การใช้งานของคุณ</p>
-        )}
-        {items.map((item) => (
-          <MenuTreeItem
-            key={item.id}
-            node={item}
-            depth={0}
-            collapsed={collapsed}
-            activeId={activeId}
-            onSelect={setClickedId}
-            autoOpenIds={autoOpenIds}
-            overrides={overrides}
-            onToggle={toggle}
-            onNavigate={onNavigate}
-          />
-        ))}
-      </div>
+    <nav aria-label="เมนูหลัก" className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-2.5 py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {items.length === 0 && !collapsed && (
+        <p className="px-2.5 py-1 text-xs text-fg-muted">ไม่มีรายการเมนูสำหรับสิทธิ์การใช้งานของคุณ</p>
+      )}
+      {groups.map((group) => (
+        <section
+          key={group.id}
+          aria-label={group.label}
+          // Help stays at the bottom of the sidebar when there is room.
+          className={cn("flex flex-col gap-0.5", group.id === "help" && "mt-auto")}
+        >
+          {collapsed ? (
+            group !== groups[0] && <span className="mx-3 mb-2 h-px bg-border" aria-hidden="true" />
+          ) : (
+            <p className="mb-1.5 px-2.5 text-xs font-medium text-fg-muted" aria-hidden="true">{group.label}</p>
+          )}
+          {group.items.map(renderItem)}
+        </section>
+      ))}
     </nav>
   );
 }

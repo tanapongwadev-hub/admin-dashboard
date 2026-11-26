@@ -100,7 +100,9 @@ export interface MaterialReceivingLookupMaterial {
   processingMaterialId?: string | null;
   /** Owns a Material BOM: received only from closing production, never manually. */
   hasBom?: boolean;
-  /** Internal Location Type or owns a BOM: stock comes only from production into store. */
+  /** Output of processing a PIPE/SHEET/COIL source: received only via processing. */
+  processedOutput?: boolean;
+  /** Internal, owns a BOM, or a processed output: never received manually. */
   productionOnly?: boolean;
   id: string;
   code: string;

@@ -108,8 +108,7 @@ function StockHealth({ summary, canViewMaterials }: { summary: MaterialInventory
         <div className="p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-5">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Stock health rail</p>
-              <h2 className="mt-2 text-xl font-semibold text-fg">ความพร้อมของวัตถุดิบ</h2>
+              <h2 className="text-xl font-semibold text-fg">ความพร้อมของวัตถุดิบ</h2>
               <p className="mt-1 text-sm text-fg-muted">วัดจากวัสดุที่เปิดใช้งานเทียบกับ Minimum Stock</p>
             </div>
             <div className="text-right">

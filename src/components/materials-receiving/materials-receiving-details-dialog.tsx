@@ -118,13 +118,13 @@ export function MaterialsReceivingDetailsDialog({
                     ยอดคงเหลือทั้งหมด
                   </span>
                   <div className="mt-1.5 flex items-baseline gap-2">
-                    <span className="text-[34px] font-bold leading-none tracking-[-0.025em] tabular-nums text-fg">
+                    <span className="text-[2rem] font-bold leading-none tracking-[-0.025em] tabular-nums text-fg">
                       {formatNumber(totalRemaining)}
                     </span>
                     <span className="text-sm font-medium text-fg-muted">/ {formatNumber(totalInitial)}</span>
                   </div>
                 </div>
-                <Badge variant={overallTone.badgeVariant} style={{ fontSize: "11px" }}>
+                <Badge variant={overallTone.badgeVariant}>
                   {overallTone.label}
                 </Badge>
               </div>

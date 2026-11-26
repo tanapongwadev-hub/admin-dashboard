@@ -159,6 +159,12 @@ export interface MaterialProcessingTrace {
   performedBy: string;
 }
 
+/** A file attached to a receiving or disbursement document (served under /uploads). */
+export interface TraceAttachment {
+  url: string;
+  name: string;
+}
+
 export interface MainQrTrace {
   processingHistory?: MaterialProcessingTrace[];
   qrLevel: "MAIN";
@@ -181,6 +187,7 @@ export interface MainQrTrace {
     confirmedAt: string | null;
     createdBy: string | null;
     createdAt: string;
+    attachments?: TraceAttachment[];
   };
   packages: MainQrPackage[];
   movements: MovementSummary[];
@@ -237,6 +244,8 @@ export interface DisbursementTrace {
     cancelledBy: string | null;
     cancelledAt: string | null;
     cancelReason: string | null;
+    attachments?: TraceAttachment[];
+    issueReport?: { id: string; reportNo: string; title: string } | null;
   };
   items: Array<{
     id: string;

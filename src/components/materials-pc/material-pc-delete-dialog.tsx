@@ -33,7 +33,7 @@ export function MaterialPcDeleteDialog({ material, onClose, onDeleted, onDeactiv
   const bomOption = !!check && !check.canDelete && !!check.canDeleteWithBom;
   const deletable = !!check && (check.canDelete || (bomOption && includeBom));
   const blocked = !!check && !deletable;
-  const location = identity.locationType === "internal" ? "Internal (ภายใน)" : identity.locationType === "external" ? "External (ภายนอก)" : "ไม่ระบุ";
+  const location = identity.locationType === "internal" ? "ภายใน" : identity.locationType === "external" ? "ภายนอก" : "ไม่ระบุ";
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending || !deletable || !check || code !== check.material.code) return;
@@ -67,7 +67,7 @@ export function MaterialPcDeleteDialog({ material, onClose, onDeleted, onDeactiv
               <p className="break-words text-sm text-fg-secondary">{identity.name}</p>
             </div>
             <dl className="grid grid-cols-2 gap-3 border-t border-border bg-surface-2 px-4 py-3 text-xs">
-              <div><dt className="text-fg-muted">Location Type</dt><dd className="mt-1 font-medium text-fg">{location}</dd></div>
+              <div><dt className="text-fg-muted">ที่ตั้งวัสดุ</dt><dd className="mt-1 font-medium text-fg">{location}</dd></div>
               <div><dt className="text-fg-muted">สถานะวัสดุ</dt><dd className="mt-1"><Badge variant={material.isActive ? "success" : "neutral"}>{material.isActive ? "ใช้งาน" : "ปิดใช้งาน"}</Badge></dd></div>
             </dl>
           </section>

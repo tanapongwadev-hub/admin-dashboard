@@ -81,6 +81,7 @@ its pages, actions, loading states, tests and document detail routes.
 | `reports/sales/` | Sales report (added 2026-10-14) |
 | `manuals/`, `manuals/[slug]/` | In-app user manuals (added 2026-10-16) |
 | `menu-hub/` | "รวมเมนู" launcher built from `session.menus` (added 2026-10-17; MAIN menu `MENU_HUB`, migration `1790600000036`) |
+| `scan/` | "สแกน QR ติดตามสถานะ" shop-floor lookup of any QR (added 2026-11-27; menu `SCAN_TRACE`, migration `1790600000063`) |
 | `system/departments/`, `system/roles/`, `system/sessions/` | Access-control master CRUD, SUPER_ADMIN only (added 2026-10-17); shared actions `system/access-actions.ts`, API `lib/api/access-master.ts`, UI `components/access-master/*` |
 
 `dashboard/`, `materials/page.tsx`, `materials/job-orders/`, `material-processing/`
@@ -421,6 +422,14 @@ Activity-event design documents (2026-09-26): `docs/activity-logging/architectur
 - Stock source is packed LOT-model FG boxes (`production_packages` PACKED), sold by scanning box QR. Confirming a DRAFT order creates the sales job order and hard-reserves boxes FIFO, all-or-nothing (409 `shortfalls[]`). Issue consumes only reserved, picked boxes, writes append-only `sales_shipments` under one `DO-` number and is idempotent on a client `requestId` (kept across retries in the detail view).
 - FG packing now posts a `product_stock_movements` receive per box; packing void posts an issue and is refused while a box has an active sales reservation; sales issue posts an issue per product. All go through `cps-api/src/common/product-stock-ledger.ts` (locks the product row). The migration backfilled existing PACKED product boxes.
 - Lists use the shared `SalesFilterBar` (search + status/customer/product dropdowns + date range + chips; no drawer — small-filter exception like Job Orders). Row actions come from the pure `getSalesOrderRowActions()`, mirroring the backend state machine. Permissions: `SALES_ORDER_{VIEW,CREATE,UPDATE,DELETE,CONFIRM,CANCEL}`, `SALES_JOB_ORDER_{VIEW,PRINT,PICK,ISSUE}`, `SALES_REPORT_VIEW` (migration only; grant via IAM).
+
+### QR scan fields — `ui/scan-input.tsx`, 2026-11-27
+
+- Every scan-to-act field (material job order pick, sales job order pick, produce-by-boxes) uses `ScanInput`. Do not write a new scan `<Input>` by hand.
+- `onScan(code)` returns `{ ok, message }`; the result shows under the field in a `role="status"` live region (not only a toast). The field is never disabled while checking (disabling drops focus). It is cleared on every submit and refocused after every result. Codes scanned meanwhile are queued and run in order.
+- Because queued scans run back to back, callers read the latest record from a ref updated synchronously with the state (`jobOrderRef`, `scannedRef`), so each call sends the version the previous call returned.
+- No `<form>` inside: it also sits in dialog forms; Enter is handled on the input.
+- Material job order: "ตัดสต็อกทั้งหมด" stays allowed without scanning (2026-10-25), but is an outline button while any eligible box is unscanned, and its confirm dialog names the unscanned count. The page shows box-count KPIs (not summed quantities, since units differ).
 
 ### QR print isolation
 
@@ -1108,6 +1117,73 @@ Before writing any new route, component, data-layer file, or Server Action, chec
 - 2026-11-15: `pnpm build` passed (all routes listed, incl. new `(dashboard)/error.tsx`/`loading.tsx` segments).
 - 2026-11-15: P2-7: new `scroll-cue-y` utility (globals.css) on 29 dialog/drawer bodies; checkbox touch hit area enlarged (`ui/checkbox.tsx`); comments for 999px radius and export/sample hex. P2-4 and P2-6 still open. tsc/lint/tests passed (447/447); build not re-run after these.
 - 2026-11-15: P2-4 (partial): split `setup-wizard/setup-wizard-client.tsx` (2045→885 lines) into `bom-work-list.tsx`, `wizard-sections.tsx`, `wizard-ui.tsx`, and `materials-pc/material-pc-table.tsx` (1119→797) into `material-pc-parts.tsx` (table re-exports the old names). Pure moves; tsc/lint/tests (447)/build passed; wizard step 1 and the three Materials views checked in the browser; wizard steps 2-5 not exercised. P2-6 not changed.
+- 2026-11-27: Material traceability report (`/reports/materials`) drill-down now links to a document's attachments.
+  - cps-api `material-traceability.service.ts`: MAIN QR/receiving trace returns `receiving.attachments`; disbursement trace returns `disbursement.attachments` (jsonb list, falling back to the old single `attachment_url/name`) and `issueReport {id, reportNo, title}`.
+  - Dashboard: `DocumentAttachments` in `material-traceability-details.tsx` shows a "เอกสารแนบ" block (files open in a new tab; issue report links to `/reports/issues?search=`), hidden when there is nothing.
+  - Checked in the browser with DIS-20261126-0001 (issue-report link). No document in the dev DB has a file attached, so file links were not seen rendered. tsc, lint and tests (452/452) pass.
+- 2026-11-27: Processed-output materials (any material that another material's `processingMaterialId` points to, e.g. M002-1 made from M002) can no longer be received by hand; their stock comes only from material processing.
+  - cps-api `MaterialsReceivingService#assertManuallyReceivable` now refuses them with a Thai 409 on manual create, receive and confirm. Processing (`receiveProcessedWithManager`) and production receipts are unaffected.
+  - Receiving lookups return `processedOutput`, and it is included in `productionOnly`. Two spec cases fail on the old code and pass now; the 6 other receiving spec failures are the same on base.
+  - Dashboard: the receive form hides them (note text updated), `?materialCode=` no longer preselects a production-only material, and `/materials/catalog` hides รับเข้า/รายการรับเข้า for them (`processedOutputIds` prop from receiving lookups plus loaded sources).
+  - Checked in the browser (M002-1 has no รับเข้า; form lists only M001/M002). tsc, lint and tests (452/452) pass. Existing receipts of outputs are untouched.
+- 2026-11-27: New menu "สแกน QR ติดตามสถานะ" (`/scan`) for tablet users on the shop floor. Scan any QR and see what it is and its current status.
+  - Backend: cps-api migration `1790600000063-AddScanTraceMenu` (applied locally) adds MAIN menu `SCAN_TRACE` right after รวมเมนู (root sort orders shifted to stay contiguous), icon `scan-line`, and permission `SCAN_TRACE_VIEW` (READ, scope ALL). `seed.ts` and `permission-registry.ts` match.
+  - What a user can look up still follows their existing rights: materials need `MATERIALS_RECEIVING_VIEW` or `_DISBURSEMENT_VIEW`; production needs `PRODUCTION_ORDER_VIEW`. The page says which applies.
+  - `scan/actions.ts#scanLookupAction` reuses the existing APIs `traceByQrCode` (material MAIN/SUB QR) and `scanTrace` (finished box QR-…, transfer tag TQ-…, lot number). QR-/TQ- codes try production first; others try material first; 404/400 falls through to the other side.
+  - `lib/scan-status.ts` (pure, tested in `scan-status.test.ts`, registered in `pnpm test`) turns both into one `ScanStatus`: kind, Thai status with tone, headline quantity, facts, old-label notice and a link to `/reports/materials` or `/reports/production?q=`.
+  - UI `components/scan/scan-status-client.tsx` uses the shared `ScanInput` and shows a large status card plus a "สแกนล่าสุด" list (6, this visit only). `/scan` is in the sidebar's ภาพรวม group.
+  - Checked in the browser at tablet size with real material box and lot QRs, and with unknown codes. No production boxes or tags exist in the dev DB, so the product side is covered by unit tests only. tsc, lint and tests (452/452) pass.
+- 2026-11-27: PC-department users can now receive materials. This is a dev database change only, no code.
+  - Why they couldn't: PC (under group MAT) already inherited every `MATERIALS_RECEIVING_*` grant, but role USER lacked action POST. The receive dialog needs CREATE and CONFIRM (`canReceive = canCreate && canConfirm`; cps-api `POST /materials-receiving/receive`).
+  - Fix: added POST to role USER on `/system/permissions?tab=roles`, with a reason in the audit log (user chose this over a per-user override).
+  - Side effect, accepted by the user: role USER (today `materials` in MAT and `pc-user` in PC) also gets `MATERIALS_DISBURSEMENT_CONFIRM`, the only other POST permission. `/auth/me` recomputes permissions per request, so no re-login is needed.
+  - Verified in the DB (USER now CREATE,POST,READ,STOCK_VIEW,UPDATE; no overrides on pc-user); not tried by signing in as pc-user.
+- 2026-11-27: Fixed "editing a material does not load its suppliers" for processed outputs (cps-api).
+  - Root cause: `MaterialsService.saveProcessingOutput` created the PCS output of a PIPE/SHEET/COIL material copying type/model/delivery/loading point/process line but no supplier mappings. So editing the output (e.g. M002-1 from M002) showed an empty, required supplier list. The edit form itself was correct.
+  - Fix: new private `addSuppliersToOutput` runs after the source's suppliers are saved on create and on update (when `supplierIds` is sent). It only adds or reactivates the source's suppliers on the output and never deactivates one added to the output directly.
+  - Migration `1790600000062-CopySuppliersToProcessedOutputs` (applied locally; `down` is a no-op) backfilled outputs that had no row for a source supplier.
+  - Two regression tests in `materials.aggregate.spec.ts` (failed before, pass after). The 9 other failures in materials/materials-receiving specs fail identically on the original code, and the eslint count on the touched files equals the original's (92).
+  - Checked in the browser: M002-1's edit form now shows its supplier. API container restarted.
+- 2026-11-27: Sidebar menu rows with children now toggle from anywhere on the row (expanded sidebar). The separate chevron button is gone; the chevron is a decoration inside the row button.
+  - A parent that has its own page (today คลังวัสดุ → `/materials`, BOM และขั้นตอนการผลิต → `/engineering/bom`) no longer navigates from its row. Its page is the first child row "ภาพรวม" (title "ภาพรวม <parent>"), which carries the active style and `aria-current`; the parent row is never styled active.
+  - In the collapsed sidebar such parents are still icon links to their page.
+  - Checked in the browser (real click on the row's empty area opens it without navigating; ภาพรวม → /materials and shows active). tsc, lint and tests (447/447) pass.
+- 2026-11-27: Sidebar redesign (supersedes the 2026-10-17 "width follows the open menus" entry).
+  - `logo.tsx` shows the CCI mark on a white tile with "CPS / Chiewchan Production System" (mark only when collapsed); it replaces the house icon and "แผงควบคุม".
+  - `sidebar.tsx` uses a fixed `w-72` (288px) when expanded, so opening a submenu no longer shifts the page. Rows carry `title` with the full name, and the active link has `aria-current="page"`.
+  - `sidebar-nav.tsx` groups top-level menus by path into ภาพรวม (`/dashboard`, `/menu-hub`), งาน (everything else, including any new backend menu) and ช่วยเหลือ (`/manuals*`, pinned to the bottom with `mt-auto`). The uppercase "พื้นที่ทำงาน" eyebrow is gone; group names are plain small labels, shown as dividers when collapsed.
+  - The active-row chevron uses `text-primary` (it had leftover colours from the old filled style).
+  - The mobile Sheet gets the same groups.
+  - Checked in the browser (1440 expanded/collapsed, 375 sheet); tsc, lint and tests (447/447) pass.
+- 2026-11-27: `/materials/catalog` opens as cards on phones (< 640px) until the user picks a view. `useViewMode(key, default, phoneDefault?)` gained the optional third argument: a stored choice always wins; without one, phones get `phoneDefault`. It follows the breakpoint live via a `matchMedia` change listener. The server snapshot is still the plain default, so phones may show the table for one frame before hydration. Checked in the browser (375 → cards, 1440 → table, a pick persists, resizing switches live). tsc, lint and tests (447/447) pass.
+- 2026-11-27: Redesigned `/materials/catalog` (stock-first table). Supersedes the "card is the default" and quick-dropdown notes in § Materials PC.
+  - Title is now "ทะเบียนวัสดุ" (matches the menu).
+  - Stock-status chips with counts (ทั้งหมด / หมดสต็อก / ต่ำกว่าขั้นต่ำ / ปกติ) replace the stock dropdown. `page.tsx` no longer sends `stockStatus` to the inventory API: it derives each material's status (≤0 out, below minimum low, same rule as cps-api), counts them for the current tab, then filters.
+  - The quick bar is search + "ตัวกรองขั้นสูง" only. Type, active status and location live in the drawer, which still has every field.
+  - The tabs ("วัสดุภายใน" renamed), view toggle (table/card; list dropped, an old "list" choice maps to table), drafts and add sit on one row.
+  - Table is down to 6 columns: code/name (+ไม่ใช้งาน badge), ที่ตั้ง, คงเหลือ + ขั้นต่ำ, สถานะสต็อก, รับเข้าล่าสุด, and actions with a quick "รับเข้า". Rows are about 65px (was 99) and min width 760px (was 1080). Supplier, type, operational data and the active switch moved to the details dialog and row menu.
+  - Default view is the table under a new `view-mode:materials-pc-v2` key, so everyone gets it once.
+  - "หมดสต็อก" is now the danger tone everywhere (`getStockHealthLabel`).
+  - Cards: the PC tag shows only for OF/OF-MAT, empty "—" meta cells are hidden, and "รับเข้า" is secondary.
+  - Checked in the browser at 1440 and 375 (counts 17 = 8 + 2 + 7, chip filtering, drawer fields, card view). tsc, lint and tests (447/447) pass; one card test was updated for the "รับเข้า" label.
+- 2026-11-27: `/engineering/setup` wizard no longer makes draft BOM/Workflow versions.
+  - Create always runs with `activate: true` (`activateNow` = can activate BOM and Workflow; overrides `activate` in old drafts). The review-step checkbox is gone.
+  - BOM step footer: ย้อนกลับ · บันทึก · ถัดไป. Workflow step: ย้อนกลับ · บันทึก (creates everything). "บันทึกร่าง" (saving the form to resume) shows only before the BOM step.
+  - The review step is left out of the step rail (still shown if an old draft was saved on it). The create error notice shows above the footer on any step.
+  - Checked in the browser (button sets, validation on empty save); a real create was not run. tsc, lint and tests (447/447) pass.
+- 2026-11-27: Redesigned `/engineering/setup` ("Workbench"; supersedes the layout in the 2026-10-25 entries).
+  - Page header is a plain title, no icon card.
+  - List (`bom-work-list.tsx`): one primary create button for the current scope ("สร้างสินค้าครบชุด" / "สร้าง BOM วัตถุดิบภายใน"). A coverage bar with counts (พร้อมผลิต / มีร่างรอเปิดใช้ / ยังขาด BOM หรือ Workflow) and an aria-label. Rows are an ARIA table with columns on sm+; on phones the code and action share line 1 and the chips go to line 2. Empty state has no emoji and links to "ดูทั้งหมด".
+  - Wizard: new `setup-summary.tsx`, a sticky aside from xl showing what will be created: owner, new materials, BOM lines (material × qty unit), ordered workflow. Each section has a state (พร้อม / ต้องแก้ / สร้างแล้ว / ข้าม) and a "แก้ไข" jump. "บันทึกทันที" moved there as "สร้างตอนนี้โดยไม่ต้องไปขั้นถัดไป"; below xl it is an outline "สร้างตอนนี้" in the footer.
+  - The product step is split into `FieldGroup` sections (`wizard-ui.tsx`): ข้อมูลสินค้า, ลูกค้าและการผลิต, การบรรจุ. Workflow reorder uses chevron icons instead of ↑/↓ glyphs. Logic, validation and create flow are unchanged.
+  - Checked in the browser at 1440, 768 and 375 (summary updates live, jumps work, no horizontal overflow); the create run was not exercised. tsc, lint and tests (447/447) pass.
+- 2026-11-27: UX/UI critique (`.impeccable/critique/2026-11-26T19-42-01Z__src.md`, 27/40, source-based: the browser pane was not signed in). Fixes:
+  - New shared `ui/scan-input.tsx` used by material job order, sales job order and the produce dialog (see Conventions § QR scan fields).
+  - Material job order: box-count KPIs; issue-all is an outline button and warns while boxes are unscanned; plan and disbursement links open the document via `?search=`.
+  - Production board: "QR ส่งต่อ" and "ปิดยอดค้าง" have text labels (the latter moved to the left, danger tone).
+  - Removed 9–11px inline `style.fontSize` on badges; the ESLint design rule now also flags `fontSize` props under 12px.
+  - Thai labels for Location Type (ที่ตั้งวัสดุ, ภายใน/ภายนอก), traceability date filters and history headings; removed the "Stock health rail" eyebrow.
+  - tsc, lint and tests passed (447/447) on request; not checked in a browser.
 - 2026-11-15: Visual check of `/reports/materials` (desktop): new lot chip color (brown tint) reads clearly and is distinct from the blue status badges and green reconcile banner. Lots 021 and 013 share a color because color = (trailing sequence − 1) mod 8, by design.
 
 ### 2026-11-03 — Authenticated desktop/mobile visual pass

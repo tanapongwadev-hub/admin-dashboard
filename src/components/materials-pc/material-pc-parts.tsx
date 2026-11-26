@@ -79,8 +79,8 @@ export function MaterialTypeTag({ material }: { material: Material }) {
 }
 
 export function locationTypeLabel(material: Material): string {
-  if (material.locationType === "internal") return "Internal (ภายใน)";
-  if (material.locationType === "external") return "External (ภายนอก)";
+  if (material.locationType === "internal") return "ภายใน";
+  if (material.locationType === "external") return "ภายนอก";
   return "—";
 }
 
@@ -95,8 +95,8 @@ export function getStockTone(quantity: number, minimumStock = 0): StockTone {
   return "primary";
 }
 
-export function getStockHealthLabel(tone: StockTone): { label: string; variant: "success" | "warning" | "neutral" } {
-  if (tone === "muted") return { label: "หมดสต็อก", variant: "neutral" };
+export function getStockHealthLabel(tone: StockTone): { label: string; variant: "success" | "warning" | "danger" } {
+  if (tone === "muted") return { label: "หมดสต็อก", variant: "danger" };
   if (tone === "warning") return { label: "สต็อกต่ำ", variant: "warning" };
   return { label: "สต็อกปกติ", variant: "success" };
 }

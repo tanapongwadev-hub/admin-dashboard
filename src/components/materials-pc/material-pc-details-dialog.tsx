@@ -121,7 +121,7 @@ export function MaterialPcDetailsView({
             <Identity material={material} shape={material.materialType || "—"} />
             <dl className="mt-3">
               <Detail label="ประเภทวัสดุ" value={materialTypeLabel(material)} />
-              <Detail label="Location Type" value={material.locationType === "external" ? "External (ภายนอก)" : "Internal (ภายใน)"} />
+              <Detail label="ที่ตั้งวัสดุ" value={material.locationType === "external" ? "ภายนอก" : "ภายใน"} />
               <Detail label="หน่วย" value={unit} />
               <Detail label="ซัพพลายเออร์" value={supplierNames(material)} />
               {!isRaw && <Detail label="จำนวนต่อแพ็ก" value={material.packingQuantity ? formatNumber(material.packingQuantity) : "—"} />}
@@ -138,7 +138,7 @@ export function MaterialPcDetailsView({
                 <Identity material={{ ...output, imagePath: output.imagePath ?? null }} shape="PCS" />
                 <dl className="mt-3">
                   <Detail label="หน่วยหลังแปรรูป" value={outputUnitLabel} />
-                  <Detail label="Location Type" value={output.locationType === "external" ? "External (ภายนอก)" : "Internal (ภายใน)"} />
+                  <Detail label="ที่ตั้งวัสดุ" value={output.locationType === "external" ? "ภายนอก" : "ภายใน"} />
                   <Detail label="รุ่น" value={outputModel?.nameTh || outputModel?.nameEn || outputModel?.code || output.modelId} />
                   <Detail label="จุดขึ้นสินค้า" value={outputLoadingPoint?.nameTh || outputLoadingPoint?.nameEn || outputLoadingPoint?.code || output.loadingPointId} />
                   <Detail label="สายการผลิต" value={output.processLineName} />

@@ -8,6 +8,7 @@ import {
   getMaterialLookups,
   listMaterialInventory,
   listStockBalances,
+  type Material,
   type MaterialStockStatus,
   type MaterialType,
   type StockBalance,
@@ -16,6 +17,7 @@ import {
 } from "@/lib/api/materials";
 import { MaterialPcClient } from "@/components/materials-pc/material-pc-client";
 import { listMaterialIdsWithBom } from "@/lib/api/engineering";
+import { getMaterialsReceivingLookups } from "@/lib/api/materials-receiving";
 
 const PAGE_SIZES = new Set([20, 40, 60]);
 // PIPE/SHEET/COIL are raw source materials (Material main). They are listed only
@@ -91,9 +93,12 @@ export default async function MaterialsPcPage({
   const sortBy = inventorySorts.has(params.sortBy ?? "") ? params.sortBy as "code" | "name" | "currentStock" | "lastReceivedAt" | "createdAt" : "createdAt";
   const sortOrder: "asc" | "desc" = params.sortOrder === "asc" ? "asc" : "desc";
 
-  const inventoryQuery: ListMaterialInventoryParams = { search, isActive, type, stockStatus, supplierId: params.supplierId, modelId: params.modelId, loadingPointId: params.loadingPointId, processLineName: params.processLineName, sortBy, sortOrder };
+  // stockStatus is applied on this page (below), not by the API, so the status
+  // chips can show counts for every status of the current tab at once.
+  const inventoryQuery: ListMaterialInventoryParams = { search, isActive, type, supplierId: params.supplierId, modelId: params.modelId, loadingPointId: params.loadingPointId, processLineName: params.processLineName, sortBy, sortOrder };
   const materialQuery: ListMaterialsParams = { search, isActive, type, supplierId: params.supplierId, modelId: params.modelId, loadingPointId: params.loadingPointId, sortBy: sortBy === "name" ? "name" : sortBy === "createdAt" ? "createdAt" : "code", sortOrder };
-  const [lookups, inventory, materialList, balances, bomMaterialIds] = await Promise.all([
+  const canViewReceiving = session.user.isSuperAdmin || session.permissions.includes("MATERIALS_RECEIVING_VIEW");
+  const [lookups, inventory, materialList, balances, bomMaterialIds, receivingLookups] = await Promise.all([
     getMaterialLookups(accessToken),
     canViewStock
       ? listMaterialInventory(accessToken, {
@@ -102,7 +107,6 @@ export default async function MaterialsPcPage({
           search,
           isActive,
           type,
-          stockStatus,
           supplierId: params.supplierId,
           modelId: params.modelId,
           loadingPointId: params.loadingPointId,
@@ -127,6 +131,8 @@ export default async function MaterialsPcPage({
       : Promise.resolve(null),
     canViewStock ? listStockBalances(accessToken) : Promise.resolve(null),
     canViewBom ? listMaterialIdsWithBom(accessToken) : Promise.resolve([]),
+    // Tells which Materials are processed outputs (received only via processing).
+    canViewReceiving ? getMaterialsReceivingLookups(accessToken).catch(() => null) : Promise.resolve(null),
   ]);
 
   const list = inventory ?? materialList!;
@@ -144,13 +150,13 @@ export default async function MaterialsPcPage({
   const rawMatches = matches.filter((material) => RAW_SHAPES.has(material.materialType));
   const normalMatches = matches.filter((material) => !RAW_SHAPES.has(material.materialType));
   const bomIds = new Set(bomMaterialIds);
+  const processedOutputIds = [
+    ...new Set([
+      ...(receivingLookups?.materials.filter((m) => m.processedOutput).map((m) => m.id) ?? []),
+      ...matches.map((m) => m.processingMaterialId).filter((id): id is string => !!id),
+    ]),
+  ];
   const bomMatches = matches.filter((material) => bomIds.has(material.id));
-  const tabRows = activeTab === "bom" ? bomMatches : activeTab === "raw" ? rawMatches : normalMatches;
-  const totalItems = tabRows.length;
-  const totalPages = Math.ceil(totalItems / limit);
-  const currentPage = Math.min(page, Math.max(1, totalPages));
-  const displayedMaterials = tabRows.slice((currentPage - 1) * limit, currentPage * limit);
-  const groupedMeta = { page: currentPage, limit, totalItems, totalPages };
   const stockByMaterialId = balances
     ? Object.fromEntries(balances.map((balance) => [balance.materialId, balance])) as Record<string, StockBalance>
     : null;
@@ -167,6 +173,28 @@ export default async function MaterialsPcPage({
     }
   }
 
+  // Same rule as cps-api's inventory stock status: ≤ 0 out, below minimum low.
+  const statusOf = (material: Material): MaterialStockStatus => {
+    const quantity = Number(stockByMaterialId?.[material.id]?.quantity ?? 0);
+    if (quantity <= 0) return "OUT_OF_STOCK";
+    return quantity < Number(material.minimumStock ?? 0) ? "LOW_STOCK" : "NORMAL";
+  };
+  const tabAll = activeTab === "bom" ? bomMatches : activeTab === "raw" ? rawMatches : normalMatches;
+  const stockCounts = stockByMaterialId
+    ? {
+        all: tabAll.length,
+        OUT_OF_STOCK: tabAll.filter((m) => statusOf(m) === "OUT_OF_STOCK").length,
+        LOW_STOCK: tabAll.filter((m) => statusOf(m) === "LOW_STOCK").length,
+        NORMAL: tabAll.filter((m) => statusOf(m) === "NORMAL").length,
+      }
+    : null;
+  const tabRows = stockStatus && stockByMaterialId ? tabAll.filter((m) => statusOf(m) === stockStatus) : tabAll;
+  const totalItems = tabRows.length;
+  const totalPages = Math.ceil(totalItems / limit);
+  const currentPage = Math.min(page, Math.max(1, totalPages));
+  const displayedMaterials = tabRows.slice((currentPage - 1) * limit, currentPage * limit);
+  const groupedMeta = { page: currentPage, limit, totalItems, totalPages };
+
   const canEdit = session.user.isSuperAdmin || session.permissions.includes("MATERIAL_CREATE") || session.permissions.includes("MATERIAL_UPDATE");
   const canDelete = session.user.isSuperAdmin || session.permissions.includes("MATERIAL_DELETE");
   // ?edit=<id> (e.g. from Material Receiving when a Material has no supplier)
@@ -176,8 +204,8 @@ export default async function MaterialsPcPage({
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <PageTitle>จัดการวัสดุ</PageTitle>
-        <p className="mt-1 text-sm text-fg-muted">ควบคุมข้อมูลวัสดุทุกประเภท (PC/OF/OF-MAT) ยอดคงเหลือ และการรับเข้าชิ้นส่วนสำหรับคลังและสายการผลิต</p>
+        <PageTitle>ทะเบียนวัสดุ</PageTitle>
+        <p className="mt-1 text-sm text-fg-muted">ค้นหาวัสดุ ดูยอดคงเหลือเทียบขั้นต่ำ แล้วรับเข้าหรือแก้ไขได้จากหน้านี้</p>
       </div>
 
       <MaterialPcClient
@@ -188,14 +216,16 @@ export default async function MaterialsPcPage({
         canDelete={canDelete}
         stockByMaterialId={stockByMaterialId}
         canViewStock={canViewStock}
+        stockCounts={stockCounts}
         activeTab={activeTab}
         tabCounts={{ all: normalMatches.length, raw: rawMatches.length, bom: bomMatches.length }}
         canViewBom={canViewBom}
         bomMaterialIds={bomMaterialIds}
+        processedOutputIds={processedOutputIds}
         initialEditMaterial={initialEditMaterial}
       />
     </div>
   );
 }
 
-export const metadata: Metadata = { title: "จัดการวัสดุ" };
+export const metadata: Metadata = { title: "ทะเบียนวัสดุ" };

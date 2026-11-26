@@ -4,13 +4,7 @@ import { PageTitle } from "@/components/ui/page-title";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import {
-  CheckCircle2,
-  ClipboardCheck,
-  PackageMinus,
-  Printer,
-  QrCode,
-} from "lucide-react";
+import { CheckCircle2, ClipboardCheck, PackageMinus, Printer } from "lucide-react";
 import { toast } from "sonner";
 import {
   issueMaterialJobOrderAction,
@@ -20,7 +14,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Input } from "@/components/ui/input";
+import { ScanInput, type ScanResult } from "@/components/ui/scan-input";
 import type {
   MaterialJobOrderDetail,
   MaterialJobOrderPickLine,
@@ -64,9 +58,14 @@ export function MaterialJobOrderDetailView({
   autoPrint: boolean;
 }) {
   const router = useRouter();
-  const [jobOrder, setJobOrder] = React.useState(initial);
-  const [scanCode, setScanCode] = React.useState("");
-  const [pending, setPending] = React.useState(false);
+  const [jobOrder, setJobOrderState] = React.useState(initial);
+  // Latest job order, updated synchronously: queued scans run back to back
+  // and each must send the version the previous pick returned.
+  const jobOrderRef = React.useRef(initial);
+  function setJobOrder(next: MaterialJobOrderDetail) {
+    jobOrderRef.current = next;
+    setJobOrderState(next);
+  }
   const [issueOpen, setIssueOpen] = React.useState(false);
   const [issueAllOpen, setIssueAllOpen] = React.useState(false);
   const [issueAllPending, setIssueAllPending] = React.useState(false);
@@ -92,39 +91,46 @@ export function MaterialJobOrderDetailView({
     setPrintRequest((n) => n + 1);
   }
 
-  async function handleScanPick() {
-    const code = scanCode.trim();
-    if (!code) return;
-    const line = jobOrder.pickLines.find(
-      (l) => l.qrCode === code && !l.pickedAt && !l.releasedAt,
+  async function handleScanPick(code: string): Promise<ScanResult> {
+    const current = jobOrderRef.current;
+    const matches = current.pickLines.filter(
+      (l) => l.qrCode?.toUpperCase() === code.toUpperCase() && !l.releasedAt,
     );
+    if (matches.length === 0) {
+      return { ok: false, message: "QR นี้ไม่ได้อยู่ในรายการที่ต้องหยิบของใบจัดงานนี้" };
+    }
+    const line = matches.find((l) => !l.pickedAt);
     if (!line) {
-      toast.error("ไม่พบ QR นี้ในรายการที่ต้องหยิบของใบจัดงานนี้");
-      return;
+      return { ok: false, message: `กล่อง ${matches[0].packageNo} หยิบไปแล้ว` };
     }
-    setPending(true);
-    const result = await pickMaterialJobOrderAction(jobOrder.id, {
-      version: jobOrder.version,
+    const result = await pickMaterialJobOrderAction(current.id, {
+      version: current.version,
       reservationId: line.reservationId,
-      scannedCode: code,
+      scannedCode: line.qrCode ?? code,
     });
-    setPending(false);
-    if (result.status === "error") {
-      toast.error(result.message);
-      return;
-    }
+    if (result.status === "error") return { ok: false, message: result.message };
     setJobOrder(result.jobOrder);
-    setScanCode("");
-    toast.success(`หยิบแล้ว: ${line.materialCode} · กล่อง ${line.packageNo}`);
+    return { ok: true, message: `หยิบแล้ว: ${line.materialCode} · กล่อง ${line.packageNo}` };
   }
 
-
-  const outstandingUnpicked = jobOrder.pickLines.filter((line) => !line.releasedAt && !line.pickedAt).length;
+  const activeLines = jobOrder.pickLines.filter((line) => !line.releasedAt);
+  const outstandingUnpicked = activeLines.filter((line) => !line.pickedAt).length;
+  const pickedCount = jobOrder.pickLines.filter((line) => line.pickedAt).length;
   const eligibleIssueLines = getIssueEligiblePickLines(jobOrder.pickLines);
   const issueAllQuantity = eligibleIssueLines.reduce(
     (sum, line) => sum + Number(line.outstandingQuantity),
     0,
   );
+  // Issuing without scanning is allowed (2026-10-25 decision), but it must be
+  // a visible, deliberate choice rather than the default primary action.
+  const unscannedIssueLines = eligibleIssueLines.filter((line) => !line.pickedAt).length;
+  const issueAllDescription =
+    unscannedIssueLines > 0
+      ? `มี ${unscannedIssueLines} จาก ${eligibleIssueLines.length} กล่องที่ยังไม่ได้สแกนยืนยันการหยิบ ถ้าดำเนินการต่อ ระบบจะถือว่าหยิบกล่องเหล่านั้นแล้วและตัดสต็อก ${formatNumber(issueAllQuantity)} หน่วยทันที ตรวจให้แน่ใจว่าของออกจากชั้นแล้ว การตัดสต็อกนี้ย้อนกลับจากหน้าใบจ่ายออกไม่ได้`
+      : `ระบบจะตัดสต็อกที่คงเหลือ ${formatNumber(issueAllQuantity)} หน่วย จาก ${eligibleIssueLines.length} กล่อง และไม่สามารถย้อนกลับจากหน้าใบจ่ายออกได้`;
+  // Box counts, not quantities: materials use different units, so summing
+  // their quantities would mean nothing.
+  const releasedCount = jobOrder.pickLines.length - activeLines.length;
 
   async function handleIssueAll() {
     const items = buildAllOutstandingIssueItems(jobOrder.pickLines);
@@ -168,7 +174,7 @@ export function MaterialJobOrderDetailView({
           <p className="mt-1 text-sm text-fg-muted">
             แผนการผลิต{" "}
             <Link
-              href={jobOrder.productionPlan.lines.some((line) => !!line.materialId) ? '/production/internal-materials/plans' : '/production/products/plans'}
+              href={`${jobOrder.productionPlan.lines.some((line) => !!line.materialId) ? "/production/internal-materials/plans" : "/production/products/plans"}?search=${encodeURIComponent(jobOrder.productionPlan.code)}`}
               className="font-mono text-primary hover:underline"
             >
               {jobOrder.productionPlan.code}
@@ -201,6 +207,7 @@ export function MaterialJobOrderDetailView({
               </Button>
               <Button
                 type="button"
+                variant={unscannedIssueLines > 0 ? "outline" : "primary"}
                 disabled={issueAllPending || eligibleIssueLines.length === 0}
                 onClick={() => setIssueAllOpen(true)}
               >
@@ -212,8 +219,22 @@ export function MaterialJobOrderDetailView({
         </div>
       </div>
 
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          ["หยิบแล้ว", `${pickedCount} / ${jobOrder.pickLines.length} กล่อง`],
+          ["ยังไม่หยิบ", `${outstandingUnpicked} กล่อง`],
+          ["จ่ายออกครบแล้ว", `${releasedCount} กล่อง`],
+          ["วัสดุ", `${jobOrder.materials.length} รายการ`],
+        ].map(([label, value]) => (
+          <div key={label} className="rounded-lg border border-border bg-surface px-4 py-3">
+            <dt className="text-xs text-fg-muted">{label}</dt>
+            <dd className="mt-1 text-lg font-semibold tabular-nums text-fg">{value}</dd>
+          </div>
+        ))}
+      </dl>
+
       <section className="rounded-lg border border-border bg-surface p-4">
-        <h2 className="mb-3 text-lg font-medium text-fg-muted">
+        <h2 className="mb-3 text-lg font-semibold text-fg">
           รายการที่ผลิต
         </h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -234,15 +255,15 @@ export function MaterialJobOrderDetailView({
       </section>
 
       <section className="rounded-lg border border-border bg-surface p-4">
-        <h2 className="mb-3 text-lg font-medium text-fg-muted">วัสดุที่ต้องใช้</h2>
+        <h2 className="mb-3 text-lg font-semibold text-fg">วัสดุที่ต้องใช้</h2>
         <div className="overflow-hidden rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead className="bg-surface-2 text-left text-fg-muted">
               <tr>
                 <th className="px-3 py-2">วัสดุ</th>
-                <th className="px-3 py-2">กันไว้ (Reserved)</th>
-                <th className="px-3 py-2">จ่ายออกแล้ว (Issued)</th>
-                <th className="px-3 py-2">คงเหลือ (Outstanding)</th>
+                <th className="px-3 py-2">กันไว้</th>
+                <th className="px-3 py-2">จ่ายออกแล้ว</th>
+                <th className="px-3 py-2">คงค้าง</th>
               </tr>
             </thead>
             <tbody>
@@ -268,32 +289,15 @@ export function MaterialJobOrderDetailView({
       </section>
 
       {canPick && jobOrder.status !== "CANCELLED" && jobOrder.status !== "ISSUED" && (
-        <section className="rounded-lg border border-border bg-surface p-4">
-          <h2 className="mb-3 text-lg font-medium text-fg-muted">
-            สแกน/พิมพ์ QR เพื่อยืนยันการหยิบสินค้า
-          </h2>
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void handleScanPick();
-            }}
-          >
-            <div className="relative max-w-sm flex-1">
-              <QrCode className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted" />
-              <Input
-                value={scanCode}
-                onChange={(e) => setScanCode(e.target.value)}
-                placeholder="สแกนหรือพิมพ์ QR ของกล่อง..."
-                className="pl-9 font-mono"
-                disabled={pending}
-                autoFocus
-              />
-            </div>
-            <Button type="submit" disabled={pending || !scanCode.trim()}>
-              ยืนยันหยิบ
-            </Button>
-          </form>
+        <section className="rounded-lg border border-primary/25 bg-primary-soft/40 p-4">
+          <ScanInput
+            id="job-order-scan"
+            label="สแกน QR กล่องเพื่อยืนยันการหยิบ"
+            submitLabel="ยืนยันหยิบ"
+            className="max-w-xl"
+            disabled={issueAllPending || outstandingUnpicked === 0}
+            onScan={handleScanPick}
+          />
           {outstandingUnpicked === 0 && (
             <p className="mt-2 flex items-center gap-1.5 text-sm text-success">
               <CheckCircle2 className="size-4" />
@@ -304,7 +308,7 @@ export function MaterialJobOrderDetailView({
       )}
 
       <section className="rounded-lg border border-border bg-surface">
-        <h2 className="border-b border-border px-4 py-3 text-lg font-medium text-fg-muted">
+        <h2 className="border-b border-border px-4 py-3 text-lg font-semibold text-fg">
           รายการที่ต้องหยิบ ({jobOrder.pickLines.length} กล่อง ·{" "}
           {materialGroups.length} วัสดุ)
         </h2>
@@ -389,14 +393,14 @@ export function MaterialJobOrderDetailView({
 
       {jobOrder.disbursements.length > 0 && (
         <section className="rounded-lg border border-border bg-surface p-4">
-          <h2 className="mb-3 text-lg font-medium text-fg-muted">
+          <h2 className="mb-3 text-lg font-semibold text-fg">
             ใบจ่ายออกที่สร้างจากใบจัดงานนี้
           </h2>
           <ul className="space-y-1 text-sm">
             {jobOrder.disbursements.map((d) => (
               <li key={d.id} className="flex items-center gap-2">
                 <Link
-                  href="/materials/disbursements"
+                  href={`/materials/disbursements?search=${encodeURIComponent(d.disbursementNo)}`}
                   className="font-mono text-primary hover:underline"
                 >
                   {d.disbursementNo}
@@ -425,8 +429,8 @@ export function MaterialJobOrderDetailView({
         open={issueAllOpen}
         onOpenChange={setIssueAllOpen}
         title="ตัดสต็อกทั้งหมดหรือไม่?"
-        description={`ระบบจะตัดสต็อกที่คงเหลือ ${formatNumber(issueAllQuantity)} หน่วย จาก ${eligibleIssueLines.length} กล่อง และไม่สามารถย้อนกลับจากหน้าใบจ่ายออกได้`}
-        confirmLabel="ตัดสต็อกทั้งหมด"
+        description={issueAllDescription}
+        confirmLabel={unscannedIssueLines > 0 ? "ตัดสต็อกโดยไม่สแกน" : "ตัดสต็อกทั้งหมด"}
         variant="danger"
         onConfirm={() => void handleIssueAll()}
       />

@@ -730,7 +730,7 @@ export function MaterialPcFormDialog({
                 {errors.materialTypeId && <FieldError id="materialTypeId-error" message={errors.materialTypeId.message} />}
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="locationType">ที่ตั้งวัสดุ (Location Type) <span className="text-danger">*</span></Label>
+                <Label htmlFor="locationType">ที่ตั้งวัสดุ <span className="text-danger">*</span></Label>
                 <Select value={watch("locationType")} onValueChange={(value) => { if (value === "internal" || value === "external") setValue("locationType", value, { shouldValidate: true, shouldDirty: true }); }}>
                   <SelectTrigger id="locationType" aria-required="true" aria-invalid={!!errors.locationType} aria-describedby={errors.locationType ? "locationType-error" : undefined}><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value="internal">ภายใน</SelectItem><SelectItem value="external">ภายนอก</SelectItem></SelectContent>
@@ -930,7 +930,7 @@ export function MaterialPcFormDialog({
                   <div className="space-y-1.5"><Label htmlFor="outputCode">รหัสหลังแปรรูป <span className="text-danger">*</span></Label><Input id="outputCode" placeholder="เช่น MAT-0231-CUT" {...register("outputCode")} aria-required="true" aria-invalid={!!errors.outputCode || outputCodeCheck.status === "duplicate"} aria-describedby={`outputCode-check${errors.outputCode ? " outputCode-error" : ""}`} /><MaterialCodeFeedback id="outputCode-check" check={errors.outputCode ? { status: "idle" } : outputCodeCheck} />{errors.outputCode && <FieldError id="outputCode-error" message={errors.outputCode.message} />}</div>
                   <div className="space-y-1.5"><Label htmlFor="outputName">ชื่อหลังแปรรูป <span className="text-danger">*</span></Label><Input id="outputName" placeholder="ชื่อชิ้นงานที่ตัดแล้ว" {...register("outputName")} aria-required="true" aria-invalid={!!errors.outputName} aria-describedby={errors.outputName ? "outputName-error" : undefined} />{errors.outputName && <FieldError id="outputName-error" message={errors.outputName.message} />}</div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="outputLocationType">ที่ตั้งวัสดุ (Location Type) <span className="text-danger">*</span></Label>
+                    <Label htmlFor="outputLocationType">ที่ตั้งวัสดุ <span className="text-danger">*</span></Label>
                     <Select value={watch("outputLocationType")} onValueChange={(value) => { if (value === "internal" || value === "external") setValue("outputLocationType", value, { shouldValidate: true, shouldDirty: true }); }}>
                       <SelectTrigger id="outputLocationType" aria-required="true" aria-invalid={!!errors.outputLocationType} aria-describedby={errors.outputLocationType ? "outputLocationType-error" : undefined}><SelectValue /></SelectTrigger>
                       <SelectContent><SelectItem value="internal">ภายใน</SelectItem><SelectItem value="external">ภายนอก</SelectItem></SelectContent>

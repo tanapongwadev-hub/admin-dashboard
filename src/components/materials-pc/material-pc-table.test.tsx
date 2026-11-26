@@ -79,14 +79,14 @@ test("derives stock status from the real minimum stock boundary", () => {
   assert.equal(getStockHealthLabel(getStockTone(10, 10)).label, "สต็อกปกติ");
 });
 
-test("compact card prioritizes stock, minimum, operations and primary receive action", () => {
+test("compact card prioritizes stock, minimum, operations and the receive action", () => {
   const html = render("card");
   assert.match(html, /aspect-\[16\/9\]/);
   assert.match(html, /คงเหลือ/);
   assert.match(html, /ขั้นต่ำ/);
   assert.match(html, /จุดขึ้นสินค้า/);
   assert.match(html, /สายการผลิต/);
-  assert.match(html, /\+ รับเข้า/);
+  assert.match(html, />รับเข้า</);
   assert.match(html, /รายละเอียด/);
   assert.doesNotMatch(html, /ข้อมูลจำเพาะ/);
 });

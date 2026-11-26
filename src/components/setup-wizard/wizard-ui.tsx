@@ -97,6 +97,29 @@ export function StepHeading({ title, desc }: { title: string; desc: string }) {
   );
 }
 
+/** A titled group of fields inside a step, separated by a rule (no nested card). */
+export function FieldGroup({
+  title,
+  desc,
+  columns = 2,
+  first = false,
+  children,
+}: {
+  title: string;
+  desc?: string;
+  columns?: 2 | 3;
+  first?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className={first ? "pb-5" : "py-5 last:pb-0"}>
+      <h3 className="text-sm font-semibold text-fg">{title}</h3>
+      {desc && <p className="mt-0.5 text-xs text-fg-muted">{desc}</p>}
+      <div className={columns === 3 ? "mt-3 grid gap-4 sm:grid-cols-3" : "mt-3 grid gap-4 sm:grid-cols-2"}>{children}</div>
+    </section>
+  );
+}
+
 export function Notice({ children, tone = "warning" }: { children: React.ReactNode; tone?: "warning" | "success" | "danger" }) {
   return (
     <p

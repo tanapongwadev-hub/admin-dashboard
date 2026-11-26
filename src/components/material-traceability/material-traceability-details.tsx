@@ -1,7 +1,20 @@
 "use client";
 
 import * as React from "react";
-import { ArrowLeft, ArrowRight, Boxes, ChevronDown, History, Loader2, QrCode, Search } from "lucide-react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Boxes,
+  ChevronDown,
+  CircleAlert,
+  ExternalLink,
+  History,
+  Loader2,
+  Paperclip,
+  QrCode,
+  Search,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +28,7 @@ import {
   traceDisbursementAction,
 } from "@/app/(dashboard)/reports/materials/actions";
 import { lotColor } from "@/lib/lot-colors";
-import type { DisbursementTrace, MainQrTrace, SubQrTrace } from "@/lib/api/material-traceability";
+import type { DisbursementTrace, MainQrTrace, SubQrTrace, TraceAttachment } from "@/lib/api/material-traceability";
 
 export type DrillTarget =
   | { type: "main-qr"; id: string }
@@ -227,6 +240,55 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
+/**
+ * Links to a document's attached files (and, for a stock cut, the issue report
+ * it was made for). Renders nothing when the document has neither.
+ */
+function DocumentAttachments({
+  attachments,
+  issueReport,
+}: {
+  attachments?: TraceAttachment[];
+  issueReport?: { reportNo: string; title: string } | null;
+}) {
+  const files = attachments ?? [];
+  if (files.length === 0 && !issueReport) return null;
+  return (
+    <div className="mt-4 border-t border-border pt-4">
+      <h4 className="text-xs font-medium text-fg-muted">เอกสารแนบ</h4>
+      <ul className="mt-2 flex flex-col gap-1.5">
+        {issueReport && (
+          <li>
+            <Link
+              href={`/reports/issues?search=${encodeURIComponent(issueReport.reportNo)}`}
+              className="inline-flex min-h-6 items-center gap-1.5 text-sm font-medium text-primary underline-offset-2 hover:underline pointer-coarse:min-h-11"
+            >
+              <CircleAlert className="size-4 shrink-0" aria-hidden />
+              <span className="break-all">
+                รายการแจ้งปัญหา {issueReport.reportNo} · {issueReport.title}
+              </span>
+            </Link>
+          </li>
+        )}
+        {files.map((file) => (
+          <li key={file.url}>
+            <a
+              href={file.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-6 items-center gap-1.5 text-sm font-medium text-primary underline-offset-2 hover:underline pointer-coarse:min-h-11"
+            >
+              <Paperclip className="size-4 shrink-0" aria-hidden />
+              <span className="break-all">{file.name}</span>
+              <ExternalLink className="size-3.5 shrink-0" aria-label="(เปิดในแท็บใหม่)" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function MainQrDetail({ trace, onNavigate }: { trace: MainQrTrace; onNavigate: (t: DrillTarget) => void }) {
   const [search, setSearch] = React.useState("");
   const [packageFilter, setPackageFilter] = React.useState<"all" | "remaining" | "empty">("all");
@@ -297,6 +359,7 @@ function MainQrDetail({ trace, onNavigate }: { trace: MainQrTrace; onNavigate: (
             <MetaCell label="สร้างโดย" value={r.createdBy} />
             <MetaCell label="สร้างเมื่อ" value={formatDateTime(r.createdAt)} />
           </dl>
+          <DocumentAttachments attachments={r.attachments} />
         </div>
       </section>
 
@@ -402,7 +465,7 @@ function SubQrDetail({ trace, onNavigate }: { trace: SubQrTrace; onNavigate: (t:
       </section>
 
       <section>
-        <h3 className="mb-2 text-sm font-semibold text-fg">Issue History</h3>
+        <h3 className="mb-2 text-sm font-semibold text-fg">ประวัติการจ่ายออก</h3>
         <IssueHistoryTable history={trace.issueHistory} onNavigate={onNavigate} />
       </section>
 
@@ -410,7 +473,7 @@ function SubQrDetail({ trace, onNavigate }: { trace: SubQrTrace; onNavigate: (t:
 
       {trace.adjustmentHistory.length > 0 && (
         <section>
-          <h3 className="mb-2 text-sm font-semibold text-fg">Adjustment History</h3>
+          <h3 className="mb-2 text-sm font-semibold text-fg">ประวัติการปรับยอด</h3>
           <MaterialTraceabilityTimeline movements={trace.adjustmentHistory} />
         </section>
       )}
@@ -513,6 +576,8 @@ function DisbursementDetail({ trace, onNavigate }: { trace: DisbursementTrace; o
           <MetaCell label="ผู้ยืนยัน" value={d.confirmedBy} />
           <MetaCell label="ยืนยันเมื่อ" value={d.confirmedAt ? formatDateTime(d.confirmedAt) : null} />
         </dl>
+
+        <DocumentAttachments attachments={d.attachments} issueReport={d.issueReport} />
 
         {cancelled && (
           <p className="mt-4 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger-fg">

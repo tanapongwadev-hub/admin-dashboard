@@ -179,7 +179,7 @@ export function MaterialCard({
           <MasterDataSelect options={materialTypeOptions} value={m.materialTypeId} onValueChange={(v) => onPatch({ materialTypeId: v })} placeholder="เลือกประเภท" href="/master-data/material-types" resourceLabel="ประเภทวัสดุ" />
         </Field>
         {!ownerMode && (
-        <Field label="Location Type">
+        <Field label="ที่ตั้งวัสดุ">
           <MasterDataSelect
             options={[{ id: "external", label: "ภายนอก (External)" }, { id: "internal", label: "ภายใน (Internal)" }]}
             value={m.locationType}
@@ -192,7 +192,7 @@ export function MaterialCard({
                 ...(internal && m.workflowRows.length === 0 ? { workflowRows: [blankStepRow()] } : {}),
               });
             }}
-            placeholder="เลือก" href="/materials/catalog" resourceLabel="Location Type"
+            placeholder="เลือก" href="/materials/catalog" resourceLabel="ที่ตั้งวัสดุ"
           />
         </Field>
         )}
@@ -338,7 +338,7 @@ export function InternalProcess({
       <Notice tone={canEngineer ? "warning" : "danger"}>
         {canEngineer
           ? "วัสดุภายใน (ผลิตเอง) ต้องมี BOM และ Workflow ของวัสดุนี้ — ระบบจะสร้างให้พร้อมกับวัสดุ"
-          : "วัสดุภายในต้องมี BOM และ Workflow แต่บัญชีของคุณไม่มีสิทธิ์สร้าง — เปลี่ยน Location Type เป็นภายนอก หรือขอสิทธิ์เพิ่ม"}
+          : "วัสดุภายในต้องมี BOM และ Workflow แต่บัญชีของคุณไม่มีสิทธิ์สร้าง — เปลี่ยนที่ตั้งวัสดุเป็นภายนอก หรือขอสิทธิ์เพิ่ม"}
       </Notice>
 
       <div className="flex flex-col gap-3">

@@ -254,7 +254,7 @@ export function MaterialsReceivingFormDialog({
                 </Select>
               )}
               {lookups.materials.some((m) => m.productionOnly || m.hasBom) && (
-                <p className="text-xs text-fg-muted">วัสดุภายใน (Internal) และวัสดุที่มี BOM ไม่แสดงในรายการนี้ เพราะสต็อกมาจากการผลิตเข้า Store เท่านั้น{" "}
+                <p className="text-xs text-fg-muted">วัสดุภายใน (Internal) วัสดุที่มี BOM และวัสดุที่ได้จากการแปรรูป ไม่แสดงในรายการนี้ เพราะสต็อกมาจากการผลิตหรือการแปรรูปเท่านั้น{" "}
                   <Link href="/production/internal-materials/plans" className="font-medium text-primary underline-offset-2 hover:underline">
                     สร้างแผนผลิตวัสดุภายใน →
                   </Link>
@@ -432,7 +432,6 @@ export function MaterialsReceivingFormDialog({
                       </span>
                       <Badge
                         variant={row.isRemainder ? "warning" : "primary"}
-                        style={{ fontSize: "9px", padding: "0 5px", lineHeight: "14px" }}
                       >
                         {row.isRemainder ? "เศษ" : "เต็ม"}
                       </Badge>

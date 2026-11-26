@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Image from "next/image";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { ChevronLeft, ChevronRight, ImageOff, Eye, PackagePlus, ArrowUpDown, Network, Trash2, CornerDownRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImageOff, Eye, PackagePlus, ArrowUpDown, Network, Trash2, CornerDownRight, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -122,7 +122,8 @@ function MaterialEditorialCard({
           <MaterialEditorialPhoto material={material} onPreview={onPreview} />
         </div>
         <div className="absolute right-3 top-3 z-10 flex items-center gap-1.5">
-          <MaterialTypeTag material={material} />
+          {/* PC is the norm; only flag the other types. */}
+          {material.type && material.type !== "PC" && <MaterialTypeTag material={material} />}
           <MaterialStatus material={material} />
           <RowActionsMenu
             itemLabel={material.name}
@@ -148,7 +149,7 @@ function MaterialEditorialCard({
           {material.materialType}
           {material.ratio ? ` · ${material.ratio}` : ""}
         </p>
-        <p className="mt-1 text-xs text-fg-secondary">Location Type: {locationTypeLabel(material)}</p>
+        <p className="mt-1 text-xs text-fg-secondary">ที่ตั้งวัสดุ: {locationTypeLabel(material)}</p>
 
       </div>
 
@@ -158,7 +159,7 @@ function MaterialEditorialCard({
             <span
               className={cn(
                 "text-xs font-semibold uppercase leading-none tracking-[0.08em]",
-                tone === "warning" ? "text-warning" : tone === "muted" ? "text-fg-secondary" : "text-primary"
+                tone === "warning" ? "text-warning-fg" : tone === "muted" ? "text-danger-fg" : "text-primary"
               )}
             >
               คงเหลือ
@@ -167,7 +168,7 @@ function MaterialEditorialCard({
               <span
                 className={cn(
                 "text-2xl font-bold leading-none tracking-tight tabular-nums",
-                  tone === "warning" ? "text-warning" : tone === "muted" ? "text-fg-secondary" : "text-fg"
+                  tone === "warning" ? "text-warning-fg" : tone === "muted" ? "text-danger-fg" : "text-fg"
                 )}
               >
                 {formatNumber(quantity)}
@@ -175,17 +176,25 @@ function MaterialEditorialCard({
               {unit && <span className="ml-1.5 text-sm font-medium text-fg-secondary">{unit}</span>}
             </div>
           </div>
-          <Badge variant={health.variant} style={{ fontSize: "10.5px" }}>
+          <Badge variant={health.variant}>
             {health.label}
           </Badge>
         </div>
       )}
 
-      <div className="grid grid-cols-3 border-t border-border bg-surface-2/40 text-xs">
-        <CardMeta label="ขั้นต่ำ" value={`${formatNumber(Number(material.minimumStock))} ${unitLabel(material)}`} />
-        <CardMeta label="จุดขึ้นสินค้า" value={loadingPointLabel(material)} />
-        <CardMeta label="สายการผลิต" value={processLineLabel(material)} />
-      </div>
+      {/* Empty operational fields ("—") are left out instead of filling the card with dashes. */}
+      {(() => {
+        const meta = [
+          { label: "ขั้นต่ำ", value: `${formatNumber(Number(material.minimumStock))} ${unitLabel(material)}` },
+          { label: "จุดขึ้นสินค้า", value: loadingPointLabel(material) },
+          { label: "สายการผลิต", value: processLineLabel(material) },
+        ].filter((item, index) => index === 0 || item.value !== "—");
+        return (
+          <div className={cn("grid border-t border-border bg-surface-2/40 text-xs", meta.length === 3 ? "grid-cols-3" : meta.length === 2 ? "grid-cols-2" : "grid-cols-1")}>
+            {meta.map((item) => <CardMeta key={item.label} label={item.label} value={item.value} />)}
+          </div>
+        );
+      })()}
 
       {/* Up to three buttons — the on/off action moved to the Switch above,
           so this row only carries "look"/"jump elsewhere" (neutral outline:
@@ -199,17 +208,17 @@ function MaterialEditorialCard({
         {/* BOM owners are received only from closing production: no receive action at all. */}
         {isReceivable?.(material) !== false && (
           <Button
-            variant="primary"
+            variant="secondary"
             size="sm"
             className="min-w-0 flex-1 px-2"
             onClick={() => onReceive(material)}
           >
             <PackagePlus className="h-3.5 w-3.5 shrink-0" />
-            <span className="min-w-0 truncate">+ รับเข้า</span>
+            <span className="min-w-0 truncate">รับเข้า</span>
           </Button>
         )}
         <Button
-          variant="secondary"
+          variant="ghost"
           size="sm"
           className="min-w-0 flex-1 px-2"
           onClick={() => onViewDetails(material)}
@@ -312,10 +321,11 @@ function MaterialListItem({
       <div className="min-w-0">
         <div className="mb-1 flex flex-wrap items-center gap-2">
           <span className="font-mono text-[13px] leading-none text-fg-muted">{material.code}</span>
-          <MaterialTypeTag material={material} />
+          {/* PC is the norm; only flag the other types. */}
+          {material.type && material.type !== "PC" && <MaterialTypeTag material={material} />}
           <MaterialStatus material={material} />
           {stockByMaterialId && quantity >= 0 && (
-            <Badge variant={health.variant} style={{ fontSize: "10.5px", padding: "1px 6px" }}>
+            <Badge variant={health.variant}>
               {health.label}
             </Badge>
           )}
@@ -323,7 +333,7 @@ function MaterialListItem({
         <h2 className="mb-1 truncate text-lg font-semibold leading-tight text-fg" title={material.name}>
           {material.name}
         </h2>
-        <p className="mb-1 text-xs text-fg-secondary">Location Type: {locationTypeLabel(material)}</p>
+        <p className="mb-1 text-xs text-fg-secondary">ที่ตั้งวัสดุ: {locationTypeLabel(material)}</p>
         <div className="flex items-center gap-2 truncate text-xs leading-tight text-fg-secondary sm:gap-2.5">
           <span className="truncate">{shapeLabel(material)}</span>
           <span aria-hidden="true" className="text-border-strong">·</span>
@@ -442,8 +452,11 @@ function MaterialPcSelectableTable({
       )}
       {collectionHeader}
       <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm [&>div:last-child]:max-h-[68vh] [&>div:last-child]:overflow-auto [&>div:last-child]:[scrollbar-width:none] [&>div:last-child::-webkit-scrollbar]:hidden">
-        <Table className="min-w-[1080px]">
-          <TableHeader className="sticky top-0 z-20 bg-surface-2 shadow-[0_1px_0_0_var(--border)] [&_th]:h-12">
+        {/* Compact stock table (2026-11-27): one line per material, only what is
+            needed to find it and judge its stock. Supplier, type, operational
+            data and timestamps are in the details dialog. */}
+        <Table className="min-w-[760px]">
+          <TableHeader className="sticky top-0 z-20 bg-surface-2 shadow-[0_1px_0_0_var(--border)] [&_th]:h-10">
             <TableRow>
               <TableHead className="w-11 min-w-11 bg-surface-2 sm:sticky sm:left-0 sm:z-30">
                 <Checkbox
@@ -452,18 +465,14 @@ function MaterialPcSelectableTable({
                   aria-label="เลือกวัสดุทั้งหมดในหน้านี้"
                 />
               </TableHead>
-              <TableHead className="min-w-72 bg-surface-2 sm:sticky sm:left-11 sm:z-30">
-                <div className="flex items-center gap-3"><SortableButton label="รหัสวัสดุ" field="code" /><span className="text-border-strong" aria-hidden="true">/</span><SortableButton label="ชื่อวัสดุ" field="name" /></div>
+              <TableHead className="min-w-64 bg-surface-2 sm:sticky sm:left-11 sm:z-30">
+                <div className="flex items-center gap-3"><SortableButton label="รหัส" field="code" /><span className="text-border-strong" aria-hidden="true">/</span><SortableButton label="ชื่อวัสดุ" field="name" /></div>
               </TableHead>
-              <TableHead>ประเภท / ชนิด</TableHead>
-              <TableHead>Location Type</TableHead>
-              {stockByMaterialId && <SortableHead label="คงเหลือ" field="currentStock" />}
-              <TableHead>ซัพพลายเออร์</TableHead>
-              <TableHead>ข้อมูลปฏิบัติงาน</TableHead>
-              <TableHead>การใช้งาน</TableHead>
+              <TableHead>ที่ตั้ง</TableHead>
+              {stockByMaterialId && <TableHead className="text-right"><SortableButton label="คงเหลือ" field="currentStock" /></TableHead>}
+              {stockByMaterialId && <TableHead>สถานะสต็อก</TableHead>}
               {stockByMaterialId && <SortableHead label="รับเข้าล่าสุด" field="lastReceivedAt" />}
-              <TableHead className="whitespace-nowrap" title="วันที่รับเข้าหรือแก้ไขข้อมูลวัสดุล่าสุด (แล้วแต่อย่างใดใหม่กว่า)">ทำรายการล่าสุด</TableHead>
-              <TableHead className="text-right">การจัดการ</TableHead>
+              <TableHead className="text-right"><span className="sr-only">การจัดการ</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -485,35 +494,38 @@ function MaterialPcSelectableTable({
                       aria-label={`เลือกวัสดุ ${material.name}`}
                     />
                   </TableCell>
-                  <TableCell className={cn("min-w-72 max-w-96 sm:sticky sm:left-11 sm:z-10", rowSurface)}>
+                  <TableCell className={cn("min-w-64 max-w-96 py-2 sm:sticky sm:left-11 sm:z-10", rowSurface)}>
                     <div className={cn("flex items-center gap-3", isSub && "pl-6")}>
                       {isSub && <CornerDownRight className="size-4 shrink-0 text-primary/60" aria-hidden="true" />}
                       <MaterialThumbnail material={material} onPreview={onPreview} />
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => onViewDetails(material)} className="break-all text-left font-mono text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`ดูรายละเอียดวัสดุ ${material.code}`}>{material.code}</button>{group.members.length > 1 && <Badge variant={material.id === group.main.id ? "primary" : "info"} className="text-xs">{material.id === group.main.id ? "Main" : "Sub"}</Badge>}</div>
-                        <p className="max-w-64 truncate text-sm font-medium text-fg" title={material.name}>{material.name}</p>
-                        <p className="max-w-64 truncate text-xs text-fg-muted" title={modelLabel(material)}>รุ่น: {modelLabel(material)}</p>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button type="button" onClick={() => onViewDetails(material)} className="break-all text-left font-mono text-[13px] font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`ดูรายละเอียดวัสดุ ${material.code}`}>{material.code}</button>
+                          {group.members.length > 1 && <Badge variant={material.id === group.main.id ? "primary" : "info"}>{material.id === group.main.id ? "Main" : "Sub"}</Badge>}
+                          {!material.isActive && <Badge variant="neutral">ไม่ใช้งาน</Badge>}
+                        </div>
+                        <p className="max-w-72 truncate text-sm text-fg" title={material.name}>{material.name}</p>
                         {isSub && <span className="sr-only">Material sub ของ {group.main.code}</span>}
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell><div className="space-y-1.5"><MaterialTypeTag material={material} /><p className="text-xs text-fg-secondary">{shapeLabel(material)}</p></div></TableCell>
-                  <TableCell className="whitespace-nowrap"><Badge variant={material.locationType === "internal" ? "primary" : "neutral"}>{locationTypeLabel(material)}</Badge></TableCell>
+                  <TableCell className="whitespace-nowrap text-sm text-fg-secondary">{locationTypeLabel(material)}</TableCell>
                   {stockByMaterialId && (
-                    <TableCell className="min-w-36">
-                      <p className="text-right text-lg font-semibold tabular-nums text-fg">{formatNumber(quantity)} <span className="text-xs font-normal text-fg-muted">{unitLabel(material) !== "—" ? unitLabel(material) : ""}</span></p>
-                      <p className="mt-0.5 text-right text-xs text-fg-muted">ขั้นต่ำ {formatNumber(Number(material.minimumStock))}</p>
-                      <div className="mt-1.5 flex justify-end"><Badge variant={stockHealth.variant} dot>{stockHealth.label}</Badge></div>
+                    <TableCell className="whitespace-nowrap text-right">
+                      <span className={cn("text-base font-semibold tabular-nums", quantity <= 0 ? "text-danger-fg" : "text-fg")}>{formatNumber(quantity)}</span>{" "}
+                      <span className="text-xs text-fg-muted">{unitLabel(material) !== "—" ? unitLabel(material) : ""}</span>
+                      <p className="text-xs text-fg-muted">ขั้นต่ำ {formatNumber(Number(material.minimumStock))}</p>
                     </TableCell>
                   )}
-                  <TableCell className="max-w-44"><p className="line-clamp-2 text-xs leading-relaxed text-fg-secondary" title={supplierNames(material)}>{supplierNames(material)}</p></TableCell>
-                  <TableCell className="min-w-40 text-xs"><p className="text-fg-secondary"><span className="text-fg-muted">จุดขึ้น: </span>{loadingPointLabel(material)}</p><p className="mt-1.5 text-fg-secondary"><span className="text-fg-muted">สายผลิต: </span>{processLineLabel(material)}</p></TableCell>
-                  <TableCell>
-                    <MaterialStatus material={material} />
-                  </TableCell>
-                  {stockByMaterialId && <TableCell className="whitespace-nowrap text-fg-muted">{formatDate(balance?.lastReceivedAt)}</TableCell>}
-                  <TableCell className="whitespace-nowrap text-fg-muted">{formatDate(latestActivity(material.updatedAt, balance?.lastReceivedAt))}</TableCell>
-                  <TableCell className="text-right">
+                  {stockByMaterialId && <TableCell className="whitespace-nowrap"><Badge variant={stockHealth.variant} dot>{stockHealth.label}</Badge></TableCell>}
+                  {stockByMaterialId && <TableCell className="whitespace-nowrap text-sm text-fg-muted">{formatDate(balance?.lastReceivedAt)}</TableCell>}
+                  <TableCell className="whitespace-nowrap text-right">
+                    <div className="flex items-center justify-end gap-1">
+                    {onReceive && material.isActive && (isReceivable ? isReceivable(material) : true) && (
+                      <Button type="button" size="sm" variant="ghost" className="h-8 px-2.5 text-primary" onClick={() => onReceive(material)} aria-label={`รับเข้า ${material.code}`}>
+                        <Plus className="size-4" aria-hidden="true" />รับเข้า
+                      </Button>
+                    )}
                     <MaterialActions
                       material={material}
                       canEdit={canEdit}
@@ -528,6 +540,7 @@ function MaterialPcSelectableTable({
                       onViewBomUsage={onViewBomUsage}
                       onDeletePermanent={onDeletePermanent}
                     />
+                    </div>
                   </TableCell>
                 </TableRow>
               );
@@ -657,11 +670,6 @@ function SortableButton({ label, field }: { label: string; field: MaterialSortFi
         {label}<ArrowUpDown className={cn("size-3.5", active ? "text-primary" : "text-fg-muted")} />
       </button>
   );
-}
-
-function latestActivity(...values: (string | null | undefined)[]): string | null {
-  const times = values.filter((v): v is string => !!v).map((v) => new Date(v).getTime()).filter((t) => !Number.isNaN(t));
-  return times.length ? new Date(Math.max(...times)).toISOString() : null;
 }
 
 function formatDate(value?: string | null): string {

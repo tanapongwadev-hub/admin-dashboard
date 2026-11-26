@@ -7,12 +7,10 @@ import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import {
   ArrowLeft,
-  CheckCircle2,
   ListChecks,
   Loader2,
   PackageMinus,
   Printer,
-  QrCode,
   Truck,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -24,7 +22,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Input } from "@/components/ui/input";
+import { ScanInput, type ScanResult } from "@/components/ui/scan-input";
 import type { SalesJobOrderDetail, SalesPickLine } from "@/lib/api/sales";
 import { formatThaiDate, formatThaiDateTime } from "@/lib/filters/sales-filters";
 import { SalesJobOrderStatusBadge, SalesOrderStatusBadge } from "./sales-badges";
@@ -71,15 +69,20 @@ export function SalesJobOrderDetailView({
   canPrint: boolean;
 }) {
   const router = useRouter();
-  const [jobOrder, setJobOrder] = React.useState(initial);
-  const [scan, setScan] = React.useState("");
+  const [jobOrder, setJobOrderState] = React.useState(initial);
+  // Latest job order, updated synchronously: queued scans run back to back
+  // and each must send the version the previous pick returned.
+  const jobOrderRef = React.useRef(initial);
+  function setJobOrder(next: SalesJobOrderDetail) {
+    jobOrderRef.current = next;
+    setJobOrderState(next);
+  }
   const [pending, setPending] = React.useState(false);
   const [issueOpen, setIssueOpen] = React.useState(false);
   const [printTrigger, setPrintTrigger] = React.useState(0);
   // One idempotency key per issue attempt; a retry after a network error
   // reuses it so the server never cuts twice.
   const issueRequestId = React.useRef<string | null>(null);
-  const scanRef = React.useRef<HTMLInputElement>(null);
 
   const open = jobOrder.status !== "ISSUED" && jobOrder.status !== "CANCELLED";
   const activeLines = jobOrder.pickLines.filter((l) => !l.releasedAt);
@@ -94,37 +97,24 @@ export function SalesJobOrderDetailView({
     return pickSalesJobOrderAction(current.id, { version: current.version, qrCode: code });
   }
 
-  async function handleScan() {
-    const code = scan.trim();
-    if (!code) return;
-    const line = activeLines.find((l) => l.package.qrCode.toUpperCase() === code.toUpperCase());
-    if (!line) {
-      toast.error(`กล่อง ${code} ไม่ได้อยู่ในใบจัดงานนี้`);
-      scanRef.current?.focus();
-      return;
-    }
-    if (line.pickedAt) {
-      toast.error(`กล่อง ${code} หยิบแล้ว`);
-      return;
-    }
-    setPending(true);
-    const result = await pick(line.package.qrCode);
-    setPending(false);
-    if (result.status === "error") {
-      toast.error(result.message);
-      return;
-    }
+  async function handleScan(code: string): Promise<ScanResult> {
+    const current = jobOrderRef.current;
+    const line = current.pickLines.find(
+      (l) => !l.releasedAt && l.package.qrCode.toUpperCase() === code.toUpperCase(),
+    );
+    if (!line) return { ok: false, message: "กล่องนี้ไม่ได้อยู่ในใบจัดงานนี้" };
+    if (line.pickedAt) return { ok: false, message: `กล่อง ${line.package.boxNo} หยิบไปแล้ว` };
+    const result = await pick(line.package.qrCode, current);
+    if (result.status === "error") return { ok: false, message: result.message };
     setJobOrder(result.jobOrder);
-    setScan("");
-    scanRef.current?.focus();
-    toast.success(`หยิบแล้ว: ${line.product.code} · กล่อง ${line.package.boxNo}`);
+    return { ok: true, message: `หยิบแล้ว: ${line.product.code} · กล่อง ${line.package.boxNo}` };
   }
 
   // No bulk endpoint: loop the single pick sequentially, threading the
   // version returned by each call into the next (a stale version 409s).
   async function handlePickAll() {
     setPending(true);
-    let current = jobOrder;
+    let current = jobOrderRef.current;
     let count = 0;
     for (const line of unpicked) {
       const result = await pick(line.package.qrCode, current);
@@ -236,37 +226,25 @@ export function SalesJobOrderDetailView({
       </dl>
 
       {open && canPick && unpicked.length > 0 && (
-        <div className="flex flex-col gap-2 rounded-lg border border-primary/25 bg-primary-soft/40 p-4">
-          <label htmlFor="sales-scan" className="flex items-center gap-2 text-sm font-medium text-fg">
-            <QrCode className="size-4 text-primary" />
-            สแกน QR กล่อง FG เพื่อหยิบสินค้า
-          </label>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Input
-              id="sales-scan"
-              ref={scanRef}
-              autoFocus
-              value={scan}
-              onChange={(e) => setScan(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  void handleScan();
-                }
-              }}
-              placeholder="สแกนหรือพิมพ์รหัส QR แล้วกด Enter"
-              className="h-10 font-mono"
-              disabled={pending}
-            />
-            <Button type="button" onClick={handleScan} disabled={pending || !scan.trim()}>
-              {pending ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
-              หยิบ
-            </Button>
-            <Button type="button" variant="outline" onClick={handlePickAll} disabled={pending}>
-              <ListChecks className="size-4" />
-              หยิบทั้งหมด ({unpicked.length})
-            </Button>
-          </div>
+        <div className="flex flex-col gap-3 rounded-lg border border-primary/25 bg-primary-soft/40 p-4 sm:flex-row sm:items-start">
+          <ScanInput
+            id="sales-scan"
+            label="สแกน QR กล่อง FG เพื่อหยิบสินค้า"
+            submitLabel="หยิบ"
+            className="min-w-0 flex-1"
+            disabled={pending}
+            onScan={handleScan}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            className="sm:mt-7"
+            onClick={handlePickAll}
+            disabled={pending}
+          >
+            {pending ? <Loader2 className="size-4 animate-spin" /> : <ListChecks className="size-4" />}
+            หยิบทั้งหมด ({unpicked.length})
+          </Button>
         </div>
       )}
 

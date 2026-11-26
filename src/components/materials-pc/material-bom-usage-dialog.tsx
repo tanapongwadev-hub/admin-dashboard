@@ -85,7 +85,7 @@ export function MaterialBomUsageView({ material }: { material: Material }) {
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-2/50 px-3 py-2">
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-sm font-semibold text-fg">{bom.version}</span>
-                    <Badge variant={status.variant} style={{ fontSize: "10.5px" }}>{status.label}</Badge>
+                    <Badge variant={status.variant}>{status.label}</Badge>
                   </div>
                   <span className="text-xs text-fg-muted">{bom.items?.length ?? 0} ส่วนประกอบ · {new Date(bom.createdAt).toLocaleDateString("th-TH", { timeZone: "Asia/Bangkok" })}</span>
                 </div>
@@ -144,7 +144,7 @@ export function MaterialBomUsageView({ material }: { material: Material }) {
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-mono text-[13px] text-fg-muted">{row.bomVersion}</span>
-                      <Badge variant={status.variant} style={{ fontSize: "10.5px" }}>
+                      <Badge variant={status.variant}>
                         {status.label}
                       </Badge>
                       {row.isScrap && <Badge variant="outline">เศษ</Badge>}
@@ -175,7 +175,7 @@ export function MaterialBomUsageView({ material }: { material: Material }) {
                         <td className="px-4 py-2.5">
                           <div className="flex items-center gap-1.5">
                             <span className="font-mono text-xs text-fg-secondary">{row.bomVersion}</span>
-                            <Badge variant={status.variant} style={{ fontSize: "10.5px" }}>
+                            <Badge variant={status.variant}>
                               {status.label}
                             </Badge>
                           </div>

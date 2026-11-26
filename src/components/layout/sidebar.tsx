@@ -149,12 +149,12 @@ export function Sidebar({
         // else — see globals.css. The sidebar's own color never changes; it
         // isn't part of any light/dark toggle (there isn't one anymore).
         "on-navy hidden shrink-0 flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-sm transition-[width] duration-200 lg:flex",
-        // Expanded width follows the widest visible row (only open menus render
-        // their children), so labels stay readable; capped so it never swallows the page.
-        collapsed ? "w-[72px]" : "w-max min-w-64 max-w-[26rem]"
+        // Fixed width (2026-11-27): opening a submenu must not shift the page.
+        // Long labels truncate and show the full name on hover (title).
+        collapsed ? "w-[72px]" : "w-72"
       )}
     >
-      <div className="flex h-16 items-center justify-between border-b border-border px-4">
+      <div className={cn("flex h-16 items-center border-b border-border", collapsed ? "justify-center px-2" : "px-4")}>
         <Logo collapsed={collapsed} />
       </div>
       <SidebarNav collapsed={collapsed} menus={menus} />

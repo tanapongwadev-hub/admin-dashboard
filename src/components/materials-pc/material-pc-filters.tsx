@@ -5,17 +5,25 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
-import { FilterDropdown } from "@/components/ui/filter-dropdown";
 import { FilterChip } from "@/components/ui/filter-chip";
 import { MaterialPcAdvancedFilters } from "@/components/materials-pc/material-pc-advanced-filters";
-import type { MaterialLookups } from "@/lib/api/materials";
+import type { MaterialLookups, MaterialStockStatus } from "@/lib/api/materials";
+import { cn } from "@/lib/utils";
 import {
-  MATERIAL_PC_ADVANCED_ONLY_KEYS,
   MATERIAL_PC_ALL_FILTER_KEYS,
   buildMaterialPcChips,
   readMaterialPcFilters,
   type MaterialPcFilterState,
 } from "@/lib/filters/material-pc-filters";
+
+export type MaterialStockCounts = { all: number } & Record<MaterialStockStatus, number>;
+
+const STOCK_CHIPS: Array<{ value: MaterialStockStatus | ""; label: string; dot?: string }> = [
+  { value: "", label: "ทั้งหมด" },
+  { value: "OUT_OF_STOCK", label: "หมดสต็อก", dot: "bg-danger" },
+  { value: "LOW_STOCK", label: "ต่ำกว่าขั้นต่ำ", dot: "bg-warning" },
+  { value: "NORMAL", label: "ปกติ", dot: "bg-success" },
+];
 
 // Redesigned filter bar for /materials/pc — see AGENTS.md § Materials PC
 // advanced filter redesign for the full writeup. Architecture:
@@ -37,11 +45,14 @@ export function MaterialPcFilters({
   canViewStock,
   totalItems,
   countUnit = "รายการ",
+  stockCounts = null,
 }: {
   lookups: MaterialLookups;
   canViewStock: boolean;
   totalItems: number;
   countUnit?: "รายการ" | "กลุ่ม";
+  /** Counts per stock status for the current tab; null without stock permission. */
+  stockCounts?: MaterialStockCounts | null;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -88,12 +99,11 @@ export function MaterialPcFilters({
     router.push(`${pathname}?${params.toString()}`);
   }
 
-  const chips = buildMaterialPcChips(filters, lookups);
-  const advancedActiveCount = MATERIAL_PC_ADVANCED_ONLY_KEYS.filter((key) => !!filters[key]).length;
+  // Stock status has its own chip row, so it is not repeated as a removable chip.
+  const chips = buildMaterialPcChips(filters, lookups).filter((chip) => chip.key !== "stockStatus");
+  // Everything except search and stock status now lives in the drawer.
+  const advancedActiveCount = chips.length;
   const hasAnyFilter = chips.length > 0 || !!filters.search;
-
-  const lookupOptions = (items: MaterialLookups["suppliers"]) =>
-    items.map((item) => ({ value: item.id, label: item.nameEn ?? item.nameTh ?? item.code }));
 
   return (
     <div className="flex flex-col gap-3">
@@ -112,76 +122,43 @@ export function MaterialPcFilters({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Quick filters — hidden below md (mobile shows search + the
-              Advanced Filters button only), and Location/Stock Status drop
-              further at md (tablet keeps just Type + Active Status quick,
-              the rest live in the drawer). Every field here is reachable
-              from the drawer too, regardless of viewport. */}
-          <div className="hidden items-center gap-2 md:flex">
-            <FilterDropdown
-              label="ประเภทวัสดุ"
-              labelVariant="sr-only"
-              value={filters.type === "all" ? "" : filters.type}
-              onChange={(value) => updateParams({ type: value || null })}
-              options={[
-                { value: "PC", label: "PC" },
-                { value: "OF", label: "OF" },
-                { value: "OF_MAT", label: "OF-MAT" },
-              ]}
-              allLabel="ทุกประเภท"
-              placeholder="ประเภทวัสดุ"
-              className="w-32"
-            />
-            <FilterDropdown
-              label="สถานะการใช้งาน"
-              labelVariant="sr-only"
-              value={filters.status === "all" ? "" : filters.status}
-              onChange={(value) => updateParams({ status: value || "all" })}
-              options={[
-                { value: "active", label: "ใช้งาน" },
-                { value: "inactive", label: "ไม่ใช้งาน" },
-              ]}
-              placeholder="สถานะการใช้งาน"
-              className="w-36"
-            />
-            <div className="hidden items-center gap-2 lg:flex">
-              <FilterDropdown
-                label="ตำแหน่ง"
-                labelVariant="sr-only"
-                value={filters.loadingPointId}
-                onChange={(value) => updateParams({ loadingPointId: value || null })}
-                options={lookupOptions(lookups.loadingPoints)}
-                placeholder="ตำแหน่ง"
-                className="w-36"
-              />
-              {canViewStock && (
-                <FilterDropdown
-                  label="สถานะสต็อก"
-                  labelVariant="sr-only"
-                  value={filters.stockStatus === "all" ? "" : filters.stockStatus}
-                  onChange={(value) => updateParams({ stockStatus: value || null })}
-                  options={[
-                    { value: "NORMAL", label: "สต็อกปกติ" },
-                    { value: "LOW_STOCK", label: "สต็อกต่ำ" },
-                    { value: "OUT_OF_STOCK", label: "หมดสต็อก" },
-                  ]}
-                  placeholder="สถานะสต็อก"
-                  className="w-36"
-                />
-              )}
-            </div>
-          </div>
-
-          <MaterialPcAdvancedFilters
-            filters={filters}
-            lookups={lookups}
-            canViewStock={canViewStock}
-            advancedActiveCount={advancedActiveCount}
-            onApply={applyAdvanced}
-          />
-        </div>
+        {/* Type, active status, location and the rest live in the drawer;
+            the quick bar keeps only what is used every day. */}
+        <MaterialPcAdvancedFilters
+          filters={filters}
+          lookups={lookups}
+          canViewStock={canViewStock}
+          advancedActiveCount={advancedActiveCount}
+          onApply={applyAdvanced}
+        />
       </div>
+
+      {stockCounts && (
+        <div role="group" aria-label="กรองตามสถานะสต็อก" className="flex flex-wrap gap-2">
+          {STOCK_CHIPS.map((chip) => {
+            const active = (filters.stockStatus === "all" ? "" : filters.stockStatus) === chip.value;
+            const count = chip.value ? stockCounts[chip.value] : stockCounts.all;
+            return (
+              <button
+                key={chip.label}
+                type="button"
+                aria-pressed={active}
+                onClick={() => updateParams({ stockStatus: chip.value || null })}
+                className={cn(
+                  "inline-flex min-h-9 items-center gap-2 rounded-full border px-3.5 text-sm transition-colors pointer-coarse:min-h-11",
+                  active ? "border-primary bg-primary-soft font-semibold text-primary" : "border-border bg-surface text-fg-secondary hover:bg-surface-2"
+                )}
+              >
+                {chip.dot && <span className={cn("size-2 rounded-full", chip.dot)} aria-hidden="true" />}
+                {chip.label}
+                <span className={cn("tabular-nums", active ? "text-primary" : count > 0 && chip.value === "OUT_OF_STOCK" ? "font-semibold text-danger-fg" : "text-fg-muted")}>
+                  {count.toLocaleString("th-TH")}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {hasAnyFilter && (
         <div className="flex flex-wrap items-center gap-2">

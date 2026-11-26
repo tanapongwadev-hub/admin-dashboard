@@ -20,6 +20,15 @@ const consistentStyles = {
       }
     }
     return {
+      // style={{ fontSize: "10px" }} bypasses the class check above.
+      Property(node) {
+        const key = node.key.type === "Identifier" ? node.key.name : node.key.value;
+        if (key !== "fontSize") return;
+        const v = node.value;
+        const raw = v.type === "Literal" ? v.value : null;
+        const px = typeof raw === "number" ? raw : typeof raw === "string" && /^\d+(?:\.\d+)?px$/.test(raw) ? parseFloat(raw) : null;
+        if (px !== null && px < 12) context.report({ node, messageId: "smallText" });
+      },
       Literal(node) {
         checkText(node, node.value);
       },

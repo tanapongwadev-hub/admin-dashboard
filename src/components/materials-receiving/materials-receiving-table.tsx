@@ -314,7 +314,7 @@ function MaterialsReceivingListItem({
         <div className="mb-1 flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium uppercase leading-none tracking-[0.06em] text-fg-muted">Lot ภายใน</span>
           <span className="font-mono text-[13px] font-semibold leading-none text-fg">{receiving.internalLotNo}</span>
-          <Badge variant={statusDisplay.variant} style={{ fontSize: "10.5px", padding: "1px 6px" }}>
+          <Badge variant={statusDisplay.variant}>
             {statusDisplay.label}
           </Badge>
         </div>

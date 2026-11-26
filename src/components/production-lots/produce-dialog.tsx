@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ScanInput, type ScanResult } from "@/components/ui/scan-input";
 import type { AllocationPreview, BoardStep, BoxCheck, LineBoard, StepTag } from "@/lib/api/production-lots";
 import { currentProductionDay, formatThaiDate, type Shift } from "@/lib/production-day";
 import { cn } from "@/lib/utils";
@@ -69,12 +70,16 @@ export function ProduceDialog({
   // After the first step only the enabled ways are offered (see production-flags).
   const modes = canPick ? ENABLED_PRODUCE_MODES : (["FIFO"] as ProduceMode[]);
   const [mode, setMode] = useState<ProduceMode>(modes[0]);
-  const [scanned, setScanned] = useState<BoxCheck[]>([]);
-  const [scanCode, setScanCode] = useState("");
-  const [scanning, setScanning] = useState(false);
+  const [scanned, setScannedState] = useState<BoxCheck[]>([]);
+  // Latest scanned list, updated synchronously: queued scans run back to back
+  // and each must check against the boxes the previous scan added.
+  const scannedRef = useRef<BoxCheck[]>([]);
+  function setScanned(next: BoxCheck[]) {
+    scannedRef.current = next;
+    setScannedState(next);
+  }
   // Not recording the whole box: good pieces become editable, the rest stays in the box.
   const [partial, setPartial] = useState(false);
-  const scanRef = useRef<HTMLInputElement>(null);
   const [expected, setExpected] = useState<BoxCheck | null | undefined>(undefined);
   const [picks, setPicks] = useState<Record<string, string>>({});
   // null = loading; fetched once per open (the dialog remounts per open).
@@ -145,7 +150,7 @@ export function ProduceDialog({
 
   function focusScan() {
     // After React re-rendered, so the field is ready for the next scan.
-    setTimeout(() => scanRef.current?.focus(), 0);
+    setTimeout(() => document.getElementById("pd-scan")?.focus(), 0);
   }
 
   function setGoodFor(boxes: BoxCheck[]) {
@@ -154,33 +159,23 @@ export function ProduceDialog({
     setGood(String(Math.max(0, left - rejectTotal)));
   }
 
-  async function addBox() {
-    const code = scanCode.trim();
-    if (!code || scanning) return;
-    if (scanned.some((b) => b.qrCode === code.toUpperCase())) {
-      toast.error("สแกนกล่องนี้แล้ว");
-      setScanCode("");
-      return;
+  async function addBox(code: string): Promise<ScanResult> {
+    const current = scannedRef.current;
+    if (current.some((b) => b.qrCode === code.toUpperCase())) {
+      return { ok: false, message: "สแกนกล่องนี้แล้ว" };
     }
-    setScanning(true);
     const r = await checkStepBoxAction(
       lineId,
       step.stepIndex,
       code,
-      scanned.map((b) => b.qrCode),
+      current.map((b) => b.qrCode),
     );
-    setScanning(false);
-    setScanCode("");
-    if (r.status === "error") {
-      toast.error(r.message);
-      focusScan();
-      return;
-    }
-    const next = [...scanned, r.box];
+    if (r.status === "error") return { ok: false, message: r.message };
+    const next = [...scannedRef.current, r.box];
     setScanned(next);
     setGoodFor(next);
     void loadExpected(next);
-    focusScan();
+    return { ok: true, message: `เพิ่มกล่อง ${r.box.boxNo}/${r.box.boxCount} แล้ว · เหลือ ${r.box.left} ชิ้น` };
   }
 
   async function loadExpected(boxes: BoxCheck[]) {
@@ -276,27 +271,14 @@ export function ProduceDialog({
             )}
             {byBoxes && (
               <div className="flex flex-col gap-2 rounded-md border border-border p-3">
-                <Label htmlFor="pd-scan">สแกน QR กล่องที่จะผลิต</Label>
-                <div className="flex gap-2">
-                  <Input
-                    id="pd-scan"
-                    ref={scanRef}
-                    autoFocus
-                    value={scanCode}
-                    placeholder="TQ-…-B001"
-                    autoComplete="off"
-                    onChange={(e) => setScanCode(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        void addBox();
-                      }
-                    }}
-                  />
-                  <Button type="button" variant="outline" onClick={() => void addBox()} disabled={scanning || !scanCode.trim()}>
-                    {scanning ? <Loader2 className="size-4 animate-spin" /> : "เพิ่ม"}
-                  </Button>
-                </div>
+                <ScanInput
+                  id="pd-scan"
+                  label="สแกน QR กล่องที่จะผลิต"
+                  placeholder="TQ-…-B001"
+                  submitLabel="เพิ่ม"
+                  disabled={saving}
+                  onScan={addBox}
+                />
                 {scanned.length === 0 ? (
                   <p className="text-xs text-fg-muted">ยังไม่ได้สแกนกล่อง — ใช้เครื่องสแกนยิงที่ช่องนี้ หรือพิมพ์รหัสแล้วกด Enter</p>
                 ) : (

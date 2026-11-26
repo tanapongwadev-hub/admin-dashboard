@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ViewToggle } from "@/components/ui/view-toggle";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useViewMode } from "@/hooks/use-view-mode";
-import { MaterialPcFilters } from "@/components/materials-pc/material-pc-filters";
+import { MaterialPcFilters, type MaterialStockCounts } from "@/components/materials-pc/material-pc-filters";
 import { MaterialPcTable } from "@/components/materials-pc/material-pc-table";
 import { MaterialPcFormDialog } from "@/components/materials-pc/material-pc-form-dialog";
 import { MaterialPcDraftsDialog } from "@/components/materials-pc/material-pc-drafts-dialog";
@@ -27,10 +27,12 @@ export function MaterialPcClient({
   canDelete,
   stockByMaterialId,
   canViewStock,
+  stockCounts = null,
   activeTab,
   tabCounts,
   canViewBom,
   bomMaterialIds,
+  processedOutputIds = [],
   initialEditMaterial = null,
 }: {
   materials: Material[];
@@ -42,17 +44,25 @@ export function MaterialPcClient({
   // section is omitted entirely in that case, not shown as zero/broken.
   stockByMaterialId: Record<string, StockBalance> | null;
   canViewStock: boolean;
+  stockCounts?: MaterialStockCounts | null;
   activeTab: "all" | "raw" | "bom";
   tabCounts: { all: number; raw: number; bom: number };
   canViewBom: boolean;
   // Materials owning a Material BOM: stock only comes from closing production,
   // so the manual "รับเข้า" action is hidden for them (cps-api enforces it too).
   bomMaterialIds: string[];
+  /** Outputs of processing: stock comes only from processing, never a manual receipt. */
+  processedOutputIds?: string[];
   /** Material whose edit dialog opens on arrival (from ?edit=<id>). */
   initialEditMaterial?: Material | null;
 }) {
   const bomIdSet = React.useMemo(() => new Set(bomMaterialIds), [bomMaterialIds]);
-  const isReceivable = React.useCallback((material: Material) => !bomIdSet.has(material.id) && material.locationType !== "internal", [bomIdSet]);
+  const processedOutputSet = React.useMemo(() => new Set(processedOutputIds), [processedOutputIds]);
+  const isReceivable = React.useCallback(
+    (material: Material) =>
+      !bomIdSet.has(material.id) && !processedOutputSet.has(material.id) && material.locationType !== "internal",
+    [bomIdSet, processedOutputSet],
+  );
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -63,11 +73,11 @@ export function MaterialPcClient({
     params.delete("page");
     router.push(`${pathname}?${params.toString()}`);
   }
-  // Default to "card" (Editorial) so first-time visitors see the new image-led
-  // design. Users can still switch to "table" or "list" via the ViewToggle,
-  // and the choice is persisted in localStorage per the page key. See
-  // AGENTS.md § Materials PC for why Editorial is the default.
-  const [view, setView] = useViewMode("materials-pc", "card");
+  // The compact stock table is the default (2026-11-27 redesign). The key was
+  // bumped from "materials-pc" so everyone sees it once; a later switch to
+  // cards is remembered under the new key. Phones open as cards (the table
+  // needs horizontal scrolling there) until the user picks a view.
+  const [view, setView] = useViewMode("materials-pc-v2", "table", "card");
   const [formTarget, setFormTarget] = React.useState<Material | null | undefined>(initialEditMaterial ?? undefined);
   React.useEffect(() => {
     if (!searchParams.get("edit")) return;
@@ -145,9 +155,9 @@ export function MaterialPcClient({
         <TabsList aria-label="ประเภทรายการวัสดุ" className="flex h-auto w-full flex-wrap gap-1 p-1 sm:w-fit">
           <TabsTrigger value="all" className="gap-2">รายการปกติ <span className="text-xs tabular-nums">{tabCounts.all.toLocaleString("th-TH")}</span></TabsTrigger>
           <TabsTrigger value="raw" className="gap-2">Pipe / Sheet / Coil <span className="text-xs tabular-nums">{tabCounts.raw.toLocaleString("th-TH")}</span></TabsTrigger>
-          <TabsTrigger value="bom" disabled={!canViewBom} title={!canViewBom ? "ต้องมีสิทธิ์ดู Material BOM" : undefined} className="gap-2">รายการวัสดุ ภายใน {canViewBom && <span className="text-xs tabular-nums">{tabCounts.bom.toLocaleString("th-TH")}</span>}</TabsTrigger>
+          <TabsTrigger value="bom" disabled={!canViewBom} title={!canViewBom ? "ต้องมีสิทธิ์ดู Material BOM" : undefined} className="gap-2">วัสดุภายใน {canViewBom && <span className="text-xs tabular-nums">{tabCounts.bom.toLocaleString("th-TH")}</span>}</TabsTrigger>
         </TabsList>
-      {!canViewBom && <p className="mt-2 text-xs text-fg-muted">แท็บรายการวัสดุ ภายใน ต้องมีสิทธิ์ดู Material BOM</p>}
+      {!canViewBom && <p className="mt-2 text-xs text-fg-muted">แท็บวัสดุภายในต้องมีสิทธิ์ดู Material BOM</p>}
     </div>
   );
 
@@ -156,24 +166,26 @@ export function MaterialPcClient({
       <TabsContent value={activeTab} className="mt-0 flex flex-col gap-4">
       {activeTab === "bom" && !canViewBom ? <>{collectionHeader}<p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-fg-muted">คุณไม่มีสิทธิ์ดู Material BOM กรุณาติดต่อผู้ดูแลระบบ</p></> : <>
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <ViewToggle value={view} onChange={setView} modes={["table", "card", "list"]} />
-        {canEdit && <Button variant="outline" onClick={() => setDraftsOpen(true)}><FileText className="size-4" aria-hidden="true" />ร่างของฉัน</Button>}
-        {canEdit && (
-          <Button onClick={() => { setDraftTarget(null); setFormTarget(null); }} className="shrink-0">
-            <Plus className="h-4 w-4" /> เพิ่มวัสดุ
-          </Button>
-        )}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        {collectionHeader}
+        <div className="flex flex-wrap items-center gap-2">
+          <ViewToggle value={view === "list" ? "table" : view} onChange={setView} modes={["table", "card"]} />
+          {canEdit && <Button variant="ghost" onClick={() => setDraftsOpen(true)}><FileText className="size-4" aria-hidden="true" />ร่างของฉัน</Button>}
+          {canEdit && (
+            <Button onClick={() => { setDraftTarget(null); setFormTarget(null); }} className="shrink-0">
+              <Plus className="h-4 w-4" /> เพิ่มวัสดุ
+            </Button>
+          )}
+        </div>
       </div>
 
-      <MaterialPcFilters lookups={lookups} canViewStock={canViewStock} totalItems={meta.totalItems} countUnit="รายการ" />
+      <MaterialPcFilters lookups={lookups} canViewStock={canViewStock} totalItems={meta.totalItems} countUnit="รายการ" stockCounts={stockCounts} />
 
       <MaterialPcTable
         materials={materials}
-        collectionHeader={collectionHeader}
         groupRelated={false}
         meta={meta}
-        view={view}
+        view={view === "list" ? "table" : view}
         canEdit={canEdit}
         canDelete={canDelete}
         stockByMaterialId={stockByMaterialId}

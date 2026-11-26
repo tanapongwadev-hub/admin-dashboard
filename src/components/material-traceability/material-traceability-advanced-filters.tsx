@@ -80,7 +80,7 @@ export function MaterialTraceabilityAdvancedFilters({
         <div className="flex-1 space-y-5 scroll-cue-y overflow-y-auto p-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="mt-dateFrom">Date From</Label>
+              <Label htmlFor="mt-dateFrom">ตั้งแต่วันที่</Label>
               <Input
                 id="mt-dateFrom"
                 type="date"
@@ -90,7 +90,7 @@ export function MaterialTraceabilityAdvancedFilters({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="mt-dateTo">Date To</Label>
+              <Label htmlFor="mt-dateTo">ถึงวันที่</Label>
               <Input
                 id="mt-dateTo"
                 type="date"
