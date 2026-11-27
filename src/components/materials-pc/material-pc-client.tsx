@@ -16,7 +16,9 @@ import { MaterialPcStatusDialog } from "@/components/materials-pc/material-pc-st
 import { MaterialPcDeleteDialog } from "@/components/materials-pc/material-pc-delete-dialog";
 import { MaterialPcDetailsDialog } from "@/components/materials-pc/material-pc-details-dialog";
 import { MaterialBomUsageDialog } from "@/components/materials-pc/material-bom-usage-dialog";
-import { deactivateMaterialPcAction, restoreMaterialPcAction } from "@/app/(dashboard)/materials/catalog/actions";
+import { deactivateMaterialPcAction, restoreMaterialPcAction, listRemainingQrReceivingsAction } from "@/app/(dashboard)/materials/catalog/actions";
+import { MaterialsReceivingQrBatchPrintSheet } from "@/components/materials-receiving/materials-receiving-qr-print-sheet";
+import type { MaterialReceiving } from "@/lib/api/materials-receiving";
 import type { Material, MaterialDraftRecord, MaterialLookups, PaginatedResult, StockBalance } from "@/lib/api/materials";
 
 export function MaterialPcClient({
@@ -33,6 +35,7 @@ export function MaterialPcClient({
   canViewBom,
   bomMaterialIds,
   processedOutputIds = [],
+  canPrintQr = false,
   initialEditMaterial = null,
 }: {
   materials: Material[];
@@ -53,6 +56,8 @@ export function MaterialPcClient({
   bomMaterialIds: string[];
   /** Outputs of processing: stock comes only from processing, never a manual receipt. */
   processedOutputIds?: string[];
+  /** MATERIALS_RECEIVING_VIEW: box QR labels come from receiving records. */
+  canPrintQr?: boolean;
   /** Material whose edit dialog opens on arrival (from ?edit=<id>). */
   initialEditMaterial?: Material | null;
 }) {
@@ -91,6 +96,36 @@ export function MaterialPcClient({
   const [deleteTarget, setDeleteTarget] = React.useState<Material | null>(null);
   const [detailsTarget, setDetailsTarget] = React.useState<Material | null>(null);
   const [bomUsageTarget, setBomUsageTarget] = React.useState<Material | null>(null);
+  const [qrPrint, setQrPrint] = React.useState<{ material: Material; receivings: MaterialReceiving[] } | null>(null);
+  const [qrLoadingId, setQrLoadingId] = React.useState<string | null>(null);
+  const clearQrPrint = React.useCallback(() => setQrPrint(null), []);
+
+  // Loads every box of this material that still holds stock, then prints
+  // their SUB QR labels on the current page (no popup window).
+  async function handlePrintQr(material: Material) {
+    if (qrLoadingId) return;
+    setQrLoadingId(material.id);
+    const toastId = toast.loading(`กำลังเตรียม QR ของ ${material.code}…`);
+    try {
+      const result = await listRemainingQrReceivingsAction(material.id);
+      if (result.status === "error") {
+        toast.error(result.message, { id: toastId });
+        return;
+      }
+      const boxes = result.receivings.reduce((sum, r) => sum + (r.packages?.length ?? 0), 0);
+      if (boxes === 0) {
+        toast.info("ไม่มีกล่องที่ยังมีของคงเหลือ", { id: toastId, description: `${material.code} · ${material.name}` });
+        return;
+      }
+      toast.success(`พิมพ์ QR ${boxes.toLocaleString("th-TH")} กล่อง`, {
+        id: toastId,
+        description: `จาก ${result.receivings.length.toLocaleString("th-TH")} ล็อตรับเข้า`,
+      });
+      setQrPrint({ material, receivings: result.receivings });
+    } finally {
+      setQrLoadingId(null);
+    }
+  }
 
   function handleSaved(created?: Material) {
     if (created) {
@@ -198,6 +233,7 @@ export function MaterialPcClient({
         onViewDisbursementHistory={handleViewDisbursementHistory}
         onViewBomUsage={(material) => setBomUsageTarget(material)}
         onDeletePermanent={canDelete ? setDeleteTarget : undefined}
+        onPrintQr={canPrintQr ? handlePrintQr : undefined}
       />
       </>}
       </TabsContent>
@@ -216,6 +252,13 @@ export function MaterialPcClient({
       <MaterialBomUsageDialog
         material={bomUsageTarget}
         onOpenChange={(open) => !open && setBomUsageTarget(null)}
+      />
+
+      <MaterialsReceivingQrBatchPrintSheet
+        receivings={qrPrint?.receivings ?? null}
+        onDone={clearQrPrint}
+        showRemaining
+        footerLabel={qrPrint?.material.code}
       />
 
       {canEdit && formTarget !== undefined && (

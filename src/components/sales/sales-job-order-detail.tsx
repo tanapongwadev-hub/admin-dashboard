@@ -26,6 +26,7 @@ import { ScanInput, type ScanResult } from "@/components/ui/scan-input";
 import type { SalesJobOrderDetail, SalesPickLine } from "@/lib/api/sales";
 import { formatThaiDate, formatThaiDateTime } from "@/lib/filters/sales-filters";
 import { SalesJobOrderStatusBadge, SalesOrderStatusBadge } from "./sales-badges";
+import { SalesProcessTimeline } from "./sales-process-timeline";
 
 /** Pick lines grouped by product, first-seen order (backend sorts by code). */
 export function groupSalesPickLines(lines: SalesPickLine[]) {
@@ -62,11 +63,18 @@ export function SalesJobOrderDetailView({
   canPick,
   canIssue,
   canPrint,
+  backHref = "/sales/job-orders",
+  backLabel = "ใบจัดงานขายทั้งหมด",
+  showTimeline = false,
 }: {
   jobOrder: SalesJobOrderDetail;
   canPick: boolean;
   canIssue: boolean;
   canPrint: boolean;
+  backHref?: string;
+  backLabel?: string;
+  /** Step timeline, used by /sales/process. */
+  showTimeline?: boolean;
 }) {
   const router = useRouter();
   const [jobOrder, setJobOrderState] = React.useState(initial);
@@ -168,11 +176,11 @@ export function SalesJobOrderDetailView({
   return (
     <div className="flex flex-col gap-6">
       <Link
-        href="/sales/job-orders"
+        href={backHref}
         className="inline-flex min-h-6 w-fit items-center gap-1 text-sm text-fg-muted hover:text-fg pointer-coarse:min-h-11"
       >
         <ArrowLeft className="size-4" />
-        ใบจัดงานขายทั้งหมด
+        {backLabel}
       </Link>
 
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -224,6 +232,8 @@ export function SalesJobOrderDetailView({
           </div>
         ))}
       </dl>
+
+      {showTimeline && <SalesProcessTimeline jobOrder={jobOrder} />}
 
       {open && canPick && unpicked.length > 0 && (
         <div className="flex flex-col gap-3 rounded-lg border border-primary/25 bg-primary-soft/40 p-4 sm:flex-row sm:items-start">

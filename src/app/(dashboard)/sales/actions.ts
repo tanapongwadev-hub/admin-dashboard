@@ -9,12 +9,14 @@ import {
   createSalesOrder,
   deleteSalesOrder,
   getSalesOrder,
+  importSalesOrder,
   issueSalesJobOrder,
   pickSalesJobOrder,
   printSalesJobOrder,
   updateSalesOrder,
   type SalesJobOrderDetail,
   type SalesOrderDetail,
+  type SalesOrderImportPreview,
   type SalesOrderPayload,
   type SalesShortfall,
 } from "@/lib/api/sales";
@@ -61,7 +63,11 @@ function refresh(jobOrderId?: string) {
   try {
     revalidatePath("/sales/orders");
     revalidatePath("/sales/job-orders");
-    if (jobOrderId) revalidatePath(`/sales/job-orders/${jobOrderId}`);
+    revalidatePath("/sales/process");
+    if (jobOrderId) {
+      revalidatePath(`/sales/job-orders/${jobOrderId}`);
+      revalidatePath(`/sales/process/${jobOrderId}`);
+    }
     revalidatePath("/reports/sales");
     revalidatePath("/engineering/products");
   } catch {
@@ -136,6 +142,41 @@ export async function performCancelSalesOrder(
   } catch (error) {
     return failure(error);
   }
+}
+
+export type SalesOrderImportActionResult =
+  | {
+      status: "success";
+      preview: SalesOrderImportPreview;
+      order: SalesOrderDetail | null;
+    }
+  | SalesActionError;
+
+/** formData: file, customerId, dryRun ("true" previews, anything else creates). */
+export async function performImportSalesOrder(
+  accessToken: string,
+  formData: FormData,
+): Promise<SalesOrderImportActionResult> {
+  const file = formData.get("file");
+  const customerId = String(formData.get("customerId") ?? "");
+  if (!(file instanceof File) || file.size === 0) {
+    return { status: "error", message: "กรุณาเลือกไฟล์ Excel" };
+  }
+  if (!customerId) return { status: "error", message: "กรุณาเลือกลูกค้า" };
+  const dryRun = formData.get("dryRun") === "true";
+  try {
+    const result = await importSalesOrder(accessToken, file, customerId, dryRun);
+    if (result.order) refresh();
+    return { status: "success", ...result };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function importSalesOrderAction(formData: FormData) {
+  const accessToken = await token();
+  if (!accessToken) redirectMissingSession();
+  return performImportSalesOrder(accessToken, formData);
 }
 
 export async function getSalesOrderAction(id: string) {

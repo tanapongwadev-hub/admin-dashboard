@@ -222,6 +222,7 @@ export default async function MaterialsPcPage({
         canViewBom={canViewBom}
         bomMaterialIds={bomMaterialIds}
         processedOutputIds={processedOutputIds}
+        canPrintQr={canViewReceiving}
         initialEditMaterial={initialEditMaterial}
       />
     </div>

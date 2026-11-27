@@ -72,7 +72,30 @@ export interface SalesOrderLine {
   quantity: number;
   shippedQuantity: number;
   remark: string | null;
+  /** Per-line data from the customer's delivery statement (Excel import). */
+  customerPo: string | null;
+  deliveryTime: string | null;
+  deliveryPoint: string | null;
+  customerLine: string | null;
   product: SalesProductRef;
+}
+
+export interface SalesOrderImportPreview {
+  orderDate: string;
+  lot: string | null;
+  lineCount: number;
+  totalQuantity: number;
+  unmatched: Array<{ row: number; partNo: string }>;
+  lines: Array<{
+    row: number;
+    partNo: string;
+    quantity: number;
+    customerPo: string | null;
+    deliveryTime: string | null;
+    deliveryPoint: string | null;
+    customerLine: string | null;
+    product: { id: string; code: string; name: string } | null;
+  }>;
 }
 
 export interface SalesOrderDetail extends Omit<SalesOrderListRow, "lineCount"> {
@@ -90,7 +113,15 @@ export interface SalesOrderPayload {
   dueDate?: string | null;
   customerPo?: string | null;
   remark?: string | null;
-  lines: Array<{ productId: string; quantity: number; remark?: string | null }>;
+  lines: Array<{
+    productId: string;
+    quantity: number;
+    remark?: string | null;
+    customerPo?: string | null;
+    deliveryTime?: string | null;
+    deliveryPoint?: string | null;
+    customerLine?: string | null;
+  }>;
 }
 
 export interface SalesShortfall {
@@ -240,6 +271,23 @@ export const createSalesOrder = (token: string, payload: SalesOrderPayload) =>
     headers: auth(token),
     body: JSON.stringify(payload),
   });
+
+/** Customer delivery statement (.xlsx) → one draft order; dryRun only previews. */
+export function importSalesOrder(
+  token: string,
+  file: File,
+  customerId: string,
+  dryRun: boolean,
+) {
+  const body = new FormData();
+  body.set("file", file);
+  body.set("customerId", customerId);
+  body.set("dryRun", dryRun ? "true" : "false");
+  return apiFetch<{ preview: SalesOrderImportPreview; order: SalesOrderDetail | null }>(
+    "/sales-orders/import",
+    { method: "POST", headers: auth(token), body },
+  );
+}
 
 export const updateSalesOrder = (
   token: string,

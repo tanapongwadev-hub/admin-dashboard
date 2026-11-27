@@ -78,6 +78,7 @@ its pages, actions, loading states, tests and document detail routes.
 | `system/menus/`, `system/users/`, `system/settings/` | Former root menus/users/settings pages |
 | `system/permissions/` | SUPER_ADMIN department × menu × action matrix (added 2026-10-17); UI `components/permissions/department-permission-matrix.tsx`, pure rules `lib/permission-matrix.ts`, API `lib/api/permission-access.ts` |
 | `sales/orders/`, `sales/job-orders/` (+ `[id]`), `sales/actions.ts` | Sales orders, sales job orders / cut stock (added 2026-10-14) |
+| `sales/process/` (+ `[id]`) | การขายตามขั้นตอน: tabs + step timeline over the sales APIs (added 2026-11-27) |
 | `reports/sales/` | Sales report (added 2026-10-14) |
 | `manuals/`, `manuals/[slug]/` | In-app user manuals (added 2026-10-16) |
 | `menu-hub/` | "รวมเมนู" launcher built from `session.menus` (added 2026-10-17; MAIN menu `MENU_HUB`, migration `1790600000036`) |
@@ -422,6 +423,19 @@ Activity-event design documents (2026-09-26): `docs/activity-logging/architectur
 - Stock source is packed LOT-model FG boxes (`production_packages` PACKED), sold by scanning box QR. Confirming a DRAFT order creates the sales job order and hard-reserves boxes FIFO, all-or-nothing (409 `shortfalls[]`). Issue consumes only reserved, picked boxes, writes append-only `sales_shipments` under one `DO-` number and is idempotent on a client `requestId` (kept across retries in the detail view).
 - FG packing now posts a `product_stock_movements` receive per box; packing void posts an issue and is refused while a box has an active sales reservation; sales issue posts an issue per product. All go through `cps-api/src/common/product-stock-ledger.ts` (locks the product row). The migration backfilled existing PACKED product boxes.
 - Lists use the shared `SalesFilterBar` (search + status/customer/product dropdowns + date range + chips; no drawer — small-filter exception like Job Orders). Row actions come from the pure `getSalesOrderRowActions()`, mirroring the backend state machine. Permissions: `SALES_ORDER_{VIEW,CREATE,UPDATE,DELETE,CONFIRM,CANCEL}`, `SALES_JOB_ORDER_{VIEW,PRINT,PICK,ISSUE}`, `SALES_REPORT_VIEW` (migration only; grant via IAM).
+
+### Sales process page — `/sales/process`, 2026-11-27
+
+- Same shape as การสั่งผลิตตามกระบวนการ, but for selling: tab "รอยืนยันขาย" lists DRAFT sales orders with "ยืนยันขาย" (`components/sales/confirm-sale-button.tsx`, calls `confirmSalesOrderAction`, shows `SalesShortfallDialog` on 409, then opens the step page); tab "ยืนยันขายแล้ว" lists sales job orders. Each tab needs its own view permission (`SALES_ORDER_VIEW` / `SALES_JOB_ORDER_VIEW`). No new backend API: it reuses `/sales-orders` and `/sales-job-orders`.
+- Detail `/sales/process/[id]` renders the existing `SalesJobOrderDetailView` (props `backHref`, `backLabel`, `showTimeline`) with `sales-process-timeline.tsx`: สั่งขาย → ยืนยันและจองกล่อง → พิมพ์ใบจัดงาน → หยิบ (สแกน QR) → ตัดสต็อก/ออก DO → ขายครบ. Step states come from the pure `lib/sales-process.ts#buildSalesProcessSteps` (test `sales-process.test.ts`, in `pnpm test`); boxes released by cancellation don't count toward picking.
+- Menu `SALES_PROCESS` (first child of การขายและจัดส่ง, icon `workflow`) from cps-api migration `1790600000064-AddSalesProcessMenu` (applied locally); nav permission `SALES_PROCESS_VIEW` copies the department scope of SALES_ORDER_VIEW + SALES_JOB_ORDER_VIEW. Sales actions also revalidate `/sales/process`.
+
+### Sales order Excel import — 2026-11-27
+
+- "นำเข้า Excel" (`components/sales/sales-order-import-dialog.tsx`, on `/sales/orders` and `/sales/process`, needs `SALES_ORDER_CREATE`): pick a customer and a customer delivery statement (.xlsx, ≤ 5 MB) → "ตรวจไฟล์" previews via `dryRun` → "สร้างออเดอร์ร่าง" creates one DRAFT order for the whole file. All rows must match an active product code (case-insensitive PartNo) or nothing is created.
+- cps-api `POST /sales-orders/import` (multipart `file`, `customerId`, `dryRun`); pure parser `sales/sales-order-import.ts#parseDeliveryStatement` (header row with `PartNo` + `Qty` in the first 10 rows; optional `PO NO`, `TIME`, `Home`, `LINE`, `LOT No.`; order date from the title `: YYYY-MM-DD`, else Bangkok today; spec `sales-order-import.spec.ts`). LOT and file name go to the order remark.
+- Migration `1790600000065-AddSalesOrderLineDeliveryFields` (applied locally): `sales_order_lines.customer_po/delivery_time/delivery_point/customer_line`, and drops UNIQUE (order, product) — **a product may now repeat in one order** (different PO / round). Confirm uses `allocateFromBoxes` with an in-memory planned map so repeated products never reserve the same box twice; shortfalls are summed per product. Max lines per order is 500 (was 200).
+- The order form keeps the four fields (PO editable per line, Home/LINE/TIME shown read-only); the details dialog shows them via `deliveryInfo()`. Not printed on the job order / DO yet. Design: `docs/superpowers/specs/2026-11-27-sales-order-excel-import-design.md`.
 
 ### QR scan fields — `ui/scan-input.tsx`, 2026-11-27
 
@@ -1098,6 +1112,28 @@ Before writing any new route, component, data-layer file, or Server Action, chec
 
 ## Recent Changes
 
+- 2026-11-27: Process-order board (`lot-order-board.tsx`): the QR box list in "บันทึกผลิต" ("เลือก" / "ปิดงานทั้งหมด", close without scanning) now shows for product orders too, not only internal materials. Step cards keep "แก้ไข / ยกเลิก" on COMPLETED orders (other buttons stay hidden): there only packing can be cancelled, which reopens the order so earlier records become editable. Checked in the browser on completed PO-20261127-0001 (pack cancel enabled, packed receive disabled); the product box list was not exercised (no in-progress product order). tsc, lint, `pnpm test` (456) pass.
+- 2026-11-27: Sales orders can be imported from a customer delivery-statement Excel (HONDA/CNN layout), one draft order per file with PO/Home/LINE/TIME per line; products may repeat in an order. See Conventions § Sales order Excel import. cps-api migration 065 applied; parser jest 7/7; dashboard tsc, lint, `pnpm test` (456) pass. Checked in the browser with the HONDA file up to the preview (all 295 rows unmatched: the dev DB has no products), so creating and confirming an imported order is untested.
+- 2026-11-27: New page การขายตามขั้นตอน `/sales/process` (+ `[id]` step timeline), modelled on the production process-orders page, built on the existing sales APIs. See Conventions § Sales process page. tsc, lint and `pnpm test` (456) pass; cps-api migration 064 applied.
+- 2026-11-27: Edit and cancel of production records before they are sent to the next step (LOT orders, product and internal material).
+  - Step cards have "แก้ไข / ยกเลิก" (needs `PRODUCTION_ORDER_REVERSE`, shown when the step has produced or rejected pieces). It opens `HistoryDialog` filtered to that step (`stepIndex`/`stepLabel` props). Each record has "แก้ไข" (produce/receive only, needs ADVANCE too) and "ยกเลิก" (the old "กลับรายการ", same `ReverseDialog`). Both are disabled once the pieces were transferred or packed (`reversible`).
+  - New cps-api `POST /production/lines/:lineId/requests/:requestId/amend` (`AmendService`, REVERSE + ADVANCE, `AmendDto` with `requestId` + `reverseRequestId`): one transaction reverses the record and records the new good qty / rejects / day / shift / remark from the same boxes (current QR, FIFO order). If either part fails, nothing is written. `ReversalService.reverse` and `ProcessService.produce` take an optional outer `EntityManager` for this.
+  - `HistoryEntry` gained `rejects` (per reason), `boxes` (current QR) and `maxQty` (recorded + what is left in its boxes, or waiting at the step when there are no boxes). UI: `components/production-lots/edit-produce-dialog.tsx`, client `amendLotRequest` / `amendLotRequestAction`.
+  - Known limits: an edit cannot change which boxes are used. If the record was the only output in its lot, the reversal closes that lot, so the edited output gets a new lot number. Production day validation applies (up to 2 days back).
+  - Checked: API compiled (0 errors), route mapped, history on PO-20261126-0001 shows the 490-piece record editable up to 498. An actual edit was not run, to leave the dev data as is. Not run (R0): dashboard tsc, lint, tests, browser check.
+
+- 2026-11-27: "บันทึกผลิต" on internal-material process orders (`/production/internal-materials/orders/:id`, steps after the first) lists every box QR of that step (`ProduceDialog` prop `showBoxList`, set by `LotOrderBoard` only when `line.targetType === "material"`; product orders unchanged).
+  - New cps-api `GET /production/lines/:lineId/steps/:stepIndex/boxes/queue` (`BoardService.stepBoxes`, VIEW): all boxes in FIFO order (`received_at, id`, then box number, same as `fifoBoxes`) with status, left, and `pending` (still to work). No QR image. Client `getStepBoxes` / `listStepBoxesAction`.
+  - Each pending row has "เลือก", which selects it plus every pending box before it (FIFO prefix). "ปิดงานทั้งหมด" selects every pending box in full. The user still confirms with "ยืนยันปิดงาน N กล่อง". Scanning still works and marks rows "เลือกแล้ว".
+  - The server still checks FIFO at submit, so a stale list (someone else produced meanwhile) fails with a 409 instead of recording the wrong boxes.
+  - Checked: API container restarted, route mapped, unauthenticated call returns 401. Not run (R0): tsc, lint, tests, browser check.
+
+- 2026-11-27: `/materials/catalog` row menu (table, card, list) has "พิมพ์ QR กล่องที่คงเหลือ" for users with `MATERIALS_RECEIVING_VIEW` (page prop `canPrintQr`).
+  - `listRemainingQrReceivingsAction` (`materials/catalog/actions.ts`) loads the material's confirmed receivings oldest first (up to 20 × 100), then keeps only boxes with status `in_stock`/`partial` and `remainingQuantity` > 0.
+  - Labels print on the current page through the new `MaterialsReceivingQrBatchPrintSheet` (same 8-per-A4 layout). With `showRemaining` the big number is the remaining quantity, plus "จาก N" when part of the box was issued. The QR content (`lotDetailNo`) is unchanged.
+  - `MaterialsReceivingQrPrintSheet` now wraps the batch sheet. Its box total uses `packageCount`, so "n/total" stays right after filtering.
+  - A toast shows the box count, or "ไม่มีกล่องที่ยังมีของคงเหลือ" when there is none.
+  - Not run (R0): tsc, lint, tests, browser or print check.
 - 2026-11-14: Added `docs/IMPECCABLE_UI_AUDIT.md` (report-only Impeccable audit + critique; no source changed; runtime limited to unauthenticated `/login`). Not run (R0): tsc, lint, tests.
 - 2026-11-14: Fixed audit P1s: aria-labels on `ui/data-table.tsx` pagination; new `(dashboard)/error.tsx` segment boundary (keeps shell); new `components/layout/sample-data-notice.tsx` shown on `/orders` and `/reports/analytics` (still mock data). Not run (R0): tsc, lint, tests, browser.
 - 2026-11-14: Fixed audit P2-1/P2-3/P2-5: removed `border-l-4` side stripes outside lot-color views (engineering form, audit logs, delete dialog, setup/products wizards, disbursement form); reduced-motion now 0.12s instead of 0.01ms kill; new `(dashboard)/loading.tsx` fallback. Not run (R0): tsc, lint, tests, browser.

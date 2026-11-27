@@ -9,6 +9,7 @@ import {
   ClipboardPen,
   Loader2,
   PackageCheck,
+  Pencil,
   Printer,
   QrCode,
   Search,
@@ -25,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import type {
   BoardLot,
   BoardStep,
+  HistoryEntry,
   LineBoard,
   LineReconciliation,
   PackageView,
@@ -37,6 +39,7 @@ import { PackageLabelSheet, type LabelContext } from "./package-label-sheet";
 import { ProduceDialog, type RejectReasonOption } from "./produce-dialog";
 import { CloseRemainingDialog } from "./close-remaining-dialog";
 import { HistoryDialog } from "./history-dialog";
+import { EditProduceDialog } from "./edit-produce-dialog";
 import { ReverseDialog, type ReverseTarget } from "./reverse-dialog";
 import { TransferDialog } from "./transfer-dialog";
 import { TransferTagsDialog } from "./transfer-tags-dialog";
@@ -55,7 +58,8 @@ type Pending =
   | { kind: "pack"; lineId: string; lot: BoardLot; session: number }
   | { kind: "reverse"; target: ReverseTarget; session: number }
   | { kind: "close"; lineId: string; step: BoardStep; session: number }
-  | { kind: "history"; lineId: string; session: number }
+  | { kind: "history"; lineId: string; stepIndex?: number; stepLabel?: string; session: number }
+  | { kind: "edit"; lineId: string; entry: HistoryEntry; session: number }
   | {
       kind: "tags";
       lineId: string;
@@ -314,6 +318,8 @@ export function LotOrderBoard({
                 const active = step.waitingQty > 0 || step.readyQty > 0;
                 const seen = step.inputQty > 0 || step.producedQty > 0 || step.rejectedQty > 0 || step.closedQty > 0;
                 const status = active ? "มีงานค้าง" : seen ? "ไม่มีงานค้าง" : "ยังไม่มีงานเข้า";
+                // Records at this step that could be edited or cancelled.
+                const editable = step.producedQty > 0 || step.rejectedQty > 0;
                 return (
                   <li
                     key={step.stepIndex}
@@ -474,8 +480,11 @@ export function LotOrderBoard({
                         ))}
                       </ul>
                       </div>
-                      {act && (
+                      {/* A completed order still offers แก้ไข / ยกเลิก: voiding a
+                          packing reopens it, then earlier records can be edited. */}
+                      {(act || (completed && canReverse && editable)) && (
                         <footer className="flex flex-wrap gap-2 border-t border-border px-4 py-3 sm:justify-end">
+                          {act && (
                           <Button
                             size="sm"
                             variant="secondary"
@@ -494,7 +503,27 @@ export function LotOrderBoard({
                               {isReceiving ? "รับเข้า" : "บันทึกผลิต"}
                             </span>
                           </Button>
-                          {next && (
+                          )}
+                          {canReverse && editable && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="min-w-0 flex-1 sm:flex-none"
+                              aria-label={`แก้ไขหรือยกเลิกการบันทึกที่ ${step.code} ${step.name}`}
+                              onClick={() =>
+                                open({
+                                  kind: "history",
+                                  lineId: line.id,
+                                  stepIndex: step.stepIndex,
+                                  stepLabel: `${step.code} ${step.name}`,
+                                })
+                              }
+                            >
+                              <Pencil className="size-4 shrink-0" aria-hidden />
+                              <span className="truncate">แก้ไข / ยกเลิก</span>
+                            </Button>
+                          )}
+                          {act && next && (
                             <Button
                               size="sm"
                               className="min-w-0 flex-1 sm:flex-none"
@@ -512,7 +541,7 @@ export function LotOrderBoard({
                               <ArrowRight className="size-4 shrink-0" />
                             </Button>
                           )}
-                          {step.waitingQty > 0 && (
+                          {act && step.waitingQty > 0 && (
                             <Button
                               size="sm"
                               variant="ghost"
@@ -551,6 +580,7 @@ export function LotOrderBoard({
           lineId={pending.lineId}
           step={pending.step}
           rejectReasons={rejectReasons}
+          showBoxList
           onClose={() => setPending(null)}
           onDone={(b, splits) => {
             applyBoard(b);
@@ -580,6 +610,22 @@ export function LotOrderBoard({
           }
           onClose={() => setPending(null)}
           onReverse={(target) => open({ kind: "reverse", target })}
+          stepIndex={pending.stepIndex}
+          stepLabel={pending.stepLabel}
+          onEdit={canAct ? (entry) => open({ kind: "edit", lineId: pending.lineId, entry }) : undefined}
+        />
+      )}
+      {pending?.kind === "edit" && (
+        <EditProduceDialog
+          key={pending.session}
+          lineId={pending.lineId}
+          entry={pending.entry}
+          rejectReasons={rejectReasons}
+          onClose={() => setPending(null)}
+          onDone={(b) => {
+            applyBoard(b);
+            setPending(null);
+          }}
         />
       )}
       {pending?.kind === "close" && (

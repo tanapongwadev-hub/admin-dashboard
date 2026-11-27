@@ -103,6 +103,7 @@ function MaterialEditorialCard({
   onViewDisbursementHistory,
   onViewBomUsage,
   onDeletePermanent,
+  onPrintQr,
   onPreview,
 }: MaterialRowProps) {
   const balance = stockByMaterialId?.[material.id];
@@ -135,6 +136,7 @@ function MaterialEditorialCard({
               onViewDisbursementHistory,
               onViewBomUsage,
               onDeletePermanent,
+              onPrintQr,
             })}
           />
         </div>
@@ -296,6 +298,7 @@ function MaterialListItem({
   onViewDisbursementHistory,
   onViewBomUsage,
   onDeletePermanent,
+  onPrintQr,
   onPreview,
 }: MaterialRowProps) {
   const balance = stockByMaterialId?.[material.id];
@@ -372,6 +375,7 @@ function MaterialListItem({
             onViewDisbursementHistory,
             onViewBomUsage,
             onDeletePermanent,
+            onPrintQr,
           })}
         />
       </div>
@@ -404,6 +408,7 @@ function MaterialPcSelectableTable({
   onViewDisbursementHistory,
   onViewBomUsage,
   onDeletePermanent,
+  onPrintQr,
   onPreview,
 }: Omit<MaterialCollectionProps, "view"> & { onPreview: (material: Material) => void }) {
   const groups = groupRelated ? groupMaterials(materials) : materials.map((main) => ({ id: main.id, main, members: [main] }));
@@ -539,6 +544,7 @@ function MaterialPcSelectableTable({
                       onViewDisbursementHistory={onViewDisbursementHistory}
                       onViewBomUsage={onViewBomUsage}
                       onDeletePermanent={onDeletePermanent}
+                      onPrintQr={onPrintQr}
                     />
                     </div>
                   </TableCell>
@@ -573,6 +579,7 @@ export function MaterialPcCollection({
   onViewDisbursementHistory,
   onViewBomUsage,
   onDeletePermanent,
+  onPrintQr,
 }: MaterialCollectionProps) {
   const [previewTarget, setPreviewTarget] = useState<Material | null>(null);
   const groups = groupRelated ? groupMaterials(materials) : materials.map((main) => ({ id: main.id, main, members: [main] }));
@@ -590,6 +597,7 @@ export function MaterialPcCollection({
     onViewDisbursementHistory,
     onViewBomUsage,
     onDeletePermanent,
+    onPrintQr,
     onPreview: setPreviewTarget,
   };
 
@@ -618,6 +626,7 @@ export function MaterialPcCollection({
           onViewDisbursementHistory={onViewDisbursementHistory}
           onViewBomUsage={onViewBomUsage}
           onDeletePermanent={onDeletePermanent}
+          onPrintQr={onPrintQr}
           onPreview={setPreviewTarget}
         />
       ) : (
@@ -695,6 +704,7 @@ export function MaterialPcTable({
   onViewDisbursementHistory,
   onViewBomUsage,
   onDeletePermanent,
+  onPrintQr,
 }: {
   materials: Material[];
   groupRelated?: boolean;
@@ -714,6 +724,7 @@ export function MaterialPcTable({
   onViewDisbursementHistory: (material: Material) => void;
   onViewBomUsage: (material: Material) => void;
   onDeletePermanent?: (material: Material) => void;
+  onPrintQr?: (material: Material) => void;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -764,6 +775,7 @@ export function MaterialPcTable({
         onViewDisbursementHistory={onViewDisbursementHistory}
         onViewBomUsage={onViewBomUsage}
         onDeletePermanent={onDeletePermanent}
+        onPrintQr={onPrintQr}
       />
 
       <div className="flex flex-col gap-2 text-sm text-fg-muted sm:flex-row sm:items-center sm:justify-between">

@@ -1,6 +1,6 @@
 "use client";
 
-import { History, Loader2, Undo2 } from "lucide-react";
+import { History, Loader2, Pencil, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getLineHistoryAction } from "@/app/(dashboard)/production/products/orders/actions";
 import { Badge } from "@/components/ui/badge";
@@ -53,15 +53,23 @@ export function HistoryDialog({
   lineId,
   canAct,
   orderCompleted = false,
+  stepIndex,
+  stepLabel,
   onClose,
   onReverse,
+  onEdit,
 }: {
   lineId: string;
   canAct: boolean;
   /** A completed order only lets packing be voided (it reopens the order). */
   orderCompleted?: boolean;
+  /** Only this step's records (opened from a step card). */
+  stepIndex?: number;
+  stepLabel?: string;
   onClose: () => void;
   onReverse: (target: ReverseTarget) => void;
+  /** Edit a produce/receive record; omitted when the user may not edit. */
+  onEdit?: (entry: HistoryEntry) => void;
 }) {
   const [entries, setEntries] = useState<HistoryEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -70,25 +78,26 @@ export function HistoryDialog({
     let alive = true;
     getLineHistoryAction(lineId).then((r) => {
       if (!alive) return;
-      if (r.status === "success") setEntries(r.history);
+      if (r.status === "success")
+        setEntries(stepIndex === undefined ? r.history : r.history.filter((e) => e.stepIndex === stepIndex));
       else setError(r.message);
     });
     return () => {
       alive = false;
     };
-  }, [lineId]);
+  }, [lineId, stepIndex]);
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <History className="size-5" aria-hidden /> ประวัติการบันทึก
+            <History className="size-5" aria-hidden /> {stepLabel ? `แก้ไข / ยกเลิกการบันทึก · ${stepLabel}` : "ประวัติการบันทึก"}
           </DialogTitle>
           <DialogDescription>
-            ทุกครั้งที่บันทึกผลิต ส่งต่อ ปิดยอด หรือแพ็กกล่อง —
-            กลับรายการได้เมื่อชิ้นงานชุดนั้นยังไม่ถูกส่งต่อหรือแพ็ก
-            (กล่องที่ยกเลิกจะกลับเข้า Lot และ QR เดิมใช้ไม่ได้)
+            {stepLabel
+              ? "แก้ไขหรือยกเลิกการบันทึกผลิตของขั้นตอนนี้ได้ เมื่อชิ้นงานชุดนั้นยังไม่ถูกส่งต่อไปขั้นตอนถัดไปหรือแพ็ก"
+              : "ทุกครั้งที่บันทึกผลิต ส่งต่อ ปิดยอด หรือแพ็กกล่อง — แก้ไขหรือยกเลิกได้เมื่อชิ้นงานชุดนั้นยังไม่ถูกส่งต่อหรือแพ็ก (กล่องที่ยกเลิกจะกลับเข้า Lot และ QR เดิมใช้ไม่ได้)"}
           </DialogDescription>
         </DialogHeader>
         <div className="max-h-[60vh] scroll-cue-y overflow-y-auto px-6 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -141,33 +150,53 @@ export function HistoryDialog({
                       {summary(e)}
                     </span>
                     {e.reversed && (
-                      <Badge variant="neutral">กลับรายการแล้ว</Badge>
+                      <Badge variant="neutral">ยกเลิกแล้ว</Badge>
                     )}
                     {canAct && !e.reversed && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="ml-auto h-7"
-                        disabled={
-                          !e.reversible || (orderCompleted && e.kind !== "PACK")
-                        }
-                        title={
-                          !e.reversible
-                            ? "ชิ้นงานชุดนี้ถูกส่งต่อ แพ็ก หรือใช้ต่อแล้ว"
-                            : orderCompleted && e.kind !== "PACK"
-                              ? "ใบสั่งผลิตเสร็จสิ้นแล้ว ยกเลิกได้เฉพาะการแพ็ก"
-                              : undefined
-                        }
-                        onClick={() =>
-                          onReverse({
-                            lineId,
-                            requestId: e.requestId,
-                            label: `${KIND_LABEL[e.kind]} ${e.stepCode} ${summary(e)}`,
-                          })
-                        }
-                      >
-                        <Undo2 className="size-3.5" /> กลับรายการ
-                      </Button>
+                      <div className="ml-auto flex items-center gap-1">
+                        {onEdit && (e.kind === "PRODUCE" || e.kind === "RECEIVE") && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7"
+                            disabled={!e.reversible || orderCompleted}
+                            title={
+                              !e.reversible
+                                ? "ชิ้นงานชุดนี้ถูกส่งต่อ แพ็ก หรือใช้ต่อแล้ว"
+                                : orderCompleted
+                                  ? "ใบสั่งผลิตเสร็จสิ้นแล้ว"
+                                  : undefined
+                            }
+                            onClick={() => onEdit(e)}
+                          >
+                            <Pencil className="size-3.5" /> แก้ไข
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 text-danger-fg"
+                          disabled={
+                            !e.reversible || (orderCompleted && e.kind !== "PACK")
+                          }
+                          title={
+                            !e.reversible
+                              ? "ชิ้นงานชุดนี้ถูกส่งต่อ แพ็ก หรือใช้ต่อแล้ว"
+                              : orderCompleted && e.kind !== "PACK"
+                                ? "ใบสั่งผลิตเสร็จสิ้นแล้ว ยกเลิกได้เฉพาะการแพ็ก"
+                                : undefined
+                          }
+                          onClick={() =>
+                            onReverse({
+                              lineId,
+                              requestId: e.requestId,
+                              label: `${KIND_LABEL[e.kind]} ${e.stepCode} ${summary(e)}`,
+                            })
+                          }
+                        >
+                          <Undo2 className="size-3.5" /> ยกเลิก
+                        </Button>
+                      </div>
                     )}
                   </div>
                   <p className="mt-1 text-xs text-fg-muted">

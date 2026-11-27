@@ -39,6 +39,7 @@ import {
   SalesShortfallDialog,
 } from "./sales-order-dialogs";
 import { SalesOrderFormDialog } from "./sales-order-form-dialog";
+import { SalesOrderImportButton } from "./sales-order-import-dialog";
 
 export interface SalesOrderPermissions {
   create: boolean;
@@ -146,7 +147,8 @@ export function SalesOrderClient({
   return (
     <div className="flex flex-col gap-4">
       {permissions.create && (
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end gap-2">
+          <SalesOrderImportButton customers={lookups.customers} returnTo="orders" />
           <Button type="button" onClick={() => openForm(null)}>
             <Plus className="size-4" />
             สร้างออเดอร์ขาย

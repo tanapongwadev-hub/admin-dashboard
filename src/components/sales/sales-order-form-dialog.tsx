@@ -32,6 +32,9 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import type { SalesLookups, SalesOrderDetail } from "@/lib/api/sales";
 
+/** Same limit as cps-api CreateSalesOrderDto.lines. */
+const MAX_LINES = 500;
+
 const schema = z
   .object({
     customerId: z.string().min(1, "กรุณาเลือกลูกค้า"),
@@ -48,9 +51,15 @@ const schema = z
             .int("ต้องเป็นจำนวนเต็ม")
             .min(1, "อย่างน้อย 1"),
           remark: z.string().max(500, "ไม่เกิน 500 ตัวอักษร").optional(),
+          customerPo: z.string().max(100, "ไม่เกิน 100 ตัวอักษร").optional(),
+          // From the Excel import; kept as-is through an edit.
+          deliveryTime: z.string().optional(),
+          deliveryPoint: z.string().optional(),
+          customerLine: z.string().optional(),
         }),
       )
-      .min(1, "ต้องมีอย่างน้อย 1 รายการ"),
+      .min(1, "ต้องมีอย่างน้อย 1 รายการ")
+      .max(MAX_LINES, `ไม่เกิน ${MAX_LINES} รายการ`),
   })
   .refine((v) => !v.dueDate || v.dueDate >= v.orderDate, {
     path: ["dueDate"],
@@ -85,6 +94,10 @@ function defaults(order?: SalesOrderDetail | null): FormInput {
       productId: l.productId,
       quantity: l.quantity,
       remark: l.remark ?? "",
+      customerPo: l.customerPo ?? "",
+      deliveryTime: l.deliveryTime ?? "",
+      deliveryPoint: l.deliveryPoint ?? "",
+      customerLine: l.customerLine ?? "",
     })),
   };
 }
@@ -122,13 +135,10 @@ export function SalesOrderFormDialog({
   const customerId = watch("customerId");
   const productById = new Map(lookups.products.map((p) => [p.id, p]));
 
-  function optionsFor(index: number) {
-    const taken = new Set(
-      lines.filter((_, i) => i !== index).map((l) => l.productId).filter(Boolean),
-    );
-    // Products of the chosen customer first, then the rest.
-    return lookups.products
-      .filter((p) => !taken.has(p.id))
+  // A product may repeat on several lines (different PO / delivery round).
+  // Products of the chosen customer first, then the rest.
+  function optionsFor() {
+    return [...lookups.products]
       .sort((a, b) =>
         Number(b.customerId === customerId) - Number(a.customerId === customerId) ||
         a.code.localeCompare(b.code),
@@ -151,6 +161,10 @@ export function SalesOrderFormDialog({
           productId: l.productId,
           quantity: l.quantity,
           remark: l.remark?.trim() || null,
+          customerPo: l.customerPo?.trim() || null,
+          deliveryTime: l.deliveryTime?.trim() || null,
+          deliveryPoint: l.deliveryPoint?.trim() || null,
+          customerLine: l.customerLine?.trim() || null,
         })),
       },
       order?.version,
@@ -304,16 +318,13 @@ export function SalesOrderFormDialog({
                               <SelectValue placeholder="เลือกสินค้า" />
                             </SelectTrigger>
                             <SelectContent searchPlaceholder="ค้นหารหัสหรือชื่อสินค้า...">
-                              {optionsFor(index).map((p) => (
+                              {optionsFor().map((p) => (
                                 <SelectItem key={p.id} value={p.id}>
                                   {p.code} · {p.name} (พร้อมขาย {p.availableQty.toLocaleString("th-TH")})
                                 </SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
-                          <p className="text-xs text-fg-muted">
-                            สินค้าที่เลือกในรายการอื่นแล้วจะไม่แสดงซ้ำ
-                          </p>
                           {lineErrors?.productId && (
                             <FieldError message={lineErrors.productId.message} />
                           )}
@@ -344,10 +355,29 @@ export function SalesOrderFormDialog({
                             {over && " — มากกว่าที่มี ยืนยันออเดอร์จะไม่ผ่านจนกว่าจะแพ็กเพิ่ม"}
                           </p>
                         )}
-                        <div className="space-y-1.5 sm:col-span-2">
+                        <div className="space-y-1.5">
                           <Label htmlFor={`so-line-${index}-remark`}>หมายเหตุรายการ</Label>
                           <Input id={`so-line-${index}-remark`} {...register(`lines.${index}.remark`)} />
                         </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor={`so-line-${index}-po`}>PO ของรายการ</Label>
+                          <Input
+                            id={`so-line-${index}-po`}
+                            aria-invalid={!!lineErrors?.customerPo || undefined}
+                            {...register(`lines.${index}.customerPo`)}
+                          />
+                          {lineErrors?.customerPo && (
+                            <FieldError message={lineErrors.customerPo.message} />
+                          )}
+                        </div>
+                        {(line?.deliveryPoint || line?.customerLine || line?.deliveryTime) && (
+                          <p className="text-xs text-fg-muted sm:col-span-2">
+                            จากไฟล์ลูกค้า:
+                            {line.deliveryPoint && ` Home ${line.deliveryPoint}`}
+                            {line.customerLine && ` · LINE ${line.customerLine}`}
+                            {line.deliveryTime && ` · TIME ${line.deliveryTime}`}
+                          </p>
+                        )}
                       </div>
                     </div>
                   );
@@ -357,7 +387,7 @@ export function SalesOrderFormDialog({
                 type="button"
                 variant="outline"
                 onClick={() => append({ productId: "", quantity: 1, remark: "" })}
-                disabled={lines.length >= lookups.products.length}
+                disabled={lines.length >= MAX_LINES}
               >
                 <Plus className="size-4" />
                 เพิ่มรายการสินค้า

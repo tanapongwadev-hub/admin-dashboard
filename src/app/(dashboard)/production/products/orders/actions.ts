@@ -23,10 +23,13 @@ import {
   checkStepBox,
   getLineHistory,
   getStepTags,
+  getStepBoxes,
   nextStepBox,
   listLotPackages,
   produceAtStep,
   reverseLotRequest,
+  amendLotRequest,
+  type AmendPayload,
   transferFromStep,
   type AllocationPreview,
   type BoxCheck,
@@ -34,6 +37,7 @@ import {
   type LineBoard,
   type PackageView,
   type StepTag,
+  type StepBoxRow,
   type ProducePayload,
   type TransferPayload,
 } from "@/lib/api/production-lots";
@@ -247,6 +251,19 @@ export async function listStepTagsAction(
   }
 }
 
+export async function listStepBoxesAction(
+  lineId: string,
+  stepIndex: number,
+): Promise<{ status: "success"; boxes: StepBoxRow[] } | { status: "error"; message: string }> {
+  const token = await requireAccessToken();
+  if (!token) return redirectMissingSession();
+  try {
+    return { status: "success", boxes: await getStepBoxes(token, lineId, stepIndex) };
+  } catch (err) {
+    return errorResult(err);
+  }
+}
+
 export async function nextStepBoxAction(
   lineId: string,
   stepIndex: number,
@@ -290,6 +307,14 @@ export async function reverseLotRequestAction(
   payload: { requestId: string; reason: string },
 ) {
   return withBoard(lineId, (token) => reverseLotRequest(token, lineId, targetRequestId, payload));
+}
+
+export async function amendLotRequestAction(
+  lineId: string,
+  targetRequestId: string,
+  payload: AmendPayload,
+) {
+  return withBoard(lineId, (token) => amendLotRequest(token, lineId, targetRequestId, payload));
 }
 
 export async function getAllocationPreviewAction(

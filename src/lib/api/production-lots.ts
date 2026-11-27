@@ -328,6 +328,12 @@ export interface HistoryEntry {
   reversed: boolean;
   /** Best-effort; the server re-checks when it is reversed. */
   reversible: boolean;
+  /** PRODUCE/RECEIVE: rejects per reason, to prefill an edit. */
+  rejects: Array<{ reasonId: string; qty: number }>;
+  /** PRODUCE/RECEIVE: current QR of the boxes it drew from (an edit reuses them). */
+  boxes: string[];
+  /** PRODUCE/RECEIVE: most pieces (good + rejects) an edit can record. */
+  maxQty: number;
 }
 
 export function getLineHistory(accessToken: string, lineId: string) {
@@ -358,6 +364,36 @@ export function reverseLotRequest(
 ) {
   return apiFetch<ReverseResult>(
     `/production/lines/${lineId}/requests/${targetRequestId}/reverse`,
+    {
+      method: "POST",
+      headers: auth(accessToken),
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export interface AmendPayload {
+  /** Key of the new record. */
+  requestId: string;
+  /** Key of the reversal of the old one. */
+  reverseRequestId: string;
+  reason: string;
+  goodQty: number;
+  rejects?: Array<{ reasonId: string; qty: number }>;
+  productionDate?: string;
+  shift?: string;
+  remark?: string;
+}
+
+/** Edit a produce/receive record before its pieces move on: reverse + record again, one transaction. */
+export function amendLotRequest(
+  accessToken: string,
+  lineId: string,
+  targetRequestId: string,
+  payload: AmendPayload,
+) {
+  return apiFetch<{ reversal: ReverseResult; produce: ProduceResult }>(
+    `/production/lines/${lineId}/requests/${targetRequestId}/amend`,
     {
       method: "POST",
       headers: auth(accessToken),
@@ -442,6 +478,30 @@ export function nextStepBox(accessToken: string, lineId: string, stepIndex: numb
     `/production/lines/${lineId}/steps/${stepIndex}/boxes/next?scanned=${encodeURIComponent(scanned.join(","))}`,
     { headers: auth(accessToken) },
   );
+}
+
+/** One box QR at a step, in FIFO order (see getStepBoxes). */
+export interface StepBoxRow {
+  qrCode: string;
+  baseCode: string;
+  revision: number;
+  sourceLotNo: string;
+  boxNo: number;
+  boxCount: number;
+  qty: number;
+  doneQty: number;
+  left: number;
+  status: "WAITING" | "PARTIAL" | "DONE" | "CLOSED";
+  origins: Array<{ lotNo: string; qty: number }>;
+  /** Still to be worked here; taken in list order they pass the FIFO scan check. */
+  pending: boolean;
+}
+
+/** Every box QR sent into a step, oldest first (FIFO), including finished ones. */
+export function getStepBoxes(accessToken: string, lineId: string, stepIndex: number) {
+  return apiFetch<StepBoxRow[]>(`/production/lines/${lineId}/steps/${stepIndex}/boxes/queue`, {
+    headers: auth(accessToken),
+  });
 }
 
 export function getStepTags(accessToken: string, lineId: string, stepIndex: number) {

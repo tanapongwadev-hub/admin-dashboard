@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Image from "next/image";
-import { Pencil, Ban, RotateCcw, ImageOff, Eye, PackagePlus, ClipboardList, ArrowDownToLine, ArrowUpFromLine, Network, Trash2 } from "lucide-react";
+import { Pencil, Ban, RotateCcw, ImageOff, Eye, PackagePlus, ClipboardList, ArrowDownToLine, ArrowUpFromLine, Network, Trash2, Printer } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { RowActionsMenu, type RowAction } from "@/components/ui/row-actions-menu";
 import type { ViewMode } from "@/hooks/use-view-mode";
@@ -43,6 +43,7 @@ export interface MaterialCollectionProps {
   // Opens MaterialBomUsageDialog — which BOM/Product uses this material.
   onViewBomUsage: (material: Material) => void;
   onDeletePermanent?: (material: Material) => void;
+  onPrintQr?: (material: Material) => void;
 }
 
 // Props for a single-row renderer (Editorial card or List item) — same
@@ -221,6 +222,7 @@ export function getMaterialRowActions(
     onViewDisbursementHistory?: (material: Material) => void;
     onViewBomUsage?: (material: Material) => void;
     onDeletePermanent?: (material: Material) => void;
+    onPrintQr?: (material: Material) => void;
   }
 ): RowAction[] {
   const actions: RowAction[] = [];
@@ -266,6 +268,15 @@ export function getMaterialRowActions(
       variant: "default",
     });
   }
+  // Prints the SUB QR labels of every box of this material that still holds stock.
+  if (handlers.onPrintQr) {
+    actions.push({
+      label: "พิมพ์ QR กล่องที่คงเหลือ",
+      icon: Printer,
+      onSelect: () => handlers.onPrintQr!(material),
+      variant: "default",
+    });
+  }
   if (handlers.onViewBomUsage) {
     actions.push({
       label: "BOM / Products",
@@ -308,6 +319,7 @@ export function MaterialActions({
   onViewDisbursementHistory,
   onViewBomUsage,
   onDeletePermanent,
+  onPrintQr,
 }: Omit<MaterialCollectionProps, "materials" | "view" | "stockByMaterialId"> & { material: Material }) {
   return (
     <RowActionsMenu
@@ -322,6 +334,7 @@ export function MaterialActions({
         onViewDisbursementHistory,
         onViewBomUsage,
         onDeletePermanent,
+        onPrintQr,
       })}
     />
   );

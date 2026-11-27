@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type { SalesOrderDetail, SalesShortfall } from "@/lib/api/sales";
+import type { SalesOrderDetail, SalesOrderLine, SalesShortfall } from "@/lib/api/sales";
 import { formatThaiDate, formatThaiDateTime } from "@/lib/filters/sales-filters";
 import { SalesJobOrderStatusBadge, SalesOrderStatusBadge } from "./sales-badges";
 
@@ -73,6 +73,20 @@ export function SalesOrderCancelDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+/** "PO 073723 · Home 07331 · LINE L2KD01 · TIME 8" from the customer's file. */
+export function deliveryInfo(
+  line: Pick<SalesOrderLine, "customerPo" | "deliveryPoint" | "customerLine" | "deliveryTime">,
+) {
+  return [
+    line.customerPo && `PO ${line.customerPo}`,
+    line.deliveryPoint && `Home ${line.deliveryPoint}`,
+    line.customerLine && `LINE ${line.customerLine}`,
+    line.deliveryTime && `TIME ${line.deliveryTime}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export function SalesShortfallDialog({
@@ -190,6 +204,11 @@ export function SalesOrderDetailsDialog({
                       <td className="py-2 pr-2">
                         <span className="font-mono text-xs text-fg-muted">{line.product.code}</span>
                         <span className="block text-fg">{line.product.name}</span>
+                        {deliveryInfo(line) && (
+                          <span className="block text-xs text-fg-secondary">
+                            {deliveryInfo(line)}
+                          </span>
+                        )}
                         {line.remark && (
                           <span className="block text-xs text-fg-muted">{line.remark}</span>
                         )}

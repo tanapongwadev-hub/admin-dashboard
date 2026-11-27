@@ -5,7 +5,8 @@ import { Loader2, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ENABLED_PRODUCE_MODES, type ProduceMode } from "@/lib/production-flags";
 import { toast } from "sonner";
-import { checkStepBoxAction, getAllocationPreviewAction, nextStepBoxAction, produceLotAction } from "@/app/(dashboard)/production/products/orders/actions";
+import { checkStepBoxAction, getAllocationPreviewAction, listStepBoxesAction, nextStepBoxAction, produceLotAction } from "@/app/(dashboard)/production/products/orders/actions";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
@@ -19,7 +20,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScanInput, type ScanResult } from "@/components/ui/scan-input";
-import type { AllocationPreview, BoardStep, BoxCheck, LineBoard, StepTag } from "@/lib/api/production-lots";
+import type { AllocationPreview, BoardStep, BoxCheck, LineBoard, StepBoxRow, StepTag } from "@/lib/api/production-lots";
 import { currentProductionDay, formatThaiDate, type Shift } from "@/lib/production-day";
 import { cn } from "@/lib/utils";
 import { DayShiftFields } from "./day-shift-fields";
@@ -41,6 +42,26 @@ export interface RejectReasonOption {
   nameTh: string;
 }
 
+function toBoxCheck(box: StepBoxRow): BoxCheck {
+  return {
+    qrCode: box.qrCode,
+    boxNo: box.boxNo,
+    boxCount: box.boxCount,
+    qty: box.qty,
+    left: box.left,
+    revision: box.revision,
+    sourceLotNo: box.sourceLotNo,
+    origins: box.origins,
+  };
+}
+
+const BOX_STATUS: Record<StepBoxRow["status"], { label: string; variant: "info" | "warning" | "success" | "neutral" }> = {
+  WAITING: { label: "รอผลิต", variant: "info" },
+  PARTIAL: { label: "ผลิตบางส่วน", variant: "warning" },
+  DONE: { label: "เสร็จแล้ว", variant: "success" },
+  CLOSED: { label: "ปิดยอดแล้ว", variant: "neutral" },
+};
+
 /**
  * "บันทึกผลิต" at one step: good pieces + optional rejects (reason each),
  * drawn FIFO from the step's waiting WIP. Plain controlled state (dynamic
@@ -54,6 +75,7 @@ export function ProduceDialog({
   onClose,
   onDone,
   onUndo,
+  showBoxList = false,
 }: {
   lineId: string;
   step: BoardStep;
@@ -63,6 +85,11 @@ export function ProduceDialog({
   onDone: (board: LineBoard, splits: StepTag[]) => void;
   /** Omitted when the user may not reverse: the toast then has no undo. */
   onUndo?: (target: ReverseTarget) => void;
+  /**
+   * Lists every box QR at the step (FIFO) so boxes can be picked from the
+   * list or all closed at once, besides scanning.
+   */
+  showBoxList?: boolean;
 }) {
   const [requestId] = useState(() => crypto.randomUUID());
   const initialDay = currentProductionDay();
@@ -109,6 +136,24 @@ export function ProduceDialog({
       alive = false;
     };
   }, [canPick, lineId, step.stepIndex]);
+  // Every box QR at the step, fetched once per open (the dialog remounts per open).
+  const listBoxes = showBoxList && mode === "BOXES";
+  const [boxList, setBoxList] = useState<StepBoxRow[] | null>(null);
+  const [boxListError, setBoxListError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!listBoxes) return;
+    let alive = true;
+    listStepBoxesAction(lineId, step.stepIndex).then((r) => {
+      if (!alive) return;
+      if (r.status === "success") setBoxList(r.boxes);
+      else setBoxListError(r.message);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [listBoxes, lineId, step.stepIndex]);
+  const pendingBoxes = boxList?.filter((b) => b.pending) ?? [];
+  const pendingLeft = pendingBoxes.reduce((sum, b) => sum + b.left, 0);
   const [good, setGood] = useState("");
   const [date, setDate] = useState(initialDay.productionDate);
   const [shift, setShift] = useState<Shift>(initialDay.shift);
@@ -197,6 +242,24 @@ export function ProduceDialog({
     focusScan();
   }
 
+  // Picking a box from the list takes every pending box before it too (FIFO has no gaps).
+  function selectUpTo(qrCode: string) {
+    const at = pendingBoxes.findIndex((b) => b.qrCode === qrCode);
+    if (at < 0) return;
+    const next = pendingBoxes.slice(0, at + 1).map(toBoxCheck);
+    setScanned(next);
+    setGoodFor(next);
+    void loadExpected(next);
+  }
+
+  // "ปิดงานทั้งหมด": every pending box, in full — the user still confirms below.
+  function selectAllPending() {
+    const last = pendingBoxes[pendingBoxes.length - 1];
+    if (!last) return;
+    setPartial(false);
+    selectUpTo(last.qrCode);
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!valid || saving) return;
@@ -279,7 +342,84 @@ export function ProduceDialog({
                   disabled={saving}
                   onScan={addBox}
                 />
-                {scanned.length === 0 ? (
+                {listBoxes ? (
+                  <div className="flex flex-col gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-medium text-fg">
+                        QR ทั้งหมดในขั้นตอนนี้
+                        {boxList && (
+                          <span className="ml-1 text-xs font-normal text-fg-secondary">
+                            {boxList.length.toLocaleString("th-TH")} กล่อง · รอผลิต{" "}
+                            {pendingBoxes.length.toLocaleString("th-TH")} กล่อง ({pendingLeft.toLocaleString("th-TH")} ชิ้น)
+                          </span>
+                        )}
+                      </p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        disabled={saving || pendingBoxes.length === 0 || (scanned.length === pendingBoxes.length && !partial)}
+                        onClick={selectAllPending}
+                      >
+                        ปิดงานทั้งหมด
+                      </Button>
+                    </div>
+                    {boxListError ? (
+                      <FieldError message={boxListError} />
+                    ) : !boxList ? (
+                      <p className="text-xs text-fg-muted">
+                        <Loader2 className="mr-1 inline size-3.5 animate-spin" /> กำลังโหลดรายการ QR…
+                      </p>
+                    ) : boxList.length === 0 ? (
+                      <p className="text-xs text-fg-muted">ยังไม่มีกล่องที่ส่งเข้าขั้นตอนนี้</p>
+                    ) : (
+                      <ul aria-label="QR กล่องในขั้นตอนนี้ เรียงตาม FIFO" className="flex max-h-72 flex-col gap-1 overflow-y-auto">
+                        {boxList.map((b) => {
+                          const picked = scanned.some((s) => s.qrCode === b.qrCode);
+                          const status = BOX_STATUS[b.status];
+                          return (
+                            <li
+                              key={b.qrCode}
+                              className={cn(
+                                "flex items-center gap-2 rounded border px-2 py-1 text-xs",
+                                picked ? "border-primary/40 bg-primary-soft" : "border-border",
+                                !b.pending && "opacity-60",
+                              )}
+                            >
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate font-mono" title={b.qrCode}>{b.qrCode}</span>
+                                <span className="text-fg-secondary">
+                                  กล่อง {b.boxNo}/{b.boxCount} · เหลือ {b.left}/{b.qty} · {b.sourceLotNo}
+                                </span>
+                              </span>
+                              {picked ? <Badge variant="primary">เลือกแล้ว</Badge> : <Badge variant={status.variant}>{status.label}</Badge>}
+                              {b.pending &&
+                                (picked ? (
+                                  <Button type="button" size="sm" variant="ghost" className="h-6 px-1.5" onClick={() => removeBox(b.qrCode)}>
+                                    เอาออก
+                                  </Button>
+                                ) : (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-6 px-1.5"
+                                    aria-label={`เลือกถึงกล่อง ${b.qrCode}`}
+                                    onClick={() => selectUpTo(b.qrCode)}
+                                  >
+                                    เลือก
+                                  </Button>
+                                ))}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                    <p className="text-xs text-fg-muted">
+                      สแกน หรือกด “เลือก” ที่กล่อง (เลือกกล่องก่อนหน้าตาม FIFO ให้ด้วย) หรือกด “ปิดงานทั้งหมด” แล้วยืนยันด้านล่าง
+                    </p>
+                  </div>
+                ) : scanned.length === 0 ? (
                   <p className="text-xs text-fg-muted">ยังไม่ได้สแกนกล่อง — ใช้เครื่องสแกนยิงที่ช่องนี้ หรือพิมพ์รหัสแล้วกด Enter</p>
                 ) : (
                   <ul className="flex flex-col gap-1">
@@ -505,7 +645,9 @@ export function ProduceDialog({
             </Button>
             <Button type="submit" disabled={!valid || saving}>
               {saving && <Loader2 className="size-4 animate-spin" />}
-              ยืนยันบันทึก
+              {byBoxes && !partial && scanned.length > 0
+                ? `ยืนยันปิดงาน ${scanned.length.toLocaleString("th-TH")} กล่อง`
+                : "ยืนยันบันทึก"}
             </Button>
           </DialogFooter>
         </form>

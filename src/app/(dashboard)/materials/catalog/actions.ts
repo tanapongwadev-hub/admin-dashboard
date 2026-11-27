@@ -27,6 +27,58 @@ import { apiErrorMessage, CONNECTION_ERROR_MESSAGE } from "@/lib/user-error";
 import { getCurrentSession } from "@/lib/session";
 import { listEngineeringVersions, type EngineeringVersion } from "@/lib/api/engineering";
 import { checkMaterialDeletion, deleteMaterialPermanently, type MaterialDeletionCheck } from "@/lib/api/materials";
+import { listMaterialsReceiving, type MaterialReceiving, type MaterialReceivingPackage } from "@/lib/api/materials-receiving";
+
+export type RemainingQrResult =
+  | { status: "success"; receivings: MaterialReceiving[] }
+  | { status: "error"; message: string };
+
+// A box still holds stock while it is in stock or partly issued with a positive balance.
+function hasRemainingStock(pkg: MaterialReceivingPackage) {
+  return (pkg.status === "in_stock" || pkg.status === "partial") && Number(pkg.remainingQuantity) > 0;
+}
+
+// Max 100 rows per page (cps-api @Max(100)); 20 pages = 2,000 confirmed receivings.
+const REMAINING_QR_MAX_PAGES = 20;
+
+/**
+ * Confirmed receivings of one material, oldest first (FIFO order), each
+ * narrowed to the boxes that still hold stock. Receivings without such a box
+ * are dropped. `packageCount` keeps the original box total for "n/total".
+ */
+export async function listRemainingQrReceivingsAction(materialId: string): Promise<RemainingQrResult> {
+  const session = await getCurrentSession();
+  if (!session) redirectMissingSession();
+  if (!session.user.isSuperAdmin && !session.permissions.includes("MATERIALS_RECEIVING_VIEW")) {
+    return { status: "error", message: "ต้องมีสิทธิ์ดูรายการรับเข้าวัสดุเพื่อพิมพ์ QR" };
+  }
+  const token = await requireAccessToken();
+  if (!token) redirectMissingSession();
+  try {
+    const receivings: MaterialReceiving[] = [];
+    for (let page = 1; page <= REMAINING_QR_MAX_PAGES; page++) {
+      const result = await listMaterialsReceiving(token, {
+        materialId,
+        status: "confirmed",
+        page,
+        limit: 100,
+        sortBy: "receiveDate",
+        sortOrder: "asc",
+      });
+      receivings.push(...result.items);
+      if (page >= result.meta.totalPages) break;
+    }
+    return {
+      status: "success",
+      receivings: receivings
+        .map((receiving) => ({ ...receiving, packages: (receiving.packages ?? []).filter(hasRemainingStock) }))
+        .filter((receiving) => receiving.packages.length > 0),
+    };
+  } catch (err) {
+    redirectIfSessionExpired(err);
+    return { status: "error", message: err instanceof ApiError ? apiErrorMessage(err) : CONNECTION_ERROR_MESSAGE };
+  }
+}
 
 export type MaterialDeletionResult = { status: "success"; check: MaterialDeletionCheck } | { status: "error"; message: string };
 
