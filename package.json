@@ -2,8 +2,18 @@
   "name": "admin-dashboard",
   "version": "0.1.0",
   "private": true,
+  "browserslist": [
+    "chrome >= 109",
+    "edge >= 109",
+    "firefox >= 115",
+    "safari >= 16.4",
+    "ios_saf >= 16.4"
+  ],
   "scripts": {
+    "legacy:colors": "node scripts/gen-legacy-color-fallbacks.mjs",
+    "predev": "node scripts/gen-legacy-color-fallbacks.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/gen-legacy-color-fallbacks.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
