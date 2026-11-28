@@ -40,7 +40,7 @@ function VersionTabs<T extends { id: string; version: string; status: Status }>(
   onChange: (id: string) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-1" role="tablist">
+    <div className="flex max-w-full flex-nowrap overflow-x-auto rounded-md border border-border bg-surface-2" role="tablist" aria-label="เวอร์ชัน">
       {versions.map((v) => (
         <button
           key={v.id}
@@ -49,8 +49,8 @@ function VersionTabs<T extends { id: string; version: string; status: Status }>(
           aria-selected={value === v.id}
           onClick={() => onChange(v.id)}
           className={cn(
-            "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",
-            value === v.id ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-secondary hover:bg-surface-2"
+            "flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 border-r border-r-border px-3 text-xs font-medium last:border-r-0 focus-visible:outline-2 focus-visible:outline-ring",
+            value === v.id ? "border-b-primary bg-primary-soft text-primary" : "border-b-transparent text-fg-secondary hover:bg-surface"
           )}
         >
           {v.version}
@@ -172,7 +172,7 @@ export function BomOverviewClient({ overview }: { overview: BomOverview }) {
 
   return (
     <section className="rounded-lg border border-border bg-surface" aria-label="รายการ BOM และ Workflow">
-      <div role="tablist" className="flex gap-1 border-b border-border px-3 pt-2">
+      <div role="tablist" aria-label="ประเภท" className="flex flex-nowrap overflow-x-auto border-b border-border bg-surface-2">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -184,8 +184,8 @@ export function BomOverviewClient({ overview }: { overview: BomOverview }) {
               setOpenId(null);
             }}
             className={cn(
-              "-mb-px border-b-2 px-3 py-2 text-sm font-medium",
-              scope === t.id ? "border-primary text-primary" : "border-transparent text-fg-muted hover:text-fg"
+              "min-h-14 min-w-max flex-1 border-b-2 border-r border-r-border px-5 text-sm font-medium last:border-r-0 focus-visible:outline-2 focus-visible:outline-ring",
+              scope === t.id ? "border-b-primary bg-primary-soft font-semibold text-primary" : "border-b-transparent text-fg-secondary hover:bg-surface"
             )}
           >
             {t.label}

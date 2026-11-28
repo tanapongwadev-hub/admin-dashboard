@@ -17,7 +17,9 @@ const nextConfig: NextConfig = {
   // Dev server blocks cross-origin requests to dev-only assets/endpoints by
   // default (see next/dist/docs/.../allowedDevOrigins.md) — without this,
   // loading the app itself through a tunnel like ngrok can fail or warn.
-  allowedDevOrigins: ngrokDevOrigins,
+  // Quick Tunnel assigns a new hostname on every run; only development assets
+  // need this extra origin. Keep Server Action origins limited separately.
+  allowedDevOrigins: [...ngrokDevOrigins, "*.trycloudflare.com"],
   async redirects() {
     return legacyMenuPaths.map(([source, destination]) => ({
       source: `${source}/:path*`,

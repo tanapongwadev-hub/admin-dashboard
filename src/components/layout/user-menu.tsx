@@ -76,11 +76,11 @@ export function UserMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button className="flex items-center gap-2 rounded-lg p-1 pr-2 transition-colors hover:bg-surface-2">
+        <button type="button" aria-label={`เมนูผู้ใช้ ${name}`} className="flex shrink-0 items-center gap-2 rounded-lg p-1 transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:pr-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11">
           <UserAvatar name={name} color="chart-1" className="h-8 w-8" />
-          <div className="hidden text-left leading-tight sm:block">
-            <p className="text-sm font-medium text-fg">{name}</p>
-            <p className="text-xs text-fg-muted">{role}</p>
+          <div className="hidden max-w-32 text-left leading-tight md:block 2xl:max-w-44">
+            <p className="truncate text-sm font-medium text-fg" title={name}>{name}</p>
+            <p className="truncate text-xs text-fg-muted" title={role}>{role}</p>
           </div>
         </button>
       </DropdownMenuTrigger>

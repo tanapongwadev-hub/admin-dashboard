@@ -89,7 +89,7 @@ export function GenericMasterDataClient<TEntity extends BaseMasterEntity>({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <GenericMasterDataFilters resource={resource} />
         <div className="flex shrink-0 items-center gap-2">
           {canEdit && (

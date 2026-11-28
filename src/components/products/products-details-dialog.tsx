@@ -261,15 +261,11 @@ export function ProductsDetailsView({
         defaultValue="info"
         className="px-4 py-4 sm:min-h-0 sm:flex-1 sm:overflow-y-auto sm:px-6 sm:py-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {/* Bigger, bolder, and underline-style so the active tab is
-            unmistakable at a glance — the default TabsList/TabsTrigger
-            styling (a small pill toggle) reads more like a segmented
-            control than a real section switch, easy to miss next to the
-            hero above it. */}
+        {/* Compact labels fit the full-screen mobile dialog. */}
         <TabsList className="sticky top-0 z-10 -mt-1 grid h-auto w-full grid-flow-col auto-cols-fr gap-0 rounded-none border-b border-border bg-surface p-0">
           <TabsTrigger
             value="info"
-            className="min-w-0 gap-1 rounded-none border-b-2 border-transparent px-1 pb-2.5 pt-1 text-xs font-semibold text-fg-muted data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none sm:text-sm"
+            className="min-w-0 gap-1 rounded-none border-b-2 border-transparent px-1 pb-2.5 pt-1 text-xs font-semibold text-fg-muted data-[state=active]:border-primary data-[state=active]:bg-primary-soft data-[state=active]:text-primary data-[state=active]:shadow-none sm:text-sm"
           >
             <Info className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">ข้อมูล</span>
@@ -277,7 +273,7 @@ export function ProductsDetailsView({
           {canViewBom && (
             <TabsTrigger
               value="bom"
-              className="min-w-0 gap-1 rounded-none border-b-2 border-transparent px-1 pb-2.5 pt-1 text-xs font-semibold text-fg-muted data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none sm:text-sm"
+              className="min-w-0 gap-1 rounded-none border-b-2 border-transparent px-1 pb-2.5 pt-1 text-xs font-semibold text-fg-muted data-[state=active]:border-primary data-[state=active]:bg-primary-soft data-[state=active]:text-primary data-[state=active]:shadow-none sm:text-sm"
             >
               <Package className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">BOM</span>
@@ -286,7 +282,7 @@ export function ProductsDetailsView({
           {canViewWorkflow && (
             <TabsTrigger
               value="workflow"
-              className="min-w-0 gap-1 rounded-none border-b-2 border-transparent px-1 pb-2.5 pt-1 text-xs font-semibold text-fg-muted data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none sm:text-sm"
+              className="min-w-0 gap-1 rounded-none border-b-2 border-transparent px-1 pb-2.5 pt-1 text-xs font-semibold text-fg-muted data-[state=active]:border-primary data-[state=active]:bg-primary-soft data-[state=active]:text-primary data-[state=active]:shadow-none sm:text-sm"
             >
               <GitBranch className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate sm:hidden">การผลิต</span>

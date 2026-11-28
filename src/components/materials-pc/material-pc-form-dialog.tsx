@@ -1001,13 +1001,13 @@ export function MaterialPcFormDialog({
             )}
           </div>
 
-          <DialogFooter className="shrink-0 flex-wrap bg-surface">
-            <Button type="button" variant="ghost" className="order-2 basis-[calc(50%-0.25rem)] sm:order-none sm:basis-auto sm:mr-auto" disabled={busy} onClick={() => onOpenChange(false)}>
+          <DialogFooter className="grid shrink-0 grid-cols-2 bg-surface sm:flex sm:flex-wrap">
+            <Button type="button" variant="ghost" className="order-2 min-h-11 sm:order-none sm:mr-auto" disabled={busy} onClick={() => onOpenChange(false)}>
               ยกเลิก
             </Button>
-            <Button type="button" variant="outline" className="order-2 basis-[calc(50%-0.25rem)] sm:order-none sm:basis-auto" disabled={busy} onClick={() => void saveDraft()}><Save className="size-4" aria-hidden="true" />{savingDraft ? "กำลังบันทึกร่าง…" : "บันทึกร่าง"}</Button>
-            {step > 0 && <Button type="button" variant="outline" className="order-1 flex-1 sm:order-none sm:flex-none" disabled={busy} onClick={() => goToStep(step - 1)}><ArrowLeft className="size-4" aria-hidden="true" />ย้อนกลับ</Button>}
-            <Button key={step === lastStep ? "save" : "next"} type="submit" className="order-1 flex-1 sm:order-none sm:flex-none" disabled={busy}>
+            <Button type="button" variant="outline" className="order-2 min-h-11 sm:order-none" disabled={busy} onClick={() => void saveDraft()}><Save className="size-4" aria-hidden="true" />{savingDraft ? "กำลังบันทึกร่าง…" : "บันทึกร่าง"}</Button>
+            {step > 0 && <Button type="button" variant="outline" className="order-1 min-h-11 sm:order-none" disabled={busy} onClick={() => goToStep(step - 1)}><ArrowLeft className="size-4" aria-hidden="true" />ย้อนกลับ</Button>}
+            <Button key={step === lastStep ? "save" : "next"} type="submit" className={cn("order-1 min-h-11 min-w-0 whitespace-normal sm:order-none", step === 0 && "col-span-2")} disabled={busy}>
               {isSubmitting ? "กำลังบันทึก…" : advancing ? "กำลังตรวจข้อมูล…" : step < lastStep ? "ถัดไป" : isEdit ? "บันทึกการเปลี่ยนแปลง" : "เพิ่มวัสดุ"}
               {step < lastStep && <ArrowRight className="size-4" aria-hidden="true" />}
             </Button>

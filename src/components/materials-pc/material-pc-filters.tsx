@@ -46,6 +46,7 @@ export function MaterialPcFilters({
   totalItems,
   countUnit = "รายการ",
   stockCounts = null,
+  viewControl,
 }: {
   lookups: MaterialLookups;
   canViewStock: boolean;
@@ -53,6 +54,7 @@ export function MaterialPcFilters({
   countUnit?: "รายการ" | "กลุ่ม";
   /** Counts per stock status for the current tab; null without stock permission. */
   stockCounts?: MaterialStockCounts | null;
+  viewControl?: React.ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -124,6 +126,8 @@ export function MaterialPcFilters({
 
         {/* Type, active status, location and the rest live in the drawer;
             the quick bar keeps only what is used every day. */}
+        <div className="flex flex-wrap items-center gap-2">
+        {viewControl}
         <MaterialPcAdvancedFilters
           filters={filters}
           lookups={lookups}
@@ -131,6 +135,7 @@ export function MaterialPcFilters({
           advancedActiveCount={advancedActiveCount}
           onApply={applyAdvanced}
         />
+        </div>
       </div>
 
       {stockCounts && (

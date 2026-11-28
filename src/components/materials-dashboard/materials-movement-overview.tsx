@@ -242,26 +242,31 @@ export function DailyTable({ days, access }: { days: MaterialsOverview["daily"];
   const sum = (key: keyof MaterialsOverview["daily"][number]) => days.reduce((t, d) => t + Number(d[key]), 0);
   return (
     <div>
-      <label className="flex items-center gap-2 px-5 pb-2 text-xs text-fg-secondary">
-        <input type="checkbox" checked={hideEmpty} onChange={(e) => setHideEmpty(e.target.checked)} className="size-3.5 accent-[var(--primary)]" />
-        ซ่อนวันที่ไม่มีรายการ ({days.length - days.filter((d) => d.receivedDocs + d.disbursedDocs > 0).length} วัน)
-      </label>
-      <div className="max-h-[22rem] overflow-auto border-t border-border">
-        <Table>
-          <TableHeader>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-3 text-xs text-fg-secondary">
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={hideEmpty} onChange={(e) => setHideEmpty(e.target.checked)} className="size-3.5 accent-[var(--primary)]" />
+          ซ่อนวันที่ไม่มีรายการ · {hideEmpty ? "ซ่อนอยู่" : "มีวันที่ไม่มีรายการ"} {days.length - days.filter((d) => d.receivedDocs + d.disbursedDocs > 0).length} วัน
+        </label>
+        <span>แสดง {rows.length} จาก {days.length} วัน</span>
+      </div>
+      <div className="border-t border-border [&>div]:max-h-[22rem]">
+        <Table className="min-w-[42rem] border-separate border-spacing-0">
+          <TableHeader className="sticky top-0 z-10">
             <TableRow>
-              <TableHead>วันที่</TableHead>
-              {access.receiving && <TableHead className="text-right">รับเข้า (เอกสาร)</TableHead>}
-              {access.receiving && <TableHead className="text-right">รับเข้า (ปริมาณ)</TableHead>}
-              {access.disbursement && <TableHead className="text-right">จ่ายออก (เอกสาร)</TableHead>}
-              {access.disbursement && <TableHead className="text-right">จ่ายออก (ปริมาณ)</TableHead>}
-              {access.receiving && access.disbursement && <TableHead className="text-right">สุทธิ</TableHead>}
+              <TableHead scope="col" rowSpan={2}>วันที่</TableHead>
+              {access.receiving && <TableHead scope="colgroup" colSpan={2} className="border-l border-border text-center">รับเข้า</TableHead>}
+              {access.disbursement && <TableHead scope="colgroup" colSpan={2} className="border-l border-border text-center">จ่ายออก</TableHead>}
+              {access.receiving && access.disbursement && <TableHead scope="col" rowSpan={2} className="border-l border-border text-right">สุทธิ</TableHead>}
+            </TableRow>
+            <TableRow>
+              {access.receiving && <><TableHead scope="col" className="border-l border-border text-right">เอกสาร</TableHead><TableHead scope="col" className="text-right">ปริมาณ</TableHead></>}
+              {access.disbursement && <><TableHead scope="col" className="border-l border-border text-right">เอกสาร</TableHead><TableHead scope="col" className="text-right">ปริมาณ</TableHead></>}
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={6} className="py-8 text-center text-fg-muted">ไม่มีรายการในช่วงเวลานี้</TableCell>
+                <TableCell colSpan={1 + (access.receiving ? 2 : 0) + (access.disbursement ? 2 : 0) + (access.receiving && access.disbursement ? 1 : 0)} className="py-8 text-center text-fg-muted">ไม่มีรายการในช่วงเวลานี้</TableCell>
               </TableRow>
             )}
             {rows.map((d) => {
@@ -282,13 +287,13 @@ export function DailyTable({ days, access }: { days: MaterialsOverview["daily"];
           </TableBody>
           <TableFooter>
             <TableRow>
-              <TableCell className="font-semibold">รวม</TableCell>
+              <TableCell className="font-semibold">รวมทั้งช่วง</TableCell>
               {access.receiving && <TableCell className="text-right font-semibold tabular-nums">{nf.format(sum("receivedDocs"))}</TableCell>}
               {access.receiving && <TableCell className="text-right font-semibold tabular-nums">{nf.format(sum("receivedQty"))}</TableCell>}
               {access.disbursement && <TableCell className="text-right font-semibold tabular-nums">{nf.format(sum("disbursedDocs"))}</TableCell>}
               {access.disbursement && <TableCell className="text-right font-semibold tabular-nums">{nf.format(sum("disbursedQty"))}</TableCell>}
               {access.receiving && access.disbursement && (
-                <TableCell className="text-right font-semibold tabular-nums">{nf.format(sum("receivedQty") - sum("disbursedQty"))}</TableCell>
+                <TableCell className="text-right font-semibold tabular-nums">{sum("receivedQty") - sum("disbursedQty") > 0 ? "+" : ""}{nf.format(sum("receivedQty") - sum("disbursedQty"))}</TableCell>
               )}
             </TableRow>
           </TableFooter>
@@ -429,6 +434,7 @@ export function MaterialsMovementOverview({
                 </button>
               ))}
             </div>
+            {trendView !== "table" && <>
             <div className="flex rounded-md border border-border p-0.5" role="group" aria-label="หน่วยของกราฟ">
               {(["qty", "docs"] as const).map((m) => (
                 <button
@@ -465,6 +471,7 @@ export function MaterialsMovementOverview({
                 จ่ายออก
               </button>
             )}
+            </>}
           </div>
         }
       >

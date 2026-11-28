@@ -83,7 +83,7 @@ export function DataTable<TData, TValue>({
   const totalRows = table.getFilteredRowModel().rows.length;
 
   return (
-    <div className="flex flex-col">
+    <div className="flex min-w-0 flex-col">
       <Table>
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (
@@ -152,13 +152,13 @@ export function DataTable<TData, TValue>({
           </Select>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-fg-muted">
             {totalRows === 0
               ? "0 รายการ"
               : `${pageIndex * pageSize + 1}–${Math.min((pageIndex + 1) * pageSize, totalRows)} จาก ${totalRows}`}
           </p>
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <Button variant="outline" size="icon" className="h-8 w-8" aria-label="หน้าแรก" onClick={() => table.setPageIndex(0)} disabled={!table.getCanPreviousPage()}>
               <ChevronsLeft className="h-4 w-4" />
             </Button>

@@ -44,7 +44,7 @@ const SheetContent = React.forwardRef<
         // not a flush edge-to-edge drawer. Height comes from the top/bottom
         // insets, so no `h-full` (which would resolve to the full viewport and
         // overflow past the bottom inset).
-        "fixed inset-y-2 left-2 z-50 flex w-[17rem] max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl border border-border bg-surface p-0 shadow-2xl",
+        "fixed inset-y-2 left-2 z-50 flex w-80 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl border border-border bg-surface p-0 shadow-2xl",
         "sm:inset-y-3 sm:left-3 sm:max-w-[calc(100vw-1.5rem)]",
         "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left duration-200 ease-out",
         className

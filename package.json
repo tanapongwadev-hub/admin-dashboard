@@ -13,6 +13,8 @@
     "legacy:colors": "node scripts/gen-legacy-color-fallbacks.mjs",
     "predev": "node scripts/gen-legacy-color-fallbacks.mjs",
     "dev": "next dev",
+    "dev:tunnel": "node scripts/dev-tunnel.mjs",
+    "start:workers": "powershell.exe -NoProfile -File scripts/start-workers.ps1",
     "prebuild": "node scripts/gen-legacy-color-fallbacks.mjs",
     "build": "next build",
     "start": "next start",

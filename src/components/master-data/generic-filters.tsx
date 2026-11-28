@@ -54,8 +54,8 @@ export function GenericMasterDataFilters<TEntity extends BaseMasterEntity>({
   const searchId = `${resource.key}-search`;
 
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="relative w-full sm:max-w-xs">
+    <div className="flex min-w-0 flex-col gap-3 sm:flex-1 sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="relative w-full min-w-0 sm:w-48 sm:max-w-xs sm:flex-1">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted" />
         <label htmlFor={searchId} className="sr-only">
           ค้นหา{resource.entityLabel}ด้วยรหัสหรือชื่อ
@@ -71,7 +71,7 @@ export function GenericMasterDataFilters<TEntity extends BaseMasterEntity>({
       <div
         role="group"
         aria-label="กรองตามสถานะ"
-        className="flex items-center gap-1 rounded-lg border border-border bg-surface p-1"
+        className="flex flex-wrap items-center gap-1 self-start rounded-lg border border-border bg-surface p-1"
       >
         {statusOptions.map((option) => (
           <Button

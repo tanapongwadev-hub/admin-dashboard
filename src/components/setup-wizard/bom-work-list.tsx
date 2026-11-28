@@ -3,10 +3,11 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, ChevronLeft, ChevronRight, CheckCircle2, Loader2, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { Boxes, Check, ChevronLeft, ChevronRight, CheckCircle2, Loader2, Package, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { Material } from "@/lib/api/materials";
@@ -130,28 +131,27 @@ export function BomWorkList({
     <section className="rounded-lg border border-border bg-surface" aria-label="รายการ BOM และ Workflow">
       <div className="flex flex-col gap-3 border-b border-border p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="tablist" aria-label="ประเภท" className="inline-flex rounded-lg bg-surface-2 p-1">
+          <Tabs value={scope} activationMode="manual" onValueChange={(value) => {
+            const next = scopes.find((item) => item.id === value);
+            if (!next) return;
+            setScope(next.id);
+            setPage(1);
+            setFilter(next.incomplete > 0 ? "incomplete" : "all");
+          }} className="min-w-0 w-full sm:w-auto sm:flex-1">
+          <TabsList aria-label="ประเภท" className="flex min-h-0 w-full flex-nowrap justify-start gap-0 overflow-x-auto rounded-md border border-border p-0">
             {scopes.map((s) => (
-              <button
+              <TabsTrigger
                 key={s.id}
-                type="button"
-                role="tab"
-                aria-selected={scope === s.id}
-                onClick={() => {
-                  setScope(s.id);
-                  setPage(1);
-                  setFilter(s.incomplete > 0 ? "incomplete" : "all");
-                }}
-                className={cn(
-                  "inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors",
-                  scope === s.id ? "bg-surface text-fg shadow-sm" : "text-fg-secondary hover:text-fg"
-                )}
+                value={s.id}
+                className="min-h-14 min-w-max flex-1 gap-2.5 whitespace-nowrap rounded-none border-b-2 border-r border-b-transparent border-r-border px-5 last:border-r-0 data-[state=active]:border-b-primary data-[state=active]:bg-primary-soft data-[state=active]:font-semibold data-[state=active]:text-primary data-[state=active]:shadow-none"
               >
+                {s.id === "products" ? <Package className="size-5 shrink-0" aria-hidden="true" /> : <Boxes className="size-5 shrink-0" aria-hidden="true" />}
                 {s.label}
-                {s.incomplete > 0 && <span className="rounded-full bg-danger-soft px-1.5 text-xs font-semibold text-danger-fg">{s.incomplete}</span>}
-              </button>
+                {s.incomplete > 0 && <span className="rounded-full bg-danger-soft px-2 py-0.5 text-xs font-semibold tabular-nums text-danger-fg" aria-label={`${s.incomplete} รายการยังไม่ครบ`}>{s.incomplete.toLocaleString("th-TH")}</span>}
+              </TabsTrigger>
             ))}
-          </div>
+          </TabsList>
+          </Tabs>
           <Button type="button" onClick={() => onCreate(scope === "products" ? "product" : "material")}>
             <Plus className="size-4" aria-hidden="true" />
             {scope === "products" ? "สร้างสินค้าครบชุด" : "สร้าง BOM วัตถุดิบภายใน"}
@@ -292,7 +292,7 @@ export function BomWorkList({
                   <PartChip name="Workflow" state={openRow.workflow} />
                 </div>
               </DialogHeader>
-              <div role="tablist" className="flex shrink-0 gap-1 border-b border-border px-4 pt-2">
+              <div role="tablist" aria-label="มุมมอง BOM" className="flex shrink-0 flex-nowrap overflow-x-auto border-b border-border bg-surface-2">
                 {(
                   [
                     { id: "versions", label: "BOM / Workflow ของรายการนี้" },
@@ -306,8 +306,8 @@ export function BomWorkList({
                     aria-selected={tab === t.id}
                     onClick={() => setTab(t.id)}
                     className={cn(
-                      "-mb-px border-b-2 px-3 py-2 text-sm font-medium",
-                      tab === t.id ? "border-primary text-primary" : "border-transparent text-fg-muted hover:text-fg"
+                      "min-h-14 min-w-max flex-1 border-b-2 border-r border-r-border px-5 text-sm font-medium last:border-r-0 focus-visible:outline-2 focus-visible:outline-ring",
+                      tab === t.id ? "border-b-primary bg-primary-soft font-semibold text-primary" : "border-b-transparent text-fg-secondary hover:bg-surface"
                     )}
                   >
                     {t.label}

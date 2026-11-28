@@ -47,7 +47,7 @@ export function Topbar({
   const [mobileNavOpen, setMobileNavOpen] = React.useState(false);
 
   return (
-    <header className="z-30 flex h-16 shrink-0 items-center gap-3 rounded-xl border border-border bg-surface/90 px-3 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-surface/70 sm:px-5">
+    <header className="z-30 flex min-h-16 min-w-0 shrink-0 flex-wrap items-center gap-x-1 gap-y-2 rounded-xl border border-border bg-surface/90 px-2 py-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-surface/70 sm:gap-x-3 sm:px-4">
       {/* Left-side controls: the mobile Sheet trigger and the desktop
           collapse toggle are mutually exclusive (`lg:hidden` vs
           `hidden lg:flex`) and live at the same horizontal slot so the
@@ -95,33 +95,22 @@ export function Topbar({
         </SheetContent>
       </Sheet>
 
-      <div className="hidden min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap text-sm text-fg-muted lg:flex">
+      <div className="hidden min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap text-sm text-fg-muted xl:flex">
         <span className="hidden shrink-0 xl:inline">แผงควบคุม</span>
         <span className="hidden shrink-0 xl:inline">/</span>
         <span className="min-w-[5rem] truncate font-medium text-fg" title={crumb}>{crumb}</span>
       </div>
 
-      <div className="ml-auto flex flex-1 items-center justify-end gap-2 sm:flex-none">
-        <div className="hidden sm:block sm:w-64 md:w-72 lg:w-60 xl:w-80">
+      <div className="ml-auto flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1 sm:gap-2 xl:flex-none">
+        <div className="min-w-0 sm:w-40 md:w-52 xl:w-60 2xl:w-80">
           <CommandPalette />
         </div>
-        <Button variant="ghost" size="icon" className="text-fg-secondary sm:hidden" aria-label="ค้นหา">
-          <CommandPaletteMobileIcon />
-        </Button>
         <SessionCountdown endsAt={sessionEndsAt} />
         <NotificationsMenu />
-        <div className="mx-1 h-6 w-px bg-border" />
+        <div className="mx-1 hidden h-6 w-px bg-border sm:block" />
         <UserMenu user={user} currentDepartmentRole={currentDepartmentRole} departments={departments} />
       </div>
     </header>
   );
 }
 
-function CommandPaletteMobileIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="1.8" />
-      <path d="M21 21L16.65 16.65" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}

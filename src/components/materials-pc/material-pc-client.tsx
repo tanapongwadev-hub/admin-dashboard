@@ -3,8 +3,9 @@
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { FileText, Plus } from "lucide-react";
+import { AlertTriangle, Boxes, CheckCircle2, CircleX, FileText, Layers3, Plus, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PageTitle } from "@/components/ui/page-title";
 import { ViewToggle } from "@/components/ui/view-toggle";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useViewMode } from "@/hooks/use-view-mode";
@@ -71,6 +72,16 @@ export function MaterialPcClient({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const tabsListRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const list = tabsListRef.current;
+    const selected = list?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (!list || !selected) return;
+    const listRect = list.getBoundingClientRect();
+    const selectedRect = selected.getBoundingClientRect();
+    if (selectedRect.right > listRect.right) list.scrollLeft += selectedRect.right - listRect.right;
+    else if (selectedRect.left < listRect.left) list.scrollLeft -= listRect.left - selectedRect.left;
+  }, [activeTab]);
   function changeTab(tab: string) {
     const params = new URLSearchParams(searchParams.toString());
     if (tab === "all") params.delete("tab");
@@ -186,26 +197,39 @@ export function MaterialPcClient({
   }
 
   const collectionHeader = (
-    <div className="min-w-0">
-        <TabsList aria-label="ประเภทรายการวัสดุ" className="flex h-auto w-full flex-wrap gap-1 p-1 sm:w-fit">
-          <TabsTrigger value="all" className="gap-2">รายการปกติ <span className="text-xs tabular-nums">{tabCounts.all.toLocaleString("th-TH")}</span></TabsTrigger>
-          <TabsTrigger value="raw" className="gap-2">Pipe / Sheet / Coil <span className="text-xs tabular-nums">{tabCounts.raw.toLocaleString("th-TH")}</span></TabsTrigger>
-          <TabsTrigger value="bom" disabled={!canViewBom} title={!canViewBom ? "ต้องมีสิทธิ์ดู Material BOM" : undefined} className="gap-2">วัสดุภายใน {canViewBom && <span className="text-xs tabular-nums">{tabCounts.bom.toLocaleString("th-TH")}</span>}</TabsTrigger>
+    <div className="min-w-0 border-b border-border bg-surface-2">
+        <TabsList ref={tabsListRef} aria-label="ประเภทรายการวัสดุ" className="flex min-h-0 w-full flex-nowrap justify-start gap-0 overflow-x-auto rounded-none p-0">
+          {([
+            { value: "all", label: "รายการปกติ", icon: Boxes, count: tabCounts.all },
+            { value: "raw", label: "Pipe / Sheet / Coil", icon: Layers3, count: tabCounts.raw },
+            { value: "bom", label: "วัสดุภายใน", icon: Wrench, count: canViewBom ? tabCounts.bom : null },
+          ] as const).map(({ value, label, icon: Icon, count }) => (
+            <TabsTrigger
+              key={value}
+              value={value}
+              disabled={value === "bom" && !canViewBom}
+              title={value === "bom" && !canViewBom ? "ต้องมีสิทธิ์ดู Material BOM" : undefined}
+              className="group min-h-14 min-w-max flex-1 gap-2.5 whitespace-nowrap rounded-none border-b-2 border-r border-b-transparent border-r-border px-5 last:border-r-0 data-[state=active]:border-b-primary data-[state=active]:bg-primary-soft data-[state=active]:font-semibold data-[state=active]:text-primary data-[state=active]:shadow-none"
+            >
+              <Icon className="size-5 shrink-0" aria-hidden="true" />
+              {label}
+              {count !== null && <span className="rounded-full bg-border px-2 py-0.5 text-xs tabular-nums text-fg-secondary group-data-[state=active]:bg-primary group-data-[state=active]:text-white">{count.toLocaleString("th-TH")}</span>}
+            </TabsTrigger>
+          ))}
         </TabsList>
-      {!canViewBom && <p className="mt-2 text-xs text-fg-muted">แท็บวัสดุภายในต้องมีสิทธิ์ดู Material BOM</p>}
+      {!canViewBom && <p className="px-5 pb-2 text-xs text-fg-muted">แท็บวัสดุภายในต้องมีสิทธิ์ดู Material BOM</p>}
     </div>
   );
 
   return (
     <Tabs value={activeTab} onValueChange={changeTab} activationMode="manual" className="flex flex-col gap-4">
-      <TabsContent value={activeTab} className="mt-0 flex flex-col gap-4">
-      {activeTab === "bom" && !canViewBom ? <>{collectionHeader}<p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-fg-muted">คุณไม่มีสิทธิ์ดู Material BOM กรุณาติดต่อผู้ดูแลระบบ</p></> : <>
-
       <div className="flex flex-wrap items-start justify-between gap-3">
-        {collectionHeader}
+        <div>
+          <PageTitle>ทะเบียนวัสดุ</PageTitle>
+          <p className="mt-1 text-sm text-fg-muted">ค้นหาวัสดุ ดูยอดคงเหลือเทียบขั้นต่ำ แล้วรับเข้าหรือแก้ไขได้จากหน้านี้</p>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
-          <ViewToggle value={view === "list" ? "table" : view} onChange={setView} modes={["table", "card"]} />
-          {canEdit && <Button variant="ghost" onClick={() => setDraftsOpen(true)}><FileText className="size-4" aria-hidden="true" />ร่างของฉัน</Button>}
+          {canEdit && <Button variant="outline" onClick={() => setDraftsOpen(true)}><FileText className="size-4" aria-hidden="true" />ร่างของฉัน</Button>}
           {canEdit && (
             <Button onClick={() => { setDraftTarget(null); setFormTarget(null); }} className="shrink-0">
               <Plus className="h-4 w-4" /> เพิ่มวัสดุ
@@ -214,7 +238,20 @@ export function MaterialPcClient({
         </div>
       </div>
 
-      <MaterialPcFilters lookups={lookups} canViewStock={canViewStock} totalItems={meta.totalItems} countUnit="รายการ" stockCounts={stockCounts} />
+      {stockCounts && <section aria-label="สรุปสถานะสต็อกตามตัวกรอง" className="grid grid-cols-2 rounded-lg border border-border bg-surface sm:grid-cols-4">
+        {([
+          ["ทั้งหมดตามตัวกรอง", stockCounts.all, Boxes, "text-fg-secondary"],
+          ["ปกติ", stockCounts.NORMAL, CheckCircle2, "text-success-fg"],
+          ["ต่ำกว่าขั้นต่ำ", stockCounts.LOW_STOCK, AlertTriangle, "text-warning-fg"],
+          ["หมดสต็อก", stockCounts.OUT_OF_STOCK, CircleX, "text-danger-fg"],
+        ] as const).map(([label, count, Icon, tone]) => <div key={label} className="flex items-center gap-3 border-border p-4 even:border-l [&:nth-child(n+3)]:border-t sm:[&:nth-child(n+3)]:border-t-0 sm:[&:not(:first-child)]:border-l"><Icon className={`size-5 shrink-0 ${tone}`} aria-hidden="true" /><div><p className="text-xs text-fg-secondary">{label}</p><p className="text-lg font-semibold tabular-nums text-fg">{count.toLocaleString("th-TH")} <span className="text-xs font-normal text-fg-muted">รายการ</span></p></div></div>)}
+      </section>}
+
+      <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-surface">
+      {collectionHeader}
+      <TabsContent value={activeTab} className="mt-0 p-4 sm:p-5">
+      {activeTab === "bom" && !canViewBom ? <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-fg-muted">คุณไม่มีสิทธิ์ดู Material BOM กรุณาติดต่อผู้ดูแลระบบ</p> : <div className="flex flex-col gap-4">
+      <MaterialPcFilters lookups={lookups} canViewStock={canViewStock} totalItems={meta.totalItems} countUnit="รายการ" stockCounts={stockCounts} viewControl={<ViewToggle value={view === "list" ? "table" : view} onChange={setView} modes={["table", "card"]} />} />
 
       <MaterialPcTable
         materials={materials}
@@ -235,8 +272,9 @@ export function MaterialPcClient({
         onDeletePermanent={canDelete ? setDeleteTarget : undefined}
         onPrintQr={canPrintQr ? handlePrintQr : undefined}
       />
-      </>}
+      </div>}
       </TabsContent>
+      </div>
 
       <MaterialPcDetailsDialog
         material={detailsTarget}

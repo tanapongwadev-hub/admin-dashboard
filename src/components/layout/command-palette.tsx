@@ -29,12 +29,16 @@ export function CommandPalette() {
   return (
     <>
       <button
+        type="button"
+        aria-label="ค้นหาหรือไปยังเมนู"
+        aria-haspopup="dialog"
+        aria-expanded={open}
         onClick={() => setOpen(true)}
-        className="flex h-9 w-full max-w-sm items-center gap-2 rounded-md border border-border-strong bg-surface px-3 text-sm text-fg-muted transition-colors hover:border-border-strong hover:bg-surface-2"
+        className="flex h-11 w-11 shrink-0 items-center justify-center gap-2 rounded-md text-sm text-fg-muted transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:w-full sm:justify-start sm:border sm:border-border-strong sm:bg-surface sm:px-3 pointer-coarse:min-h-11"
       >
         <Search className="h-4 w-4" />
-        <span className="flex-1 text-left">ค้นหาหรือไปยัง...</span>
-        <kbd className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-[13px] text-fg-muted">⌘K</kbd>
+        <span className="hidden min-w-0 flex-1 truncate text-left sm:block">ค้นหาหรือไปยัง...</span>
+        <kbd className="hidden shrink-0 rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-[13px] text-fg-muted md:block">⌘K</kbd>
       </button>
 
       <Command.Dialog
@@ -42,7 +46,7 @@ export function CommandPalette() {
         onOpenChange={setOpen}
         label="เมนูคำสั่งทั่วไป"
         overlayClassName="fixed inset-0 z-[100] bg-black/50 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
-        contentClassName="fixed left-1/2 top-[20%] z-[100] w-full max-w-lg -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-surface shadow-2xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
+        contentClassName="fixed left-1/2 top-4 z-[100] flex max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] max-w-lg -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-2xl sm:top-[15%] sm:max-h-[75dvh] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
       >
         <div className="flex items-center gap-2 border-b border-border px-3">
           <Search className="h-4 w-4 text-fg-muted" />
@@ -51,7 +55,7 @@ export function CommandPalette() {
             className="h-12 w-full bg-transparent text-sm text-fg outline-none placeholder:text-fg-muted"
           />
         </div>
-        <Command.List className="max-h-80 overflow-y-auto p-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <Command.List className="min-h-0 max-h-80 overflow-y-auto overscroll-contain p-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <Command.Empty className="py-6 text-center text-sm text-fg-muted">ไม่พบผลลัพธ์</Command.Empty>
 
           <Command.Group heading="นำทาง" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-fg-muted">

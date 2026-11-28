@@ -1,4 +1,3 @@
-import { PageTitle } from "@/components/ui/page-title";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { ShieldAlert } from "lucide-react";
@@ -203,11 +202,6 @@ export default async function MaterialsPcPage({
 
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <PageTitle>ทะเบียนวัสดุ</PageTitle>
-        <p className="mt-1 text-sm text-fg-muted">ค้นหาวัสดุ ดูยอดคงเหลือเทียบขั้นต่ำ แล้วรับเข้าหรือแก้ไขได้จากหน้านี้</p>
-      </div>
-
       <MaterialPcClient
         materials={displayedMaterials}
         meta={groupedMeta}

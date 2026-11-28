@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { FilterChip } from "@/components/ui/filter-chip";
 import { FilterDropdown } from "@/components/ui/filter-dropdown";
 import { SearchInput } from "@/components/ui/search-input";
+import { cn } from "@/lib/utils";
 import type { PageMeta } from "@/lib/api/sales";
 import {
   buildSalesChips,
@@ -82,7 +83,7 @@ export function SalesFilterBar({
   const chips = buildSalesChips(filters, { statusLabels, customers, products, dateLabel });
   const hasFilters = !!filters.search || chips.length > 0;
   const dateInput =
-    "h-9 rounded-md border border-border-strong bg-surface px-2 text-sm text-fg";
+    "h-9 rounded-md border border-border-strong bg-surface px-2 text-sm text-fg pointer-coarse:min-h-11";
 
   return (
     <div className="flex flex-col gap-3">
@@ -134,8 +135,8 @@ export function SalesFilterBar({
               className="hidden w-52 lg:block"
             />
           )}
-          <div className="flex items-center gap-1.5">
-            <label htmlFor={`${idPrefix}-date-from`} className="sr-only">
+          <div className="grid w-full min-w-0 gap-1.5 sm:flex sm:w-auto sm:items-center">
+            <label htmlFor={`${idPrefix}-date-from`} className="text-xs text-fg-muted sm:sr-only">
               {dateLabel} ตั้งแต่
             </label>
             <input
@@ -144,10 +145,10 @@ export function SalesFilterBar({
               value={filters.dateFrom}
               max={filters.dateTo || undefined}
               onChange={(e) => update({ dateFrom: e.target.value || null })}
-              className={dateInput}
+              className={cn(dateInput, "min-w-0 w-full sm:w-auto")}
             />
-            <span className="text-xs text-fg-muted">–</span>
-            <label htmlFor={`${idPrefix}-date-to`} className="sr-only">
+            <span className="hidden text-xs text-fg-muted sm:inline" aria-hidden="true">–</span>
+            <label htmlFor={`${idPrefix}-date-to`} className="text-xs text-fg-muted sm:sr-only">
               {dateLabel} ถึง
             </label>
             <input
@@ -156,7 +157,7 @@ export function SalesFilterBar({
               value={filters.dateTo}
               min={filters.dateFrom || undefined}
               onChange={(e) => update({ dateTo: e.target.value || null })}
-              className={dateInput}
+              className={cn(dateInput, "min-w-0 w-full sm:w-auto")}
             />
           </div>
         </div>
