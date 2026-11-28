@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Image from "next/image";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { ChevronLeft, ChevronRight, ImageOff, Eye, PackagePlus, ArrowUpDown, Network, Trash2, CornerDownRight, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -659,7 +660,7 @@ function SortableHead({ label, field }: { label: string; field: MaterialSortFiel
 }
 
 function SortableButton({ label, field }: { label: string; field: MaterialSortField }) {
-  const router = useRouter();
+  const { navigate } = useUrlNavigation();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const active = (searchParams.get("sortBy") ?? "createdAt") === field;
@@ -673,7 +674,7 @@ function SortableButton({ label, field }: { label: string; field: MaterialSortFi
           params.set("sortBy", field);
           params.set("sortOrder", active && direction === "asc" ? "desc" : "asc");
           params.delete("page");
-          router.push(`${pathname}?${params.toString()}`);
+          navigate(`${pathname}?${params.toString()}`);
         }}
       >
         {label}<ArrowUpDown className={cn("size-3.5", active ? "text-primary" : "text-fg-muted")} />
@@ -705,6 +706,8 @@ export function MaterialPcTable({
   onViewBomUsage,
   onDeletePermanent,
   onPrintQr,
+  onPageChange,
+  onPageSizeChange,
 }: {
   materials: Material[];
   groupRelated?: boolean;
@@ -725,22 +728,27 @@ export function MaterialPcTable({
   onViewBomUsage: (material: Material) => void;
   onDeletePermanent?: (material: Material) => void;
   onPrintQr?: (material: Material) => void;
+  /** When set, paging is handled by the caller instead of a server navigation. */
+  onPageChange?: (page: number) => void;
+  onPageSizeChange?: (limit: string) => void;
 }) {
-  const router = useRouter();
+  const { navigate } = useUrlNavigation();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
   function goToPage(page: number) {
+    if (onPageChange) return onPageChange(page);
     const params = new URLSearchParams(searchParams.toString());
     params.set("page", String(page));
-    router.push(`${pathname}?${params.toString()}`);
+    navigate(`${pathname}?${params.toString()}`);
   }
 
   function changePageSize(limit: string) {
+    if (onPageSizeChange) return onPageSizeChange(limit);
     const params = new URLSearchParams(searchParams.toString());
     params.set("limit", limit);
     params.delete("page");
-    router.push(`${pathname}?${params.toString()}`);
+    navigate(`${pathname}?${params.toString()}`);
   }
 
   if (materials.length === 0) {

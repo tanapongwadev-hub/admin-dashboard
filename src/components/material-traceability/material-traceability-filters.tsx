@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FilterDropdown, type FilterDropdownOption } from "@/components/ui/filter-dropdown";
@@ -29,7 +30,7 @@ export function MaterialTraceabilityFilters({
   totalItems: number;
   materialOptions: FilterDropdownOption[];
 }) {
-  const router = useRouter();
+  const { navigate } = useUrlNavigation();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const filters = readMaterialTraceabilityFilters(searchParams);
@@ -41,7 +42,7 @@ export function MaterialTraceabilityFilters({
       else params.set(key, value);
     }
     params.delete("page");
-    router.push(`${pathname}?${params.toString()}`);
+    navigate(`${pathname}?${params.toString()}`);
   }
 
   function applyAdvanced(next: MaterialTraceabilityFilterState) {
@@ -55,7 +56,7 @@ export function MaterialTraceabilityFilters({
   function clearAll() {
     const params = new URLSearchParams(searchParams.toString());
     [...MATERIAL_TRACEABILITY_ALL_FILTER_KEYS, "page"].forEach((key) => params.delete(key));
-    router.push(`${pathname}?${params.toString()}`);
+    navigate(`${pathname}?${params.toString()}`);
   }
 
   function removeChip(key: keyof MaterialTraceabilityFilterState) {

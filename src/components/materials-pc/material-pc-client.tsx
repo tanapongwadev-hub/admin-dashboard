@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { toast } from "sonner";
 import { AlertTriangle, Boxes, CheckCircle2, CircleX, FileText, Layers3, Plus, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,7 @@ import { PageTitle } from "@/components/ui/page-title";
 import { ViewToggle } from "@/components/ui/view-toggle";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useViewMode } from "@/hooks/use-view-mode";
-import { MaterialPcFilters, type MaterialStockCounts } from "@/components/materials-pc/material-pc-filters";
+import { MaterialPcFilters } from "@/components/materials-pc/material-pc-filters";
 import { MaterialPcTable } from "@/components/materials-pc/material-pc-table";
 import { MaterialPcFormDialog } from "@/components/materials-pc/material-pc-form-dialog";
 import { MaterialPcDraftsDialog } from "@/components/materials-pc/material-pc-drafts-dialog";
@@ -20,27 +21,24 @@ import { MaterialBomUsageDialog } from "@/components/materials-pc/material-bom-u
 import { deactivateMaterialPcAction, restoreMaterialPcAction, listRemainingQrReceivingsAction } from "@/app/(dashboard)/materials/catalog/actions";
 import { MaterialsReceivingQrBatchPrintSheet } from "@/components/materials-receiving/materials-receiving-qr-print-sheet";
 import type { MaterialReceiving } from "@/lib/api/materials-receiving";
-import type { Material, MaterialDraftRecord, MaterialLookups, PaginatedResult, StockBalance } from "@/lib/api/materials";
+import type { Material, MaterialDraftRecord, MaterialLookups, MaterialStockStatus, StockBalance } from "@/lib/api/materials";
+import { deriveCatalogView, readCatalogViewParams, type CatalogViewParams } from "@/lib/material-catalog-view";
 
 export function MaterialPcClient({
-  materials,
-  meta,
+  materials: allMaterials,
   lookups,
   canEdit,
   canDelete,
   stockByMaterialId,
   canViewStock,
-  stockCounts = null,
-  activeTab,
-  tabCounts,
   canViewBom,
   bomMaterialIds,
   processedOutputIds = [],
   canPrintQr = false,
   initialEditMaterial = null,
 }: {
+  /** Every material matching the API filters; tab, stock status and page are applied here. */
   materials: Material[];
-  meta: PaginatedResult<Material>["meta"];
   lookups: MaterialLookups;
   canEdit: boolean;
   canDelete: boolean;
@@ -48,9 +46,6 @@ export function MaterialPcClient({
   // section is omitted entirely in that case, not shown as zero/broken.
   stockByMaterialId: Record<string, StockBalance> | null;
   canViewStock: boolean;
-  stockCounts?: MaterialStockCounts | null;
-  activeTab: "all" | "raw" | "bom";
-  tabCounts: { all: number; raw: number; bom: number };
   canViewBom: boolean;
   // Materials owning a Material BOM: stock only comes from closing production,
   // so the manual "รับเข้า" action is hidden for them (cps-api enforces it too).
@@ -70,8 +65,29 @@ export function MaterialPcClient({
     [bomIdSet, processedOutputSet],
   );
   const router = useRouter();
+  const { navigate } = useUrlNavigation();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  // Tab, stock-status chip and page live in the URL but never reach the server:
+  // they only narrow the list already loaded, so they are updated with
+  // history.pushState (synced into useSearchParams without a server request).
+  const viewParams = readCatalogViewParams(searchParams);
+  const { tab: activeTab } = viewParams;
+  const { tabCounts, stockCounts, rows: materials, meta } = React.useMemo(
+    () => deriveCatalogView({ materials: allMaterials, bomMaterialIds: bomIdSet, stockByMaterialId, params: viewParams }),
+    // viewParams is rebuilt each render; its fields are the real dependencies.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allMaterials, bomIdSet, stockByMaterialId, viewParams.tab, viewParams.page, viewParams.limit, viewParams.stockStatus],
+  );
+  function setViewParams(next: Partial<Record<keyof CatalogViewParams, string | null>>) {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const [key, value] of Object.entries(next)) {
+      if (value) params.set(key, value);
+      else params.delete(key);
+    }
+    const query = params.toString();
+    window.history.pushState(null, "", query ? `${pathname}?${query}` : pathname);
+  }
   const tabsListRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
     const list = tabsListRef.current;
@@ -83,11 +99,7 @@ export function MaterialPcClient({
     else if (selectedRect.left < listRect.left) list.scrollLeft -= listRect.left - selectedRect.left;
   }, [activeTab]);
   function changeTab(tab: string) {
-    const params = new URLSearchParams(searchParams.toString());
-    if (tab === "all") params.delete("tab");
-    else params.set("tab", tab);
-    params.delete("page");
-    router.push(`${pathname}?${params.toString()}`);
+    setViewParams({ tab: tab === "all" ? null : tab, page: null });
   }
   // The compact stock table is the default (2026-11-27 redesign). The key was
   // bumped from "materials-pc" so everyone sees it once; a later switch to
@@ -144,7 +156,7 @@ export function MaterialPcClient({
       const raw = ["PIPE", "SHEET", "COIL"].includes(created.materialType ?? "");
       const params = new URLSearchParams({ search: created.code });
       if (raw) params.set("tab", "raw");
-      router.push(`${pathname}?${params.toString()}`);
+      navigate(`${pathname}?${params.toString()}`);
       return;
     }
     router.refresh();
@@ -251,12 +263,14 @@ export function MaterialPcClient({
       {collectionHeader}
       <TabsContent value={activeTab} className="mt-0 p-4 sm:p-5">
       {activeTab === "bom" && !canViewBom ? <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-fg-muted">คุณไม่มีสิทธิ์ดู Material BOM กรุณาติดต่อผู้ดูแลระบบ</p> : <div className="flex flex-col gap-4">
-      <MaterialPcFilters lookups={lookups} canViewStock={canViewStock} totalItems={meta.totalItems} countUnit="รายการ" stockCounts={stockCounts} viewControl={<ViewToggle value={view === "list" ? "table" : view} onChange={setView} modes={["table", "card"]} />} />
+      <MaterialPcFilters lookups={lookups} canViewStock={canViewStock} totalItems={meta.totalItems} countUnit="รายการ" stockCounts={stockCounts} onStockStatusChange={(status: MaterialStockStatus | null) => setViewParams({ stockStatus: status, page: null })} viewControl={<ViewToggle value={view === "list" ? "table" : view} onChange={setView} modes={["table", "card"]} />} />
 
       <MaterialPcTable
         materials={materials}
         groupRelated={false}
         meta={meta}
+        onPageChange={(page) => setViewParams({ page: page > 1 ? String(page) : null })}
+        onPageSizeChange={(limit) => setViewParams({ limit, page: null })}
         view={view === "list" ? "table" : view}
         canEdit={canEdit}
         canDelete={canDelete}

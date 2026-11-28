@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { ChevronLeft, ChevronRight, Eye, CheckCircle2, Ban, Trash2, ImageOff, Printer, Scissors } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -516,14 +517,14 @@ export function MaterialsReceivingTable({
   onPrint: (receiving: MaterialReceiving) => void;
   onProcess?: (receiving: MaterialReceiving) => void;
 }) {
-  const router = useRouter();
+  const { navigate } = useUrlNavigation();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
   function goToPage(nextPage: number) {
     const params = new URLSearchParams(searchParams.toString());
     params.set("page", String(nextPage));
-    router.push(`${pathname}?${params.toString()}`);
+    navigate(`${pathname}?${params.toString()}`);
   }
 
   if (receivings.length === 0) {

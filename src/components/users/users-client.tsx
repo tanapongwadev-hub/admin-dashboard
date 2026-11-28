@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { ChevronLeft, ChevronRight, Plus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
@@ -50,6 +51,7 @@ export function UsersClient({
   openCreate: boolean;
 }) {
   const router = useRouter();
+  const { navigate: goTo } = useUrlNavigation();
   const pathname = usePathname();
   const params = useSearchParams();
   const urlSearch = params.get("search") ?? "";
@@ -69,7 +71,7 @@ export function UsersClient({
       if (value) next.set(key, value);
       else next.delete(key);
     }
-    router.push(`${pathname}${next.size ? `?${next}` : ""}`);
+    goTo(`${pathname}${next.size ? `?${next}` : ""}`);
   }
 
   React.useEffect(() => {

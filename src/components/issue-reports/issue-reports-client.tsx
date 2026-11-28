@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { ChevronLeft, ChevronRight, Pencil, Plus, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -84,6 +85,7 @@ export function IssueReportsClient({
   canUpdate: boolean;
 }) {
   const router = useRouter();
+  const { navigate } = useUrlNavigation();
   const pathname = usePathname();
   const params = useSearchParams();
   const current = {
@@ -102,7 +104,7 @@ export function IssueReportsClient({
       value ? target.set(key, value) : target.delete(key),
     );
     target.delete("page");
-    router.push(`${pathname}?${target}`);
+    navigate(`${pathname}?${target}`);
   }
 
   React.useEffect(() => {
@@ -112,22 +114,22 @@ export function IssueReportsClient({
       if (search) target.set("search", search);
       else target.delete("search");
       target.delete("page");
-      router.push(`${pathname}?${target}`);
+      navigate(`${pathname}?${target}`);
     }, 300);
     return () => clearTimeout(id);
-  }, [current.search, params, pathname, router, search]);
+  }, [current.search, params, pathname, navigate, search]);
 
   function clearAll() {
     setSearch("");
     const target = new URLSearchParams(params.toString());
     [...FILTER_KEYS, "page"].forEach((key) => target.delete(key));
-    router.push(`${pathname}?${target}`);
+    navigate(`${pathname}?${target}`);
   }
 
   function goPage(value: number) {
     const target = new URLSearchParams(params.toString());
     target.set("page", String(value));
-    router.push(`${pathname}?${target}`);
+    navigate(`${pathname}?${target}`);
   }
 
   const chips: Array<{ key: (typeof FILTER_KEYS)[number]; label: string }> = [];

@@ -1,7 +1,8 @@
 "use client";
 
 import type { FormEvent } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { ChevronLeft, ChevronRight, FilterX, ScrollText } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,14 +40,14 @@ function target(item: AuditLogListItem) {
 }
 
 export function AuditLogsView({ auditLogs }: { auditLogs: PaginatedAuditLogs }) {
-  const router = useRouter();
+  const { navigate: goTo } = useUrlNavigation();
   const pathname = usePathname();
   const params = useSearchParams();
   const urlAction = params.get("action") ?? "";
   const urlUserId = params.get("userId") ?? "";
 
   function navigate(next: URLSearchParams) {
-    router.push(`${pathname}${next.size ? `?${next}` : ""}`);
+    goTo(`${pathname}${next.size ? `?${next}` : ""}`);
   }
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {

@@ -7,8 +7,6 @@ import {
   getMaterialLookups,
   listMaterialInventory,
   listStockBalances,
-  type Material,
-  type MaterialStockStatus,
   type MaterialType,
   type StockBalance,
   type ListMaterialInventoryParams,
@@ -17,11 +15,6 @@ import {
 import { MaterialPcClient } from "@/components/materials-pc/material-pc-client";
 import { listMaterialIdsWithBom } from "@/lib/api/engineering";
 import { getMaterialsReceivingLookups } from "@/lib/api/materials-receiving";
-
-const PAGE_SIZES = new Set([20, 40, 60]);
-// PIPE/SHEET/COIL are raw source materials (Material main). They are listed only
-// in the Pipe / Sheet / Coil tab; their processed outputs stay in the normal tab.
-const RAW_SHAPES = new Set(["PIPE", "SHEET", "COIL"]);
 
 export default async function MaterialsPcPage({
   searchParams,
@@ -60,10 +53,6 @@ export default async function MaterialsPcPage({
 
   const params = await searchParams;
   const canViewBom = session.user.isSuperAdmin || session.permissions.includes("MATERIAL_BOMS_VIEW");
-  const activeTab = params.tab === "raw" ? "raw" : params.tab === "bom" ? "bom" : "all";
-  const page = Math.max(1, Number(params.page) || 1);
-  const requestedLimit = Number(params.limit);
-  const limit = PAGE_SIZES.has(requestedLimit) ? requestedLimit : 20;
   const search = params.search?.trim() || undefined;
   // Active materials are the default view. `status=all` is explicit so a
   // missing status can keep meaning "active" without removing the user's
@@ -84,16 +73,12 @@ export default async function MaterialsPcPage({
   // only fetched when permitted (see AGENTS.md § Materials PC).
   const canViewStock = session.user.isSuperAdmin || session.permissions.includes("MATERIALS_RECEIVING_VIEW") || session.permissions.includes("MATERIAL_STOCK_VIEW");
 
-  const stockStatuses = new Set<MaterialStockStatus>(["NORMAL", "LOW_STOCK", "OUT_OF_STOCK"]);
-  const stockStatus = stockStatuses.has(params.stockStatus as MaterialStockStatus)
-    ? (params.stockStatus as MaterialStockStatus)
-    : undefined;
   const inventorySorts = new Set(["code", "name", "currentStock", "lastReceivedAt", "createdAt"]);
   const sortBy = inventorySorts.has(params.sortBy ?? "") ? params.sortBy as "code" | "name" | "currentStock" | "lastReceivedAt" | "createdAt" : "createdAt";
   const sortOrder: "asc" | "desc" = params.sortOrder === "asc" ? "asc" : "desc";
 
-  // stockStatus is applied on this page (below), not by the API, so the status
-  // chips can show counts for every status of the current tab at once.
+  // tab / page / stockStatus are applied in the browser (lib/material-catalog-view.ts),
+  // so the status chips can show counts for every status of the current tab at once.
   const inventoryQuery: ListMaterialInventoryParams = { search, isActive, type, supplierId: params.supplierId, modelId: params.modelId, loadingPointId: params.loadingPointId, processLineName: params.processLineName, sortBy, sortOrder };
   const materialQuery: ListMaterialsParams = { search, isActive, type, supplierId: params.supplierId, modelId: params.modelId, loadingPointId: params.loadingPointId, sortBy: sortBy === "name" ? "name" : sortBy === "createdAt" ? "createdAt" : "code", sortOrder };
   const canViewReceiving = session.user.isSuperAdmin || session.permissions.includes("MATERIALS_RECEIVING_VIEW");
@@ -146,16 +131,12 @@ export default async function MaterialsPcPage({
     ));
     matches.push(...pages.flatMap((result) => result.items));
   }
-  const rawMatches = matches.filter((material) => RAW_SHAPES.has(material.materialType));
-  const normalMatches = matches.filter((material) => !RAW_SHAPES.has(material.materialType));
-  const bomIds = new Set(bomMaterialIds);
   const processedOutputIds = [
     ...new Set([
       ...(receivingLookups?.materials.filter((m) => m.processedOutput).map((m) => m.id) ?? []),
       ...matches.map((m) => m.processingMaterialId).filter((id): id is string => !!id),
     ]),
   ];
-  const bomMatches = matches.filter((material) => bomIds.has(material.id));
   const stockByMaterialId = balances
     ? Object.fromEntries(balances.map((balance) => [balance.materialId, balance])) as Record<string, StockBalance>
     : null;
@@ -172,28 +153,8 @@ export default async function MaterialsPcPage({
     }
   }
 
-  // Same rule as cps-api's inventory stock status: ≤ 0 out, below minimum low.
-  const statusOf = (material: Material): MaterialStockStatus => {
-    const quantity = Number(stockByMaterialId?.[material.id]?.quantity ?? 0);
-    if (quantity <= 0) return "OUT_OF_STOCK";
-    return quantity < Number(material.minimumStock ?? 0) ? "LOW_STOCK" : "NORMAL";
-  };
-  const tabAll = activeTab === "bom" ? bomMatches : activeTab === "raw" ? rawMatches : normalMatches;
-  const stockCounts = stockByMaterialId
-    ? {
-        all: tabAll.length,
-        OUT_OF_STOCK: tabAll.filter((m) => statusOf(m) === "OUT_OF_STOCK").length,
-        LOW_STOCK: tabAll.filter((m) => statusOf(m) === "LOW_STOCK").length,
-        NORMAL: tabAll.filter((m) => statusOf(m) === "NORMAL").length,
-      }
-    : null;
-  const tabRows = stockStatus && stockByMaterialId ? tabAll.filter((m) => statusOf(m) === stockStatus) : tabAll;
-  const totalItems = tabRows.length;
-  const totalPages = Math.ceil(totalItems / limit);
-  const currentPage = Math.min(page, Math.max(1, totalPages));
-  const displayedMaterials = tabRows.slice((currentPage - 1) * limit, currentPage * limit);
-  const groupedMeta = { page: currentPage, limit, totalItems, totalPages };
-
+  // The tab, stock-status chip and page are applied in the browser
+  // (lib/material-catalog-view.ts), so switching them needs no server request.
   const canEdit = session.user.isSuperAdmin || session.permissions.includes("MATERIAL_CREATE") || session.permissions.includes("MATERIAL_UPDATE");
   const canDelete = session.user.isSuperAdmin || session.permissions.includes("MATERIAL_DELETE");
   // ?edit=<id> (e.g. from Material Receiving when a Material has no supplier)
@@ -203,16 +164,12 @@ export default async function MaterialsPcPage({
   return (
     <div className="flex flex-col gap-5">
       <MaterialPcClient
-        materials={displayedMaterials}
-        meta={groupedMeta}
+        materials={matches}
         lookups={lookups}
         canEdit={canEdit}
         canDelete={canDelete}
         stockByMaterialId={stockByMaterialId}
         canViewStock={canViewStock}
-        stockCounts={stockCounts}
-        activeTab={activeTab}
-        tabCounts={{ all: normalMatches.length, raw: rawMatches.length, bom: bomMatches.length }}
         canViewBom={canViewBom}
         bomMaterialIds={bomMaterialIds}
         processedOutputIds={processedOutputIds}

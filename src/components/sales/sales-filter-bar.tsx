@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FilterChip } from "@/components/ui/filter-chip";
@@ -46,7 +47,7 @@ export function SalesFilterBar({
   customers?: Array<{ id: string; code: string; nameTh: string }>;
   products?: Array<{ id: string; code: string; name: string }>;
 }) {
-  const router = useRouter();
+  const { navigate } = useUrlNavigation();
   const pathname = usePathname();
   const params = useSearchParams();
   const filters = readSalesFilters(params, Object.keys(statusLabels ?? {}));
@@ -58,7 +59,7 @@ export function SalesFilterBar({
       value ? target.set(key, value) : target.delete(key),
     );
     target.delete("page");
-    router.push(`${pathname}?${target}`);
+    navigate(`${pathname}?${target}`);
   }
 
   React.useEffect(() => {
@@ -68,16 +69,16 @@ export function SalesFilterBar({
       if (search.trim()) target.set("search", search.trim());
       else target.delete("search");
       target.delete("page");
-      router.push(`${pathname}?${target}`);
+      navigate(`${pathname}?${target}`);
     }, 300);
     return () => clearTimeout(id);
-  }, [filters.search, params, pathname, router, search]);
+  }, [filters.search, params, pathname, navigate, search]);
 
   function clearAll() {
     setSearch("");
     const target = new URLSearchParams(params.toString());
     [...FILTER_KEYS, "page"].forEach((key) => target.delete(key));
-    router.push(`${pathname}?${target}`);
+    navigate(`${pathname}?${target}`);
   }
 
   const chips = buildSalesChips(filters, { statusLabels, customers, products, dateLabel });
@@ -203,13 +204,13 @@ export function SalesFilterBar({
 }
 
 export function SalesPagination({ meta }: { meta: PageMeta }) {
-  const router = useRouter();
+  const { navigate } = useUrlNavigation();
   const pathname = usePathname();
   const params = useSearchParams();
   function go(page: number) {
     const target = new URLSearchParams(params.toString());
     target.set("page", String(page));
-    router.push(`${pathname}?${target}`);
+    navigate(`${pathname}?${target}`);
   }
   if (meta.totalItems === 0) return null;
   return (

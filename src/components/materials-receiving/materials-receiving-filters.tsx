@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
@@ -30,7 +31,7 @@ export function MaterialsReceivingFilters({
   lookups: MaterialReceivingLookups;
   totalItems: number;
 }) {
-  const router = useRouter();
+  const { navigate } = useUrlNavigation();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const filters = readMaterialsReceivingFilters(searchParams, lookups);
@@ -43,7 +44,7 @@ export function MaterialsReceivingFilters({
       else params.set(key, value);
     }
     params.delete("page");
-    router.push(`${pathname}?${params.toString()}`);
+    navigate(`${pathname}?${params.toString()}`);
   }
 
   React.useEffect(() => {
@@ -67,7 +68,7 @@ export function MaterialsReceivingFilters({
     setSearch("");
     const params = new URLSearchParams(searchParams.toString());
     [...MATERIALS_RECEIVING_ALL_FILTER_KEYS, "page"].forEach((key) => params.delete(key));
-    router.push(`${pathname}?${params.toString()}`);
+    navigate(`${pathname}?${params.toString()}`);
   }
 
   // Removing the combined date-range chip clears both ends at once (see

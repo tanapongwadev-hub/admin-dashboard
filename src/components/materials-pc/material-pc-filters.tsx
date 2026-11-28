@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
@@ -46,6 +47,7 @@ export function MaterialPcFilters({
   totalItems,
   countUnit = "รายการ",
   stockCounts = null,
+  onStockStatusChange,
   viewControl,
 }: {
   lookups: MaterialLookups;
@@ -54,9 +56,11 @@ export function MaterialPcFilters({
   countUnit?: "รายการ" | "กลุ่ม";
   /** Counts per stock status for the current tab; null without stock permission. */
   stockCounts?: MaterialStockCounts | null;
+  /** When set, the stock-status chips are handled by the caller instead of a server navigation. */
+  onStockStatusChange?: (status: MaterialStockStatus | null) => void;
   viewControl?: React.ReactNode;
 }) {
-  const router = useRouter();
+  const { navigate } = useUrlNavigation();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const filters = readMaterialPcFilters(searchParams);
@@ -69,7 +73,7 @@ export function MaterialPcFilters({
       else params.set(key, value);
     }
     params.delete("page");
-    router.push(`${pathname}?${params.toString()}`);
+    navigate(`${pathname}?${params.toString()}`);
   }
 
   // Debounced search — same 300ms pattern this page already used, kept
@@ -98,7 +102,7 @@ export function MaterialPcFilters({
     setSearch("");
     const params = new URLSearchParams(searchParams.toString());
     [...MATERIAL_PC_ALL_FILTER_KEYS, "page"].forEach((key) => params.delete(key));
-    router.push(`${pathname}?${params.toString()}`);
+    navigate(`${pathname}?${params.toString()}`);
   }
 
   // Stock status has its own chip row, so it is not repeated as a removable chip.
@@ -148,7 +152,7 @@ export function MaterialPcFilters({
                 key={chip.label}
                 type="button"
                 aria-pressed={active}
-                onClick={() => updateParams({ stockStatus: chip.value || null })}
+                onClick={() => (onStockStatusChange ? onStockStatusChange(chip.value || null) : updateParams({ stockStatus: chip.value || null }))}
                 className={cn(
                   "inline-flex min-h-9 items-center gap-2 rounded-full border px-3.5 text-sm transition-colors pointer-coarse:min-h-11",
                   active ? "border-primary bg-primary-soft font-semibold text-primary" : "border-border bg-surface text-fg-secondary hover:bg-surface-2"

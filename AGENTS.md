@@ -518,6 +518,10 @@ Activity-event design documents (2026-09-26): `docs/activity-logging/architectur
 ### Dashboard shell
 
 - **Responsive shared UI (2026-11-27):** mobile shell uses smaller content/outer padding; Topbar controls wrap, search compacts below `sm` and opens the same CommandPalette on every device, user name/role are bounded and appear from `md`, and breadcrumbs appear from `xl`. Keep these controls shrink-safe. Shared tabs and DataTable pagination wrap; Table's own scroll region is keyboard-focusable. Dialogs reserve viewport margins and use dynamic viewport height; footer actions wrap. Mobile navigation Sheet is 20rem capped to the viewport. Generic master-data filters/actions wrap independently, and shared fields use `min-w-0`. These are shared-component changes, not verification of every route.
+- **Pending feedback for URL changes (2026-11-28):** list pages change filters, tabs, sort and paging through `useUrlNavigation()` (`src/hooks/use-url-navigation.tsx`), not `router.push`/`router.replace`. `navigate(href, { replace?, scroll? })` runs the navigation inside one transition shared by the whole shell (`NavigationPendingProvider` in `dashboard-shell.tsx`). While the server renders, `main` gets `aria-busy` and `data-pending`, a thin progress bar shows at its top after 150 ms, and every `ui/table.tsx` table dims to 60% (`group-data-pending/main:`).
+  - Components that only navigate read the start function from its own context, which never changes, so they do not re-render when the pending flag flips. `useNavigationPending()` is only for components that show the state.
+  - Navigating to another page (detail links, row actions, command palette) and `router.refresh()` stay on the router.
+  - A page whose tab, page or chip only narrows data already loaded should not navigate at all: update the URL with `window.history.pushState` and derive on the client, as `/materials/catalog` does (`lib/material-catalog-view.ts`).
 - Dashboard chrome uses a **floating-box app shell**: `DashboardShell` owns the full `h-dvh` viewport and outer responsive gap/padding; desktop `Sidebar`, `Topbar`, and the page-content scroller are separate rounded bordered surfaces.
 - The document/dashboard shell itself must not scroll. `Topbar` and desktop `Sidebar` remain fixed in the viewport; only the `main` surface scrolls (`min-h-0`, `overflow-y-auto`, contained overscroll, stable scrollbar gutter).
 - Below `lg`, the desktop sidebar is replaced by the existing Radix `Sheet`. Keep the mobile navbar visible, render the menu inside its own bordered surface, and close the Sheet through `SidebarNav#onNavigate` after a route is selected.
@@ -1115,6 +1119,24 @@ Before writing any new route, component, data-layer file, or Server Action, chec
 ---
 
 ## Recent Changes
+
+- 2026-11-28: Every list page now shows that a filter, tab, sort or page change is loading. See Conventions § Dashboard shell ("Pending feedback for URL changes").
+  - New `src/hooks/use-url-navigation.tsx`. The provider is in `dashboard-shell.tsx`, which also renders the progress bar on `main`.
+  - Progress-bar CSS is in `globals.css` (`.nav-progress`). `ui/table.tsx` dims while pending.
+  - 25 files switched from `router.push` to `navigate`: filters, tables and clients for materials (catalog, receiving, disbursements, dashboard), material processing, job orders, production plans, products, sales, issue reports, material/product-lot reports, audit logs, master data and users. `audit-logs-view` and `users-client` already had their own `navigate` function, so the hook is called `goTo` there.
+  - Measured in dev: pending appears 10–17 ms after a click. In the first version every caller re-rendered (406 ms) until the start function and the pending flag were split into two contexts.
+  - Checked in the browser: catalog sort, receiving and users search, audit-log paging; 18 pages load with 200 and no compile error.
+  - Not run (R0): tsc, lint, tests.
+  - Tabs that are `<Link>` in server pages (`/production/*/orders`, `/sales/process`) are not covered.
+
+- 2026-11-28: `/materials/catalog` tabs (รายการปกติ / Pipe / Sheet / Coil / วัสดุภายใน), stock-status chips and paging now switch in the browser without a server request. Measured before: about 820 ms from press to tab change, of which about 715 ms was the server reloading all 7 API calls. After: about 80–110 ms in dev mode, with no request.
+  - The page sends every material matching the API filters. `src/lib/material-catalog-view.ts` (`readCatalogViewParams`, `deriveCatalogView`) derives tab counts, stock counts, rows and paging from `?tab=&stockStatus=&page=&limit=`.
+  - The client updates those params with `window.history.pushState`, which stays in sync with `useSearchParams`, so links and the Back button keep working.
+  - Other filters (search, type, supplier, sort, advanced drawer) still navigate to the server, because they change the API query.
+  - `MaterialPcTable` takes optional `onPageChange`/`onPageSizeChange`, and `MaterialPcFilters` takes optional `onStockStatusChange`; without them both keep using `router.push`.
+  - Trade-off: the first page load now carries the whole filtered catalog instead of one page.
+  - The `/materials` dashboard "ตาราง" trend tab was also measured and was already fast (about 20–35 ms).
+  - Added `material-catalog-view.test.ts` to `pnpm test`. Not run (R0): tests, tsc, lint. Checked in the browser: tabs, stock chips, Back button, 0 RSC requests, no console errors after reload.
 
 - 2026-11-28: Shared section tabs and BOM/version/detail tabs now use the materials catalog selected-state styling with horizontally scrollable tab bars where needed; compact product-detail labels remain responsive.
 

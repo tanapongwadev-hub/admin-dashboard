@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
@@ -26,7 +27,7 @@ import {
 // "ล้างตัวกรองทั้งหมด" derived from that same canonical state — nothing here
 // re-derives its own slice of `searchParams`.
 export function ProductsFilters({ lookups, totalItems }: { lookups: ProductLookups; totalItems: number }) {
-  const router = useRouter();
+  const { navigate } = useUrlNavigation();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const filters = readProductsFilters(searchParams);
@@ -38,7 +39,7 @@ export function ProductsFilters({ lookups, totalItems }: { lookups: ProductLooku
       if (!value) params.delete(key);
       else params.set(key, value);
     }
-    router.push(`${pathname}?${params.toString()}`);
+    navigate(`${pathname}?${params.toString()}`);
   }
 
   React.useEffect(() => {
@@ -62,7 +63,7 @@ export function ProductsFilters({ lookups, totalItems }: { lookups: ProductLooku
     setSearch("");
     const params = new URLSearchParams(searchParams.toString());
     PRODUCTS_ALL_FILTER_KEYS.forEach((key) => params.delete(key));
-    router.push(`${pathname}?${params.toString()}`);
+    navigate(`${pathname}?${params.toString()}`);
   }
 
   function removeChip(key: keyof ProductsFilterState) {

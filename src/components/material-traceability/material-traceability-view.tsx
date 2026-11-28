@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { ChevronLeft, ChevronRight, List as ListIcon, PackageMinus, PackagePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { FilterDropdownOption } from "@/components/ui/filter-dropdown";
@@ -47,7 +48,7 @@ export function MaterialTraceabilityView({
   report: MaterialTraceabilityReport;
   materialOptions: FilterDropdownOption[];
 }) {
-  const router = useRouter();
+  const { navigate } = useUrlNavigation();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const filters = readMaterialTraceabilityFilters(searchParams);
@@ -60,7 +61,7 @@ export function MaterialTraceabilityView({
   function goToPage(next: number) {
     const params = new URLSearchParams(searchParams.toString());
     params.set("page", String(next));
-    router.push(`${pathname}?${params.toString()}`);
+    navigate(`${pathname}?${params.toString()}`);
   }
 
   // Receiving / disbursement tabs are the same `transactionType` URL filter the
@@ -70,7 +71,7 @@ export function MaterialTraceabilityView({
     if (value) params.set("transactionType", value);
     else params.delete("transactionType");
     params.delete("page");
-    router.push(`${pathname}?${params.toString()}`);
+    navigate(`${pathname}?${params.toString()}`);
   }
 
   // Same page-size selector shape as material-pc-table.tsx (see AGENTS.md §
@@ -80,7 +81,7 @@ export function MaterialTraceabilityView({
     const params = new URLSearchParams(searchParams.toString());
     params.set("limit", nextLimit);
     params.delete("page");
-    router.push(`${pathname}?${params.toString()}`);
+    navigate(`${pathname}?${params.toString()}`);
   }
 
   return (

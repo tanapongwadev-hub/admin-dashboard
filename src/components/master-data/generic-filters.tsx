@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -25,7 +26,7 @@ export function GenericMasterDataFilters<TEntity extends BaseMasterEntity>({
 }: {
   resource: MasterDataResourceConfig<TEntity>;
 }) {
-  const router = useRouter();
+  const { navigate } = useUrlNavigation();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [search, setSearch] = React.useState(searchParams.get("search") ?? "");
@@ -38,7 +39,7 @@ export function GenericMasterDataFilters<TEntity extends BaseMasterEntity>({
       else params.set(key, value);
     }
     params.delete("page");
-    router.push(`${pathname}?${params.toString()}`);
+    navigate(`${pathname}?${params.toString()}`);
   }
 
   React.useEffect(() => {

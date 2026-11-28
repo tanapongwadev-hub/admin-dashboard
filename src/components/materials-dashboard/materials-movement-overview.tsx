@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import {
   ArrowDownToLine,
   ArrowRight,
@@ -58,12 +59,12 @@ const PRESETS: Preset[] = [
 ];
 
 export function RangePicker({ from, to, today }: { from: string; to: string; today: string }) {
-  const router = useRouter();
+  const { navigate } = useUrlNavigation();
   const pathname = usePathname();
   const [draft, setDraft] = React.useState({ from, to });
   const go = (range: { from: string; to: string }) => {
     if (!range.from || !range.to || range.from > range.to) return;
-    router.push(`${pathname}?from=${range.from}&to=${range.to}`);
+    navigate(`${pathname}?from=${range.from}&to=${range.to}`);
   };
   const active = PRESETS.find((p) => {
     const r = p.range(today);

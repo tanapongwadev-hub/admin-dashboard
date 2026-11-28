@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FilterChip } from "@/components/ui/filter-chip";
@@ -29,7 +30,7 @@ const FILTER_KEYS: (keyof MaterialJobOrdersFilterState)[] = [
 ];
 
 export function MaterialJobOrderFilters({ totalItems }: { totalItems: number }) {
-  const router = useRouter();
+  const { navigate } = useUrlNavigation();
   const pathname = usePathname();
   const params = useSearchParams();
   const filters = readMaterialJobOrdersFilters(params);
@@ -43,7 +44,7 @@ export function MaterialJobOrderFilters({ totalItems }: { totalItems: number }) 
       value ? target.set(key, value) : target.delete(key),
     );
     target.delete("page");
-    router.push(`${pathname}?${target}`);
+    navigate(`${pathname}?${target}`);
   }
 
   React.useEffect(() => {
@@ -53,16 +54,16 @@ export function MaterialJobOrderFilters({ totalItems }: { totalItems: number }) 
       if (search) target.set("search", search);
       else target.delete("search");
       target.delete("page");
-      router.push(`${pathname}?${target}`);
+      navigate(`${pathname}?${target}`);
     }, 300);
     return () => clearTimeout(id);
-  }, [filters.search, params, pathname, router, search]);
+  }, [filters.search, params, pathname, navigate, search]);
 
   function clearAll() {
     setSearch("");
     const target = new URLSearchParams(params.toString());
     [...FILTER_KEYS, "page"].forEach((key) => target.delete(key));
-    router.push(`${pathname}?${target}`);
+    navigate(`${pathname}?${target}`);
   }
 
   const chips = buildMaterialJobOrdersChips(filters);

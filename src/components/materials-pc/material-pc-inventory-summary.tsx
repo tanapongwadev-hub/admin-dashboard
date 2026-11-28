@@ -1,6 +1,7 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { Boxes, CircleCheck, CircleGauge, TriangleAlert } from "lucide-react";
 import type { MaterialInventorySummary, MaterialStockStatus } from "@/lib/api/materials";
 import { cn } from "@/lib/utils";
@@ -19,7 +20,7 @@ const cards: Array<{
 ];
 
 export function MaterialPcInventorySummary({ summary }: { summary: MaterialInventorySummary }) {
-  const router = useRouter();
+  const { navigate } = useUrlNavigation();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const active = searchParams.get("stockStatus");
@@ -29,7 +30,7 @@ export function MaterialPcInventorySummary({ summary }: { summary: MaterialInven
     if (status) params.set("stockStatus", status);
     else params.delete("stockStatus");
     params.delete("page");
-    router.push(`${pathname}?${params.toString()}`);
+    navigate(`${pathname}?${params.toString()}`);
   }
 
   return (

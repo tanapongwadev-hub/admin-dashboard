@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
@@ -31,7 +32,7 @@ export function MaterialsDisbursementFilters({
   lookups: MaterialsDisbursementLookups;
   totalItems: number;
 }) {
-  const router = useRouter();
+  const { navigate } = useUrlNavigation();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const filters = readMaterialsDisbursementFilters(searchParams, lookups);
@@ -44,7 +45,7 @@ export function MaterialsDisbursementFilters({
       else params.set(key, value);
     }
     params.delete("page");
-    router.push(`${pathname}?${params.toString()}`);
+    navigate(`${pathname}?${params.toString()}`);
   }
 
   React.useEffect(() => {
@@ -68,7 +69,7 @@ export function MaterialsDisbursementFilters({
     setSearch("");
     const params = new URLSearchParams(searchParams.toString());
     [...MATERIALS_DISBURSEMENT_FILTER_KEYS, "materialCode", "page"].forEach((key) => params.delete(key));
-    router.push(`${pathname}?${params.toString()}`);
+    navigate(`${pathname}?${params.toString()}`);
   }
 
   function removeChip(key: keyof MaterialsDisbursementFilterState) {
@@ -80,7 +81,7 @@ export function MaterialsDisbursementFilters({
       params.delete("materialId");
       params.delete("materialCode");
       params.delete("page");
-      router.push(`${pathname}?${params.toString()}`);
+      navigate(`${pathname}?${params.toString()}`);
       return;
     }
     // Removing the combined date-range chip clears both ends at once (same

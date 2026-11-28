@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { ChevronLeft, ChevronRight, FileSpreadsheet, Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -52,6 +53,7 @@ export function ProductionPlanClient({
   targetType?: 'product' | 'material';
 }) {
   const router = useRouter();
+  const { navigate } = useUrlNavigation();
   const pathname = usePathname();
   const params = useSearchParams();
   const [formTarget, setFormTarget] = React.useState<
@@ -121,7 +123,7 @@ export function ProductionPlanClient({
   function page(value: number) {
     const target = new URLSearchParams(params.toString());
     target.set("page", String(value));
-    router.push(`${pathname}?${target}`);
+    navigate(`${pathname}?${target}`);
   }
   const permissions = {
     update: canUpdate,

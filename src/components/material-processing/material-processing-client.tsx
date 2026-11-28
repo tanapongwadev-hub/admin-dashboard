@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
+import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { toast } from "sonner";
 import { History, Scissors } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,7 @@ export function getMaterialProcessingRowActions(
 
 export function MaterialProcessingClient({ list, lookups, canProcess }: { list: ProcessingList; lookups: MaterialReceivingLookups; canProcess: boolean }) {
   const router = useRouter();
+  const { navigate } = useUrlNavigation();
   const params = useSearchParams();
   const pathname = usePathname();
   const [source, setSource] = React.useState<ProcessingSource | null>(null);
@@ -46,7 +48,7 @@ export function MaterialProcessingClient({ list, lookups, canProcess }: { list: 
   const [loadingOutput, setLoadingOutput] = React.useState(false);
   const printDone = React.useCallback(() => setPrintTarget(null), []);
   function openProcess(row: ProcessingSource) { setFormSession((value) => value + 1); setSource(row); }
-  function goToPage(page: number) { const next = new URLSearchParams(params.toString()); next.set("page", String(page)); router.push(`${pathname}?${next}`); }
+  function goToPage(page: number) { const next = new URLSearchParams(params.toString()); next.set("page", String(page)); navigate(`${pathname}?${next}`); }
   async function openOutput(id: string) {
     if (loadingOutput) return;
     setLoadingOutput(true);

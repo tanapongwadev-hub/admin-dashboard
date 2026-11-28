@@ -1,6 +1,7 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { PaginatedMaterialJobOrders } from "@/lib/api/material-job-orders";
@@ -16,13 +17,13 @@ export function MaterialJobOrderClient({
   meta: PaginatedMaterialJobOrders["meta"];
   canPrint: boolean;
 }) {
-  const router = useRouter();
+  const { navigate } = useUrlNavigation();
   const pathname = usePathname();
   const params = useSearchParams();
   function page(value: number) {
     const target = new URLSearchParams(params.toString());
     target.set("page", String(value));
-    router.push(`${pathname}?${target}`);
+    navigate(`${pathname}?${target}`);
   }
   return (
     <div className="flex flex-col gap-4">
