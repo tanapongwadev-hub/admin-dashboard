@@ -1120,6 +1120,7 @@ Before writing any new route, component, data-layer file, or Server Action, chec
 
 ## Recent Changes
 
+- 2026-11-28: `/materials/catalog` table view has a new column "สร้าง / แก้ไขล่าสุด" (`material-pc-table.tsx`): the created date, with "แก้ไข <date>" below it. A tooltip shows the full date and time. The column sorts by `createdAt`, which the page already supports. The table's minimum width is now 880px. `formatDate` now uses the Asia/Bangkok time zone. Not run (R0): tsc, lint, tests. Not checked in the browser, because the preview requires signing in.
 - 2026-11-28: Every list page now shows that a filter, tab, sort or page change is loading. See Conventions § Dashboard shell ("Pending feedback for URL changes").
   - New `src/hooks/use-url-navigation.tsx`. The provider is in `dashboard-shell.tsx`, which also renders the progress bar on `main`.
   - Progress-bar CSS is in `globals.css` (`.nav-progress`). `ui/table.tsx` dims while pending.

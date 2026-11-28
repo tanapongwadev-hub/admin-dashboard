@@ -459,9 +459,10 @@ function MaterialPcSelectableTable({
       {collectionHeader}
       <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm [&>div:last-child]:max-h-[68vh] [&>div:last-child]:overflow-auto [&>div:last-child]:[scrollbar-width:none] [&>div:last-child::-webkit-scrollbar]:hidden">
         {/* Compact stock table (2026-11-27): one line per material, only what is
-            needed to find it and judge its stock. Supplier, type, operational
-            data and timestamps are in the details dialog. */}
-        <Table className="min-w-[760px]">
+            needed to find it and judge its stock, plus created / last-updated
+            dates (2026-11-28). Supplier, type and operational data are in the
+            details dialog. */}
+        <Table className="min-w-[880px]">
           <TableHeader className="sticky top-0 z-20 bg-surface-2 shadow-[0_1px_0_0_var(--border)] [&_th]:h-10">
             <TableRow>
               <TableHead className="w-11 min-w-11 bg-surface-2 sm:sticky sm:left-0 sm:z-30">
@@ -478,6 +479,7 @@ function MaterialPcSelectableTable({
               {stockByMaterialId && <TableHead className="text-right"><SortableButton label="คงเหลือ" field="currentStock" /></TableHead>}
               {stockByMaterialId && <TableHead>สถานะสต็อก</TableHead>}
               {stockByMaterialId && <SortableHead label="รับเข้าล่าสุด" field="lastReceivedAt" />}
+              <SortableHead label="สร้าง / แก้ไขล่าสุด" field="createdAt" />
               <TableHead className="text-right"><span className="sr-only">การจัดการ</span></TableHead>
             </TableRow>
           </TableHeader>
@@ -525,6 +527,10 @@ function MaterialPcSelectableTable({
                   )}
                   {stockByMaterialId && <TableCell className="whitespace-nowrap"><Badge variant={stockHealth.variant} dot>{stockHealth.label}</Badge></TableCell>}
                   {stockByMaterialId && <TableCell className="whitespace-nowrap text-sm text-fg-muted">{formatDate(balance?.lastReceivedAt)}</TableCell>}
+                  <TableCell className="whitespace-nowrap text-sm">
+                    <span className="text-fg-secondary" title={`สร้างเมื่อ ${formatDateTime(material.createdAt)}`}>{formatDate(material.createdAt)}</span>
+                    <p className="text-xs text-fg-muted" title={`แก้ไขล่าสุด ${formatDateTime(material.updatedAt)}`}>แก้ไข {formatDate(material.updatedAt)}</p>
+                  </TableCell>
                   <TableCell className="whitespace-nowrap text-right">
                     <div className="flex items-center justify-end gap-1">
                     {onReceive && material.isActive && (isReceivable ? isReceivable(material) : true) && (
@@ -653,7 +659,7 @@ export function MaterialPcCollection({
   );
 }
 
-type MaterialSortField = "code" | "name" | "currentStock" | "lastReceivedAt";
+type MaterialSortField = "code" | "name" | "currentStock" | "lastReceivedAt" | "createdAt";
 
 function SortableHead({ label, field }: { label: string; field: MaterialSortField }) {
   return <TableHead><SortableButton label={label} field={field} /></TableHead>;
@@ -684,7 +690,12 @@ function SortableButton({ label, field }: { label: string; field: MaterialSortFi
 
 function formatDate(value?: string | null): string {
   if (!value) return "—";
-  return new Intl.DateTimeFormat("th-TH", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value));
+  return new Intl.DateTimeFormat("th-TH", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Bangkok" }).format(new Date(value));
+}
+
+function formatDateTime(value?: string | null): string {
+  if (!value) return "—";
+  return new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" }).format(new Date(value));
 }
 
 export function MaterialPcTable({
