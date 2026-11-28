@@ -478,7 +478,7 @@ function MaterialPcSelectableTable({
               <TableHead>ที่ตั้ง</TableHead>
               {stockByMaterialId && <TableHead className="text-right"><SortableButton label="คงเหลือ" field="currentStock" /></TableHead>}
               {stockByMaterialId && <TableHead>สถานะสต็อก</TableHead>}
-              {stockByMaterialId && <SortableHead label="รับเข้าล่าสุด" field="lastReceivedAt" />}
+              {stockByMaterialId && <SortableHead label="รับเข้าล่าสุด / ผู้รับเข้า" field="lastReceivedAt" />}
               <SortableHead label="สร้าง / แก้ไขล่าสุด" field="createdAt" />
               <TableHead className="text-right"><span className="sr-only">การจัดการ</span></TableHead>
             </TableRow>
@@ -526,7 +526,12 @@ function MaterialPcSelectableTable({
                     </TableCell>
                   )}
                   {stockByMaterialId && <TableCell className="whitespace-nowrap"><Badge variant={stockHealth.variant} dot>{stockHealth.label}</Badge></TableCell>}
-                  {stockByMaterialId && <TableCell className="whitespace-nowrap text-sm text-fg-muted">{formatDate(balance?.lastReceivedAt)}</TableCell>}
+                  {stockByMaterialId && (
+                    <TableCell className="whitespace-nowrap text-sm">
+                      <span className="text-fg-secondary">{formatDate(balance?.lastReceivedAt)}</span>
+                      {balance?.lastReceivedBy && <p className="max-w-40 truncate text-xs text-fg-muted" title={`ผู้รับเข้า ${balance.lastReceivedBy}`}>โดย {balance.lastReceivedBy}</p>}
+                    </TableCell>
+                  )}
                   <TableCell className="whitespace-nowrap text-sm">
                     <span className="text-fg-secondary" title={`สร้างเมื่อ ${formatDateTime(material.createdAt)}`}>{formatDate(material.createdAt)}</span>
                     <p className="text-xs text-fg-muted" title={`แก้ไขล่าสุด ${formatDateTime(material.updatedAt)}`}>แก้ไข {formatDate(material.updatedAt)}</p>

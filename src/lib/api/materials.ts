@@ -240,6 +240,8 @@ export interface StockBalance {
   unitNameTh: string;
   lastMovementAt: string | null;
   lastReceivedAt?: string | null;
+  /** Name of who received the latest confirmed receipt (inventory endpoint only). */
+  lastReceivedBy?: string | null;
 }
 
 export type MaterialStockStatus = "NORMAL" | "LOW_STOCK" | "OUT_OF_STOCK";
@@ -249,6 +251,7 @@ export interface MaterialInventoryItem extends Material {
   stockStatus: MaterialStockStatus;
   lastMovementAt: string | null;
   lastReceivedAt: string | null;
+  lastReceivedBy?: string | null;
 }
 
 export interface MaterialInventorySummary {

@@ -148,6 +148,7 @@ export default async function MaterialsPcPage({
           quantity: material.currentStock, unitCode: material.unit?.code ?? "", unitNameTh: material.unit?.nameTh ?? "",
           lastMovementAt: "lastMovementAt" in material && typeof material.lastMovementAt === "string" ? material.lastMovementAt : null,
           lastReceivedAt: "lastReceivedAt" in material && typeof material.lastReceivedAt === "string" ? material.lastReceivedAt : null,
+          lastReceivedBy: "lastReceivedBy" in material && typeof material.lastReceivedBy === "string" ? material.lastReceivedBy : null,
         };
       }
     }

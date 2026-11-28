@@ -1120,6 +1120,13 @@ Before writing any new route, component, data-layer file, or Server Action, chec
 
 ## Recent Changes
 
+- 2026-11-28: The receiving column of the `/materials/catalog` table is now "รับเข้าล่าสุด / ผู้รับเข้า". It shows "โดย <name>" under the date, naming who received the latest confirmed receipt.
+  - The receiver is whoever confirmed the receipt, or its creator when no confirmer is recorded. The name is shown as first + last name, falling back to the username.
+  - Backend: cps-api `StockBalancesService.getMaterialInventory` returns a new `lastReceivedBy` from a `LAST_RECEIVED_BY_SQL` subquery. "Latest" means the most recent receive date, then confirmed_at, then id.
+  - Frontend: `MaterialInventoryItem`/`StockBalance` gained an optional `lastReceivedBy`, and `catalog/page.tsx` passes it through.
+  - The column only appears with stock permission, as before. Card and list views are unchanged.
+  - Checked: the API compiled with 0 errors after a container restart, and the SQL returned real names on the dev DB (read-only).
+  - Not run (R0): tsc, lint, tests. Not checked in the browser, because the preview requires signing in.
 - 2026-11-28: `/materials/catalog` table view has a new column "สร้าง / แก้ไขล่าสุด" (`material-pc-table.tsx`): the created date, with "แก้ไข <date>" below it. A tooltip shows the full date and time. The column sorts by `createdAt`, which the page already supports. The table's minimum width is now 880px. `formatDate` now uses the Asia/Bangkok time zone. Not run (R0): tsc, lint, tests. Not checked in the browser, because the preview requires signing in.
 - 2026-11-28: Every list page now shows that a filter, tab, sort or page change is loading. See Conventions § Dashboard shell ("Pending feedback for URL changes").
   - New `src/hooks/use-url-navigation.tsx`. The provider is in `dashboard-shell.tsx`, which also renders the progress bar on `main`.
