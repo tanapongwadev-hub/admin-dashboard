@@ -154,7 +154,7 @@ export function SalesJobOrderDetailView({
     }
     issueRequestId.current = null;
     setJobOrder(result.jobOrder);
-    toast.success(`ตัดสต็อกขายแล้ว ${issueQty.toLocaleString("th-TH")} ชิ้น`, {
+    toast.success(`ตัดสต็อกขายแล้ว ${Number(issueQty).toLocaleString("th-TH", { maximumFractionDigits: 0 })} ชิ้น`, {
       description: result.jobOrder.shipments[0]?.issueNo,
     });
     router.refresh();
@@ -223,8 +223,8 @@ export function SalesJobOrderDetailView({
         {[
           ["กล่องที่จอง", `${jobOrder.pickLines.length} กล่อง`],
           ["หยิบแล้ว", `${pickedCount} / ${jobOrder.pickLines.length} กล่อง`],
-          ["ตัดสต็อกแล้ว", `${issuedQty.toLocaleString("th-TH")} ชิ้น`],
-          ["คงค้าง", `${(reservedQty - issuedQty).toLocaleString("th-TH")} ชิ้น`],
+          ["ตัดสต็อกแล้ว", `${Number(issuedQty).toLocaleString("th-TH", { maximumFractionDigits: 0 })} ชิ้น`],
+          ["คงค้าง", `${Number(reservedQty - issuedQty).toLocaleString("th-TH", { maximumFractionDigits: 0 })} ชิ้น`],
         ].map(([label, value]) => (
           <div key={label} className="rounded-lg border border-border bg-surface px-4 py-3">
             <dt className="text-xs text-fg-muted">{label}</dt>
@@ -280,8 +280,8 @@ export function SalesJobOrderDetailView({
                       <span className="font-mono text-xs text-fg-muted">{group.product.code}</span>{" "}
                       <span className="font-medium text-fg">{group.product.name}</span>
                       <span className="ml-2 text-xs text-fg-secondary">
-                        ตัดแล้ว {group.issued.toLocaleString("th-TH")} / จอง{" "}
-                        {group.reserved.toLocaleString("th-TH")} {group.product.unitName ?? ""}
+                        ตัดแล้ว {Number(group.issued).toLocaleString("th-TH", { maximumFractionDigits: 0 })} / จอง{" "}
+                        {Number(group.reserved).toLocaleString("th-TH", { maximumFractionDigits: 0 })} {group.product.unitName ?? ""}
                       </span>
                     </td>
                   </tr>
@@ -340,7 +340,7 @@ export function SalesJobOrderDetailView({
                   </span>
                 </span>
                 <span className="tabular-nums font-semibold text-fg">
-                  {s.qty.toLocaleString("th-TH")} ชิ้น · {s.boxCount} กล่อง
+                  {Number(s.qty).toLocaleString("th-TH", { maximumFractionDigits: 0 })} ชิ้น · {s.boxCount} กล่อง
                 </span>
               </li>
             ))}
@@ -353,7 +353,7 @@ export function SalesJobOrderDetailView({
         onOpenChange={setIssueOpen}
         variant="default"
         title="ยืนยันตัดสต็อกขาย?"
-        description={`ตัดสต็อก ${issueItems.length} กล่อง รวม ${issueQty.toLocaleString("th-TH")} ชิ้น ส่งให้ ${jobOrder.customer.nameTh} — สร้างเลขที่ใบส่งของ (DO) และลดยอดสต็อกสินค้าสำเร็จรูปทันที`}
+        description={`ตัดสต็อก ${issueItems.length} กล่อง รวม ${Number(issueQty).toLocaleString("th-TH", { maximumFractionDigits: 0 })} ชิ้น ส่งให้ ${jobOrder.customer.nameTh} — สร้างเลขที่ใบส่งของ (DO) และลดยอดสต็อกสินค้าสำเร็จรูปทันที`}
         confirmLabel="ตัดสต็อก"
         onConfirm={handleIssueAll}
       />

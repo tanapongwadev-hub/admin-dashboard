@@ -28,6 +28,7 @@ export function MaterialsReceivingClient({
   totalPages,
   lookups,
   canCreate,
+  canUpdate,
   canConfirm,
   canCancel,
   canDelete,
@@ -40,6 +41,7 @@ export function MaterialsReceivingClient({
   totalPages: number;
   lookups: MaterialReceivingLookups;
   canCreate: boolean;
+  canUpdate: boolean;
   canConfirm: boolean;
   canCancel: boolean;
   canDelete: boolean;
@@ -181,6 +183,8 @@ export function MaterialsReceivingClient({
 
       <MaterialsReceivingDetailsDialog
         receiving={detailsTarget}
+        canUploadTag={canUpdate}
+        onTagSaved={(imagePath) => { setDetailsTarget((current) => current ? { ...current, manufacturerTagImagePath: imagePath } : current); router.refresh(); }}
         onOpenChange={(open) => !open && setDetailsTarget(null)}
         onPrint={setPrintTarget}
       />

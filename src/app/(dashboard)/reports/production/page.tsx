@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "สอบกลับการผลิต" };
 
-const fmt = (n: number) => n.toLocaleString("th-TH");
+const fmt = (n: number) => Number(n).toLocaleString("th-TH", { maximumFractionDigits: 0 });
 
 // Scan a box QR (QR-…-BOX001) or type a lot number; a plain GET form so a
 // keyboard-wedge scanner (types + Enter) works with no client JS. The result
@@ -142,6 +142,10 @@ function TraceResult({ result }: { result: ScanResult }) {
             </dd>
             <dt className="text-fg-muted">แผนผลิต</dt>
             <dd className="font-mono text-fg">{result.productionPlan ?? "—"}</dd>
+            <dt className="text-fg-muted">เวอร์ชัน BOM</dt>
+            <dd className="font-mono text-fg">{result.bomVersion ?? "—"}</dd>
+            <dt className="text-fg-muted">เวอร์ชัน Workflow</dt>
+            <dd className="font-mono text-fg">{result.workflowVersion ?? "—"}</dd>
             {result.kind === "TRANSFER" && (
               <>
                 <dt className="text-fg-muted">ส่งต่อ</dt>
@@ -243,6 +247,9 @@ function TransferWhere({ result }: { result: TransferTagTrace }) {
             <span className="font-mono font-semibold">{result.toStep.code}</span>
             <span className="text-fg-secondary">{fmt(result.waitingQty)} ชิ้น ยังรอผลิตที่ {result.toStep.name}</span>
           </li>
+        )}
+        {!!result.heldQty && (
+          <li className="flex items-center gap-2"><Badge variant="warning">งานพัก</Badge><span className="text-fg-secondary">{fmt(result.heldQty)} ชิ้น รอซ่อมหรือรออะไหล่ที่ {result.toStep.name}</span></li>
         )}
         {result.producedInto.map((p) => (
           <li key={p.lotNo} className="flex flex-wrap items-center gap-2">

@@ -41,6 +41,7 @@ import type {
 } from "@/lib/api/materials-disbursement";
 import { ISSUE_DOCUMENT_TYPES, labelOf } from "@/lib/issue-reports";
 import { formatNumber } from "@/lib/utils";
+import { editableDisbursementQuantity } from "@/lib/material-disbursement-quantity";
 
 // Stock cut must reference the issue report that justifies it (replaces the old
 // file attachment). Options come from the disbursement lookups so this does not
@@ -208,7 +209,7 @@ export function MaterialsDisbursementFormDialog({
       ? disbursement.items.map((item) => ({
           key: nextItemKey(),
           materialId: item.materialId,
-          requestedQuantity: item.requestedQuantity,
+          requestedQuantity: editableDisbursementQuantity(item.requestedQuantity),
         }))
       : [newItemDraft()]
   );

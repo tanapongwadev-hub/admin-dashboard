@@ -82,3 +82,16 @@ test("an old split label warns and names the new label", () => {
   assert.equal(status.headline?.value, "60");
   assert.match(status.notice ?? "", /TQ-1-S2-01-B001-R1/);
 });
+
+test("a fully consumed transfer box with an open hold is not reported as finished", () => {
+  const result = {
+    ...context, kind: "TRANSFER", qrCode: "TQ-1-S2-01-B001",
+    fromStep: { stepIndex: 0, code: "WE" }, toStep: { stepIndex: 1, code: "PS", name: "Press" },
+    sourceLotNo: "WE-1", sentAt: "2026-11-27",
+    box: { qrCode: "TQ-1-S2-01-B001", boxNo: 1, boxCount: 1, revision: 1, supersededBy: null, qty: 10, doneQty: 10, left: 0, heldQty: 2, status: "DONE", origins: [] },
+    boxes: [], qty: 10, waitingQty: 0, heldQty: 2, producedQty: 8, rejectedQty: 0, closedQty: 0, producedInto: [], origins: [], lineage: lotNode,
+  } as unknown as ScanResult;
+  const status = productScanStatus(result, "TQ-1-S2-01-B001");
+  assert.equal(status.status.label, "มีงานพักที่ PS Press");
+  assert.ok(status.facts.some((fact) => fact.label === "งานพัก" && fact.value === "2 ชิ้น"));
+});

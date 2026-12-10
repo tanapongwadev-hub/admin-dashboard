@@ -83,9 +83,10 @@ export function MaterialJobOrderTable({
                     {jobOrder.code}
                   </Link>
                 </Button>
+                {jobOrder.kind === "REPLACEMENT" && <Badge variant="warning">เบิกทดแทน</Badge>}
               </TableCell>
               <TableCell className="font-mono text-sm text-fg-muted">
-                {jobOrder.productionPlan.code}
+                {jobOrder.productionPlan?.code ?? jobOrder.productionOrderCode ?? "—"}
               </TableCell>
               <TableCell className="max-w-56 truncate">
                 {productSummary(jobOrder)}
@@ -97,7 +98,7 @@ export function MaterialJobOrderTable({
                   {STATUS[jobOrder.status].label}
                 </Badge>
               </TableCell>
-              <TableCell>{date(jobOrder.productionPlan.approvedAt)}</TableCell>
+              <TableCell>{date(jobOrder.productionPlan?.approvedAt ?? null)}</TableCell>
               <TableCell>
                 {canPrint && jobOrder.status !== "CANCELLED" && (
                   <Button

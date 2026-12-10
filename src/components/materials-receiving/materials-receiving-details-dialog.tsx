@@ -1,6 +1,9 @@
 "use client";
 
+import * as React from "react";
 import { ImageOff, Printer } from "lucide-react";
+import { toast } from "sonner";
+import { uploadManufacturerTagAction } from "@/app/(dashboard)/materials/receiving/actions";
 import {
   Dialog,
   DialogContent,
@@ -69,10 +72,14 @@ export function MaterialsReceivingDetailsDialog({
   receiving,
   onOpenChange,
   onPrint,
+  canUploadTag = false,
+  onTagSaved,
 }: {
   receiving: MaterialReceiving | null;
   onOpenChange: (open: boolean) => void;
   onPrint: (receiving: MaterialReceiving) => void;
+  canUploadTag?: boolean;
+  onTagSaved?: (path: string) => void;
 }) {
   const packages = receiving?.packages ?? [];
   const totalInitial = packages.reduce((sum, pkg) => sum + Number(pkg.quantity), 0);
@@ -173,6 +180,10 @@ export function MaterialsReceivingDetailsDialog({
                 </div>
               </dl>
 
+              {receiving.status === "confirmed" && !receiving.sourceReceivingId && ["PIPE", "SHEET", "COIL"].includes(receiving.materialType ?? "") && (
+                <ManufacturerTagPhoto key={`${receiving.id}:${receiving.manufacturerTagImagePath ?? ""}`} receiving={receiving} canUpload={canUploadTag} onSaved={onTagSaved} />
+              )}
+
               <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {packages.map((pkg) => {
                   const statusDisplay = PACKAGE_STATUS_DISPLAY[pkg.status];
@@ -231,4 +242,21 @@ export function MaterialsReceivingDetailsDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+function ManufacturerTagPhoto({ receiving, canUpload, onSaved }: { receiving: MaterialReceiving; canUpload: boolean; onSaved?: (path: string) => void }) {
+  const [pending, setPending] = React.useState(false);
+  async function upload(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    const data = new FormData(); data.set("file", file); setPending(true);
+    try {
+      const result = await uploadManufacturerTagAction(receiving.id, data);
+      if (result.status === "error") toast.error(result.message);
+      else { onSaved?.(result.imagePath); toast.success("บันทึกรูปแท็กผู้ผลิตแล้ว"); }
+    } catch { toast.error("บันทึกรูปไม่สำเร็จ กรุณาลองอีกครั้ง"); }
+    finally { setPending(false); }
+  }
+  return <section className="mt-4 space-y-2 rounded-lg border border-border p-3"><h3 className="font-medium text-fg">รูปแท็กผู้ผลิต</h3>{receiving.manufacturerTagImagePath ? <a href={receiving.manufacturerTagImagePath} target="_blank" rel="noreferrer" className="text-sm text-primary underline">ดูรูปแท็กผู้ผลิต</a> : <p className="text-sm text-fg-muted">ยังไม่มีรูป ต้องแนบก่อนแปรรูป</p>}{canUpload && <div><label htmlFor="manufacturer-tag-file" className="text-sm text-fg-secondary">{pending ? "กำลังอัปโหลด…" : "แนบหรือเปลี่ยนรูปแท็ก (JPEG, PNG, WebP ไม่เกิน 5 MB)"}</label><input id="manufacturer-tag-file" className="mt-1 block w-full text-sm" type="file" accept="image/jpeg,image/png,image/webp" disabled={pending} onChange={upload} /></div>}</section>;
 }

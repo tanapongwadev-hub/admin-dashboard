@@ -55,6 +55,13 @@ test("job order filters default to no filters when the URL has none", () => {
   assert.deepEqual(buildMaterialJobOrdersChips(filters), []);
 });
 
+test("job order kind is validated and shown as a filter chip", () => {
+  const filters = readMaterialJobOrdersFilters(new URLSearchParams("kind=REPLACEMENT"));
+  assert.equal(filters.kind, "REPLACEMENT");
+  assert.ok(buildMaterialJobOrdersChips(filters).some((chip) => chip.label === "ประเภท: เบิกทดแทน"));
+  assert.equal(readMaterialJobOrdersFilters(new URLSearchParams("kind=unknown")).kind, "");
+});
+
 test("builds a full-stock issue payload from every eligible picked line", () => {
   const items = buildAllOutstandingIssueItems([
     pickLine({ reservationId: "reservation-1", outstandingQuantity: "10.2500" }),
@@ -67,7 +74,7 @@ test("builds a full-stock issue payload from every eligible picked line", () => 
   ]);
 });
 
-test("includes unpicked lines but excludes released and fully issued ones from a full-stock issue", () => {
+test("excludes unpicked, released and fully issued lines from an issue", () => {
   const items = buildAllOutstandingIssueItems([
     pickLine({ reservationId: "unpicked", pickedAt: null }),
     pickLine({
@@ -79,7 +86,6 @@ test("includes unpicked lines but excludes released and fully issued ones from a
   ]);
 
   assert.deepEqual(items, [
-    { reservationId: "unpicked", quantity: "10.0000" },
     { reservationId: "eligible", quantity: "1.0000" },
   ]);
 });

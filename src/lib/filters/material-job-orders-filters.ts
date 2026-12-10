@@ -1,6 +1,7 @@
 import type { MaterialJobOrderStatus } from "@/lib/api/production-plans";
 
 export interface MaterialJobOrdersFilterState {
+  kind: "" | "PLAN" | "REPLACEMENT";
   search: string;
   status: "all" | MaterialJobOrderStatus;
   approvedDateFrom: string;
@@ -19,7 +20,9 @@ export function readMaterialJobOrdersFilters(
   params: URLSearchParams,
 ): MaterialJobOrdersFilterState {
   const status = params.get("status");
+  const kind = params.get("kind");
   return {
+    kind: kind === "PLAN" || kind === "REPLACEMENT" ? kind : "",
     search: params.get("search") ?? "",
     status: MATERIAL_JOB_ORDER_STATUSES.includes(
       status as MaterialJobOrderStatus,
@@ -54,6 +57,7 @@ export function buildMaterialJobOrdersChips(
     key: keyof MaterialJobOrdersFilterState;
     label: string;
   }> = [];
+  if (filters.kind) chips.push({ key: "kind", label: `ประเภท: ${filters.kind === "PLAN" ? "ใบจัดงานแผน" : "เบิกทดแทน"}` });
   if (filters.status !== "all")
     chips.push({
       key: "status",

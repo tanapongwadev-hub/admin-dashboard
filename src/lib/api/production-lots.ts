@@ -30,6 +30,8 @@ export interface BoardStep {
   readyQty: number;
   transferredQty: number;
   rejectedQty: number;
+  heldReplacementQty: number;
+  heldRepairQty: number;
   closedQty: number;
   lots: BoardLot[];
 }
@@ -51,6 +53,8 @@ export interface LineBoard {
     receivedQty: number;
     rejectedQty: number;
     shortClosedQty: number;
+    openHoldCount: number;
+    overdueHoldCount: number;
   };
   steps: BoardStep[];
 }
@@ -58,7 +62,8 @@ export interface LineBoard {
 export interface ProducePayload {
   requestId: string;
   goodQty: number;
-  rejects?: Array<{ reasonId: string; qty: number }>;
+  rejects?: Array<{ reasonId: string; qty: number; type?: "SCRAP" | "REPLACEMENT" | "REPAIR"; repairerName?: string; dueDate?: string }>;
+  replacementParts?: Array<{ materialId: string; quantity: string }>;
   /** Box QR codes scanned at this step: pieces come from exactly these boxes. */
   boxes?: string[];
   /** MANUAL: good pieces drawn from the named source lots (prev. step). */
@@ -71,6 +76,9 @@ export interface ProducePayload {
 
 export interface ProduceResult {
   replayed: boolean;
+  holds: Array<{ id: string; code: string; holdType: "REPAIR" | "REPLACEMENT"; qty: number }>;
+  jobOrder: { id: string; code: string } | null;
+  issueReportNo: string | null;
   lot: {
     id: string;
     lotNo: string;
@@ -174,6 +182,8 @@ interface TraceContext {
   product: { id: string; code: string; name: string };
   productionOrder: { id: string; code: string };
   productionPlan: string | null;
+  bomVersion: string | null;
+  workflowVersion: string | null;
   lineNo: number;
   plannedQty: number;
 }
@@ -218,6 +228,7 @@ export interface TransferTagTrace extends TraceContext {
     qty: number;
     doneQty: number;
     left: number;
+    heldQty?: number;
     status: "WAITING" | "PARTIAL" | "DONE" | "CLOSED";
     origins: OriginShare[];
   } | null;
@@ -230,6 +241,7 @@ export interface TransferTagTrace extends TraceContext {
   }>;
   qty: number;
   waitingQty: number;
+  heldQty?: number;
   producedQty: number;
   rejectedQty: number;
   closedQty: number;
@@ -297,6 +309,33 @@ const auth = (accessToken: string) => ({
   Authorization: `Bearer ${accessToken}`,
 });
 
+export interface HoldView {
+  id: string; code: string; stepIndex: number; stepCode: string; stepName: string;
+  holdType: "REPAIR" | "REPLACEMENT"; qty: number; reasonName: string;
+  status: "OPEN" | "RELEASED" | "CANCELLED"; repairerName: string | null;
+  dueDate: string | null; overdue: boolean;
+  jobOrder: { id: string; code: string; status: string } | null;
+  issueReportNo: string | null; createdAt: string; releasedAt: string | null;
+}
+export interface ReplacementPart {
+  materialId: string; code: string; name: string; unitName: string | null; qtyPerPiece: string;
+}
+export interface StockShortfall {
+  materialId: string; materialCode: string; materialName: string;
+  required: string; available: string; shortage: string;
+}
+export function listHolds(token: string, lineId: string) {
+  return apiFetch<HoldView[]>(`/production/lines/${lineId}/holds`, { headers: auth(token) });
+}
+export function getReplacementParts(token: string, lineId: string) {
+  return apiFetch<ReplacementPart[]>(`/production/lines/${lineId}/replacement-parts`, { headers: auth(token) });
+}
+export function releaseRepairHold(token: string, holdId: string, input: { requestId: string; remark?: string }) {
+  return apiFetch<{ id: string; status: string }>(`/production/holds/${holdId}/release-repair`, {
+    method: "POST", headers: auth(token), body: JSON.stringify(input),
+  });
+}
+
 export interface ReverseResult {
   replayed: boolean;
   reversedRequestId: string;
@@ -315,6 +354,7 @@ export interface HistoryEntry {
   stepCode: string;
   goodQty: number;
   rejectQty: number;
+  heldQty: number;
   closedQty: number;
   transferredQty: number;
   packedQty: number;
@@ -611,6 +651,7 @@ export interface CommercialTrace {
     boxNo: number;
   }>;
   materialLots: Array<{
+    source: "PLAN" | "REPLACEMENT";
     materialCode: string;
     materialName: string;
     internalLotNo: string;

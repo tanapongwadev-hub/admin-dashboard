@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { Plus, Trash2 } from "lucide-react";
@@ -49,6 +50,15 @@ type Values = z.infer<typeof schema>;
 type FormInput = z.input<typeof schema>;
 const blank = { targetId: "", quantity: 1, needByDate: "", remark: "" };
 
+// "รหัส ชื่อ วันที่ เวลา" in Bangkok time, e.g. "PROD-001 ขาจับ 28/11/2569 14:05".
+export function buildPlanTitle(code: string, name: string, now = new Date()): string {
+  const stamp = new Intl.DateTimeFormat("th-TH", {
+    day: "2-digit", month: "2-digit", year: "numeric",
+    hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Bangkok",
+  }).format(now);
+  return `${code} ${name} ${stamp}`.replace(/\s+/g, " ").trim().slice(0, 255);
+}
+
 export function ProductionPlanFormDialog({
   open,
   onOpenChange,
@@ -83,13 +93,35 @@ export function ProductionPlanFormDialog({
       remark: plan?.remark ?? "",
       lines: plan?.lines.map((line) => ({
         targetId: line.materialId ? `material:${line.materialId}` : `product:${line.productId}`,
-        quantity: line.quantity,
+        quantity: Number(line.quantity), // API may send "100.0000"; show "100"
         needByDate: line.needByDate.slice(0, 10),
         remark: line.remark ?? "",
       })) ?? [blank],
     },
   });
   const fields = useFieldArray({ control: form.control, name: "lines" });
+  // The last title this form filled in itself. The title field is read-only,
+  // so the title is only ever this value or empty; the guard below is kept for
+  // drafts opened with a title from elsewhere. Editing a plan never changes it.
+  const autoTitleRef = useRef("");
+  function fillTitleFrom(targetId: string) {
+    if (plan) return;
+    const current = form.getValues("title").trim();
+    if (current !== "" && current !== autoTitleRef.current) return;
+    if (!targetId) {
+      autoTitleRef.current = "";
+      form.setValue("title", "", { shouldValidate: true, shouldDirty: true });
+      return;
+    }
+    const [kind, id] = [targetId.slice(0, targetId.indexOf(":")), targetId.slice(targetId.indexOf(":") + 1)];
+    const target = kind === "material"
+      ? (lookups.materials ?? []).find((m) => m.id === id)
+      : lookups.products.find((p) => p.id === id);
+    if (!target) return;
+    const title = buildPlanTitle(target.code, target.name);
+    autoTitleRef.current = title;
+    form.setValue("title", title, { shouldValidate: true, shouldDirty: true });
+  }
   async function submit(values: Values) {
     const payload = {
       title: values.title.trim() || undefined,
@@ -133,11 +165,20 @@ export function ProductionPlanFormDialog({
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="plan-title">ชื่อแผน</Label>
+                {/* Read-only: the title is always the system-built one (see fillTitleFrom). */}
                 <Input
                   id="plan-title"
                   {...form.register("title")}
-                  placeholder="เช่น แผนผลิตสัปดาห์ที่ 39"
+                  readOnly
+                  placeholder={plan ? "ไม่มีชื่อแผน" : `เลือก${targetLabel}รายการแรกเพื่อตั้งชื่อ`}
+                  aria-describedby="plan-title-hint"
+                  className="cursor-default bg-surface-2 text-fg-secondary"
                 />
+                <p id="plan-title-hint" className="text-xs text-fg-muted">
+                  {plan
+                    ? "ชื่อแผนแก้ไขไม่ได้"
+                    : `ระบบตั้งชื่อให้อัตโนมัติเป็น รหัส ชื่อ วันที่ เวลา ของ${targetLabel}รายการแรก แก้ไขเองไม่ได้`}
+                </p>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="plan-remark">หมายเหตุรวม</Label>
@@ -183,7 +224,11 @@ export function ProductionPlanFormDialog({
                             <SearchableFilterSelect
                               id={`plan-target-${index}`}
                               label={targetLabel}
-                              value={input.value} onChange={input.onChange}
+                              value={input.value}
+                              onChange={(value) => {
+                                input.onChange(value);
+                                if (index === 0) fillTitleFrom(value);
+                              }}
                               onBlur={input.onBlur} triggerRef={input.ref}
                               disabled={form.formState.isSubmitting}
                               invalid={!!form.formState.errors.lines?.[index]?.targetId}
@@ -236,7 +281,10 @@ export function ProductionPlanFormDialog({
                       size="icon"
                       className="self-end text-danger"
                       disabled={fields.fields.length === 1}
-                      onClick={() => fields.remove(index)}
+                      onClick={() => {
+                        if (index === 0) fillTitleFrom(form.getValues("lines.1.targetId") ?? "");
+                        fields.remove(index);
+                      }}
                       aria-label={`ลบรายการที่ ${index + 1}`}
                     >
                       <Trash2 className="size-4" />

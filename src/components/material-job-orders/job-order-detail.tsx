@@ -4,7 +4,7 @@ import { PageTitle } from "@/components/ui/page-title";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { CheckCircle2, ClipboardCheck, PackageMinus, Printer } from "lucide-react";
+import { CheckCircle2, ClipboardCheck, ListChecks, PackageMinus, Printer } from "lucide-react";
 import { toast } from "sonner";
 import {
   issueMaterialJobOrderAction,
@@ -69,6 +69,11 @@ export function MaterialJobOrderDetailView({
   const [issueOpen, setIssueOpen] = React.useState(false);
   const [issueAllOpen, setIssueAllOpen] = React.useState(false);
   const [issueAllPending, setIssueAllPending] = React.useState(false);
+  const [manualPickPending, setManualPickPending] = React.useState(false);
+  const [pickAllOpen, setPickAllOpen] = React.useState(false);
+  const [pickAllPending, setPickAllPending] = React.useState(false);
+  // Progress of a bulk pick ("หยิบทั้งหมด" or the pick step of "ตัดสต็อกทั้งหมด").
+  const [bulkProgress, setBulkProgress] = React.useState<{ done: number; total: number } | null>(null);
   const [printRequest, setPrintRequest] = React.useState(0);
   const printedOnceRef = React.useRef(false);
 
@@ -113,43 +118,104 @@ export function MaterialJobOrderDetailView({
     return { ok: true, message: `หยิบแล้ว: ${line.materialCode} · กล่อง ${line.packageNo}` };
   }
 
+  async function handleManualPick(line: MaterialJobOrderPickLine) {
+    if (manualPickPending) return;
+    setManualPickPending(true);
+    try {
+      const current = jobOrderRef.current;
+      const result = await pickMaterialJobOrderAction(current.id, { version: current.version, reservationId: line.reservationId });
+      if (result.status === "error") toast.error(result.message);
+      else { setJobOrder(result.jobOrder); toast.success(`ตรวจแล้ว: ${line.materialCode} · กล่อง ${line.packageNo}`); }
+    } finally { setManualPickPending(false); }
+  }
+
   const activeLines = jobOrder.pickLines.filter((line) => !line.releasedAt);
   const outstandingUnpicked = activeLines.filter((line) => !line.pickedAt).length;
   const pickedCount = jobOrder.pickLines.filter((line) => line.pickedAt).length;
+  const issuedSignature = jobOrder.pickLines.map((line) => line.issuedQuantity).join("|");
   const eligibleIssueLines = getIssueEligiblePickLines(jobOrder.pickLines);
-  const issueAllQuantity = eligibleIssueLines.reduce(
-    (sum, line) => sum + Number(line.outstandingQuantity),
-    0,
-  );
-  // Issuing without scanning is allowed (2026-10-25 decision), but it must be
-  // a visible, deliberate choice rather than the default primary action.
-  const unscannedIssueLines = eligibleIssueLines.filter((line) => !line.pickedAt).length;
-  const issueAllDescription =
-    unscannedIssueLines > 0
-      ? `มี ${unscannedIssueLines} จาก ${eligibleIssueLines.length} กล่องที่ยังไม่ได้สแกนยืนยันการหยิบ ถ้าดำเนินการต่อ ระบบจะถือว่าหยิบกล่องเหล่านั้นแล้วและตัดสต็อก ${formatNumber(issueAllQuantity)} หน่วยทันที ตรวจให้แน่ใจว่าของออกจากชั้นแล้ว การตัดสต็อกนี้ย้อนกลับจากหน้าใบจ่ายออกไม่ได้`
-      : `ระบบจะตัดสต็อกที่คงเหลือ ${formatNumber(issueAllQuantity)} หน่วย จาก ${eligibleIssueLines.length} กล่อง และไม่สามารถย้อนกลับจากหน้าใบจ่ายออกได้`;
   // Box counts, not quantities: materials use different units, so summing
   // their quantities would mean nothing.
   const releasedCount = jobOrder.pickLines.length - activeLines.length;
+  // "ตัดสต็อกทั้งหมด" first checks the unchecked boxes, but only when the
+  // user may pick; otherwise it cuts just the boxes already checked.
+  const unpickedToCheck = canPick ? outstandingUnpicked : 0;
+  const issueAllBoxes = eligibleIssueLines.length + unpickedToCheck;
+  const bulkBusy = pickAllPending || issueAllPending || manualPickPending;
+  const issueAllDescription =
+    unpickedToCheck > 0
+      ? `ระบบจะบันทึกว่าตรวจกล่องที่ยังไม่ได้สแกน ${unpickedToCheck} กล่องด้วยมือ แล้วตัดสต็อกยอดคงค้างทั้งหมด ${issueAllBoxes} กล่อง ตัดแล้วย้อนกลับจากหน้าใบจ่ายออกไม่ได้`
+      : `ระบบจะตัดสต็อกยอดคงค้างของกล่องที่ตรวจแล้วทั้งหมด ${eligibleIssueLines.length} กล่อง ตัดแล้วย้อนกลับจากหน้าใบจ่ายออกไม่ได้`;
+
+  /**
+   * Marks boxes as checked one at a time (there is no bulk pick endpoint).
+   * Sequential on purpose: each pick bumps the job order version and the next
+   * call must send the new one. Stops at the first failure; boxes checked
+   * before it stay checked.
+   */
+  async function pickSequentially(lines: MaterialJobOrderPickLine[]) {
+    setBulkProgress({ done: 0, total: lines.length });
+    for (const [index, line] of lines.entries()) {
+      const current = jobOrderRef.current;
+      const result = await pickMaterialJobOrderAction(current.id, { version: current.version, reservationId: line.reservationId });
+      if (result.status === "error") {
+        return { ok: false as const, done: index, failed: `${line.materialCode} · กล่อง ${line.packageNo}: ${result.message}` };
+      }
+      setJobOrder(result.jobOrder);
+      setBulkProgress({ done: index + 1, total: lines.length });
+    }
+    return { ok: true as const, done: lines.length };
+  }
+
+  function uncheckedLines() {
+    return jobOrderRef.current.pickLines.filter((line) => !line.releasedAt && !line.pickedAt);
+  }
+
+  async function handlePickAll() {
+    const lines = uncheckedLines();
+    if (lines.length === 0 || bulkBusy) return;
+    setPickAllPending(true);
+    try {
+      const result = await pickSequentially(lines);
+      if (!result.ok) {
+        toast.error(`หยิบได้ ${result.done} จาก ${lines.length} กล่อง แล้วหยุด`, { description: result.failed });
+      } else {
+        toast.success(`หยิบครบ ${result.done} กล่องแล้ว`, { description: jobOrderRef.current.code });
+      }
+    } finally {
+      setPickAllPending(false);
+      setBulkProgress(null);
+      router.refresh();
+    }
+  }
 
   async function handleIssueAll() {
-    const items = buildAllOutstandingIssueItems(jobOrder.pickLines);
-    if (items.length === 0 || issueAllPending) return;
-
+    if (bulkBusy) return;
     setIssueAllPending(true);
-    const result = await issueMaterialJobOrderAction(jobOrder.id, {
-      version: jobOrder.version,
-      items,
-    });
-    setIssueAllPending(false);
-    if (result.status === "error") {
-      toast.error(result.message);
-      return;
+    try {
+      const toCheck = canPick ? uncheckedLines() : [];
+      if (toCheck.length > 0) {
+        const picked = await pickSequentially(toCheck);
+        if (!picked.ok) {
+          toast.error("ตรวจกล่องไม่ครบ จึงยังไม่ได้ตัดสต็อก", { description: picked.failed });
+          return;
+        }
+      }
+      const current = jobOrderRef.current;
+      const items = buildAllOutstandingIssueItems(current.pickLines);
+      if (items.length === 0) return;
+      const result = await issueMaterialJobOrderAction(current.id, { version: current.version, items });
+      if (result.status === "error") {
+        toast.error(result.message);
+        return;
+      }
+      setJobOrder(result.jobOrder);
+      toast.success(`ตัดสต็อกทั้งหมดแล้ว ${items.length} กล่อง`, { description: current.code });
+    } finally {
+      setIssueAllPending(false);
+      setBulkProgress(null);
+      router.refresh();
     }
-
-    setJobOrder(result.jobOrder);
-    toast.success("ตัดสต็อกทั้งหมดแล้ว", { description: jobOrder.code });
-    router.refresh();
   }
 
   const canOpenIssue =
@@ -157,6 +223,7 @@ export function MaterialJobOrderDetailView({
     (jobOrder.status === "WAITING_PICKING" ||
       jobOrder.status === "READY_TO_ISSUE" ||
       jobOrder.status === "PARTIALLY_ISSUED");
+  const canPickNow = canPick && jobOrder.status !== "CANCELLED" && jobOrder.status !== "ISSUED";
   const materialGroups = groupPickLinesByMaterial(jobOrder.pickLines);
 
   return (
@@ -171,7 +238,7 @@ export function MaterialJobOrderDetailView({
               {STATUS[jobOrder.status].label}
             </Badge>
           </div>
-          <p className="mt-1 text-sm text-fg-muted">
+          {jobOrder.productionPlan ? <p className="mt-1 text-sm text-fg-muted">
             แผนการผลิต{" "}
             <Link
               href={`${jobOrder.productionPlan.lines.some((line) => !!line.materialId) ? "/production/internal-materials/plans" : "/production/products/plans"}?search=${encodeURIComponent(jobOrder.productionPlan.code)}`}
@@ -180,7 +247,7 @@ export function MaterialJobOrderDetailView({
               {jobOrder.productionPlan.code}
             </Link>{" "}
             · อนุมัติเมื่อ {date(jobOrder.productionPlan.approvedAt)}
-          </p>
+          </p> : <p className="mt-1 text-sm text-fg-muted">ใบเบิกอะไหล่ทดแทน · ใบสั่งผลิต {jobOrder.replacement?.productionOrderCode ?? "—"}</p>}
         </div>
         <div className="flex flex-wrap justify-end gap-2">
           {canPrint && jobOrder.status !== "CANCELLED" && (
@@ -194,12 +261,25 @@ export function MaterialJobOrderDetailView({
               )}
             </Button>
           )}
+          {canPickNow && outstandingUnpicked > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={bulkBusy}
+              onClick={() => setPickAllOpen(true)}
+            >
+              <ListChecks className="size-4" />
+              {pickAllPending && bulkProgress
+                ? `กำลังหยิบ ${bulkProgress.done}/${bulkProgress.total}`
+                : `หยิบทั้งหมด (${outstandingUnpicked} กล่อง)`}
+            </Button>
+          )}
           {canOpenIssue && (
             <>
               <Button
                 type="button"
                 variant="outline"
-                disabled={issueAllPending}
+                disabled={bulkBusy || eligibleIssueLines.length === 0}
                 onClick={() => setIssueOpen(true)}
               >
                 <ClipboardCheck className="size-4" />
@@ -207,12 +287,16 @@ export function MaterialJobOrderDetailView({
               </Button>
               <Button
                 type="button"
-                variant={unscannedIssueLines > 0 ? "outline" : "primary"}
-                disabled={issueAllPending || eligibleIssueLines.length === 0}
+                variant="primary"
+                disabled={bulkBusy || issueAllBoxes === 0}
                 onClick={() => setIssueAllOpen(true)}
               >
                 <PackageMinus className="size-4" />
-                {issueAllPending ? "กำลังตัดสต็อก..." : "ตัดสต็อกทั้งหมด"}
+                {issueAllPending
+                  ? bulkProgress
+                    ? `กำลังตรวจ ${bulkProgress.done}/${bulkProgress.total}`
+                    : "กำลังตัดสต็อก..."
+                  : "ตัดสต็อกทั้งหมด"}
               </Button>
             </>
           )}
@@ -238,7 +322,7 @@ export function MaterialJobOrderDetailView({
           รายการที่ผลิต
         </h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {jobOrder.productionPlan.lines.map((line) => (
+          {(jobOrder.productionPlan?.lines ?? []).map((line) => (
             <div key={line.id} className="rounded-lg border border-border p-3">
               <p className="font-medium text-fg">
                 {line.productCode} · {line.productName}
@@ -251,6 +335,12 @@ export function MaterialJobOrderDetailView({
               )}
             </div>
           ))}
+          {jobOrder.replacement && <div className="rounded-lg border border-border p-3 text-sm">
+            <p className="font-medium">{jobOrder.replacement.lineTarget.code} · {jobOrder.replacement.lineTarget.name}</p>
+            <p>ผู้เบิก: {jobOrder.replacement.requestedBy ?? "—"}</p>
+            {jobOrder.replacement.holds.map((hold) => <p key={hold.code}>{hold.code} · {hold.stepName} · {hold.qty} ชิ้น · {hold.reasonName} · Lot {hold.lotNos.join(", ") || "—"}</p>)}
+            {jobOrder.replacement.issueReportNo && <Link className="text-primary hover:underline" href={`/reports/issues?search=${encodeURIComponent(jobOrder.replacement.issueReportNo)}`}>รายการแจ้งปัญหา {jobOrder.replacement.issueReportNo}</Link>}
+          </div>}
         </div>
       </section>
 
@@ -291,11 +381,14 @@ export function MaterialJobOrderDetailView({
       {canPick && jobOrder.status !== "CANCELLED" && jobOrder.status !== "ISSUED" && (
         <section className="rounded-lg border border-primary/25 bg-primary-soft/40 p-4">
           <ScanInput
+            // Remount after each issue: a partial issue clears the box's check,
+            // so the last "หยิบแล้ว" result would otherwise stay on screen.
+            key={`job-order-scan-${issuedSignature}`}
             id="job-order-scan"
             label="สแกน QR กล่องเพื่อยืนยันการหยิบ"
             submitLabel="ยืนยันหยิบ"
             className="max-w-xl"
-            disabled={issueAllPending || outstandingUnpicked === 0}
+            disabled={bulkBusy || outstandingUnpicked === 0}
             onScan={handleScanPick}
           />
           {outstandingUnpicked === 0 && (
@@ -378,7 +471,7 @@ export function MaterialJobOrderDetailView({
                               หยิบแล้ว
                             </span>
                           ) : (
-                            <span className="text-fg-muted">ยังไม่หยิบ</span>
+                            canPick && !["CANCELLED", "ISSUED"].includes(jobOrder.status) ? <Button type="button" variant="secondary" size="sm" disabled={bulkBusy} onClick={() => void handleManualPick(line)}>ยืนยันตรวจด้วยมือ</Button> : <span className="text-fg-muted">ยังไม่หยิบ</span>
                           )}
                         </td>
                       </tr>
@@ -430,9 +523,18 @@ export function MaterialJobOrderDetailView({
         onOpenChange={setIssueAllOpen}
         title="ตัดสต็อกทั้งหมดหรือไม่?"
         description={issueAllDescription}
-        confirmLabel={unscannedIssueLines > 0 ? "ตัดสต็อกโดยไม่สแกน" : "ตัดสต็อกทั้งหมด"}
+        confirmLabel="ตัดสต็อกทั้งหมด"
         variant="danger"
         onConfirm={() => void handleIssueAll()}
+      />
+      <ConfirmDialog
+        open={pickAllOpen}
+        onOpenChange={setPickAllOpen}
+        title="หยิบทั้งหมดหรือไม่?"
+        description={`ระบบจะบันทึกว่าตรวจกล่องที่ยังไม่ได้สแกน ${outstandingUnpicked} กล่องด้วยมือ ใช้เมื่อหยิบของครบจริงแล้วเท่านั้น ยังไม่ตัดสต็อกจนกว่าจะกดตัดสต็อก`}
+        confirmLabel="หยิบทั้งหมด"
+        variant="default"
+        onConfirm={() => void handlePickAll()}
       />
       <MaterialJobOrderPrintSheet jobOrder={jobOrder} trigger={printRequest} />
     </div>

@@ -49,6 +49,22 @@ const MATERIAL_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 const SHAPE_LABELS: Record<string, string> = { PCS: "ชิ้นงาน (PCS)", PIPE: "ท่อ (PIPE)", SHEET: "แผ่น (SHEET)", COIL: "ม้วน (COIL)" };
 
+const SHAPE_SUMMARIES: Record<string, { sets: string; note: string }> = {
+  PCS: { sets: "กรอก 1 ชุด", note: "รับเข้าและนับเป็นชิ้น ไม่ผ่านการแปรรูป" },
+  PIPE: { sets: "กรอก 2 ชุด", note: "รับเข้าเป็นเส้น แล้วตัดเป็นชิ้นงาน" },
+  SHEET: { sets: "กรอก 2 ชุด", note: "รับเข้าเป็นแผ่น แล้วตัดเป็นชิ้นงาน" },
+  COIL: { sets: "กรอก 2 ชุด", note: "รับเข้าเป็นม้วน แล้วตัดเป็นชิ้นงาน" },
+};
+
+function FormSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="mt-4 space-y-4 rounded-xl border border-border bg-surface p-4 sm:p-5">
+      <h4 className="flex items-center gap-2 text-sm font-semibold text-fg"><span aria-hidden="true" className="h-4 w-1 rounded-full bg-primary" />{title}</h4>
+      {children}
+    </section>
+  );
+}
+
 export function validateMaterialImage(
   file: Pick<File, "type" | "size"> | null,
   required = true
@@ -658,7 +674,7 @@ export function MaterialPcFormDialog({
             {draft && <p className="mt-2 text-xs text-primary">กำลังทำต่อจากร่าง · บันทึกล่าสุด {new Date(draft.updatedAt).toLocaleString("th-TH")}</p>}
             <nav aria-label="ขั้นตอนกรอกข้อมูลวัสดุ" className="mt-4">
               <ol className={cn("flex gap-2 sm:grid", isRawMaterial ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
-                {steps.map((label, index) => <li key={index} aria-current={step === index ? "step" : undefined} className={cn("flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-2 sm:px-3", step === index ? "flex-[3] sm:flex-none" : "flex-none sm:flex-none", step === index ? "border-primary bg-primary-soft text-primary" : "border-border bg-surface text-fg-muted")}>
+                {steps.map((label, index) => <li key={index} aria-current={step === index ? "step" : undefined} className={cn("flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-2 sm:px-3", step === index ? "flex-[3] sm:flex-none" : "flex-none sm:flex-none", step === index ? "border-primary bg-primary-soft text-fg" : "border-border bg-surface text-fg-muted")}>
                   <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold", step >= index ? "bg-primary text-primary-fg" : "bg-surface-2 text-fg-muted")}>{step > index ? <Check className="size-3.5" aria-hidden="true" /> : index + 1}</span>
                   <span className={cn("text-xs font-medium leading-relaxed", step !== index && "hidden sm:inline")}>{label}</span>
                 </li>)}
@@ -667,7 +683,7 @@ export function MaterialPcFormDialog({
           </DialogHeader>
 
           <div ref={scrollRef} className="min-h-0 flex-1 scroll-cue-y overflow-y-auto overscroll-contain px-6 py-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <h3 ref={stepHeadingRef} tabIndex={-1} className="mb-4 text-sm font-semibold text-fg focus:outline-none">ขั้นตอน {step + 1} จาก {steps.length} · {steps[step]}</h3>
+            <h3 ref={stepHeadingRef} tabIndex={-1} className="mb-4 text-base font-semibold text-fg focus:outline-none">ขั้นตอน {step + 1} จาก {steps.length} · {steps[step]}</h3>
             <div hidden={step !== 0}>
             <div className="space-y-3 rounded-lg border border-border bg-surface-2 p-4">
               <div className="space-y-1"><Label htmlFor="materialType">ชนิดเหล็ก <span className="text-danger">*</span></Label><p className="text-xs text-fg-muted">เลือกชนิดเหล็กก่อน เพื่อแสดงแบบฟอร์ม Material ที่ต้องกรอก</p></div>
@@ -678,98 +694,196 @@ export function MaterialPcFormDialog({
               <p id="materialType-hint" aria-live="polite" className="text-xs text-fg-secondary">{hasMaterialType ? isRawMaterial ? "กรอก Material 2 ชุด: วัตถุดิบก่อนแปรรูป และชิ้นงานหลังแปรรูป" : "กรอก Material 1 ชุด สำหรับวัสดุชนิด PCS" : "PCS ใช้ข้อมูล 1 ชุด · PIPE / SHEET / COIL ใช้ข้อมูล 2 ชุด"}</p>
               {errors.materialType && <FieldError id="materialType-error" message={errors.materialType.message} />}
             </div>
-            {!hasMaterialType && <div className="py-10 text-center"><p className="text-sm font-medium text-fg">เริ่มจากเลือกชนิดเหล็ก</p><p className="mt-2 text-xs text-fg-muted">จากนั้นจึงกรอกรหัส ชื่อ และรายละเอียดวัสดุ</p></div>}
+            {!hasMaterialType && <p className="mt-4 text-sm font-medium text-fg">เริ่มจากเลือกชนิดเหล็ก <span className="font-normal text-fg-muted">จากนั้นจึงกรอกรหัส ชื่อ และรายละเอียดวัสดุ</span></p>}
+            <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" aria-label="เปรียบเทียบชนิดเหล็ก">
+              {shapes.map((shape) => {
+                const summary = SHAPE_SUMMARIES[shape];
+                const selected = materialType === shape;
+                return (
+                  <li key={shape} aria-current={selected ? "true" : undefined} className={cn("flex min-w-0 items-start gap-3 rounded-xl border p-4 transition-colors", selected ? "border-primary bg-primary-soft shadow-sm ring-1 ring-primary" : "border-border bg-surface")}>
+                    <span className={cn("mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border", selected ? "border-primary bg-primary text-primary-fg" : "border-border-strong bg-surface")}>{selected && <Check className="size-3" aria-hidden="true" />}</span>
+                    <span className="min-w-0">
+                      <span className="block text-base font-semibold text-fg">{SHAPE_LABELS[shape] ?? shape}{selected && <span className="sr-only"> (เลือกอยู่)</span>}</span>
+                      <span className="mt-0.5 block text-xs leading-relaxed text-fg-secondary">{summary.sets} · {summary.note}</span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
             </div>
             {hasMaterialType && <fieldset hidden={step !== 1} disabled={busy} className="min-w-0">
             <legend className="sr-only">ข้อมูล Material ต้นทาง</legend>
             {!isRawMaterial && materialImagePicker}
-            {isRawMaterial && <div className="mb-4 space-y-1 border-b border-border pb-3"><h3 className="text-sm font-semibold text-fg">Material 1 · วัตถุดิบก่อนแปรรูป</h3><p className="text-xs text-fg-muted">กรอกข้อมูลวัตถุดิบก่อนแปรรูป · รับเข้าและเก็บสต็อกตามหน่วยเส้น / แผ่น / ม้วน</p></div>}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="code">รหัส</Label>
-                <Input
-                  id="code"
-                  placeholder="MAT-0231"
-                  aria-invalid={!!errors.code || sourceCodeCheck.status === "duplicate"}
-                  aria-describedby={`code-check${errors.code ? " code-error" : ""}`}
-                  {...register("code")}
-                />
-                <MaterialCodeFeedback id="code-check" check={errors.code ? { status: "idle" } : sourceCodeCheck} />
-                {errors.code && (
-                  <FieldError id="code-error" message={errors.code.message} />
-                )}
+            {isRawMaterial && <div className="space-y-1 border-b border-border pb-3"><h3 className="text-sm font-semibold text-fg">Material 1 · วัตถุดิบก่อนแปรรูป</h3><p className="text-xs text-fg-muted">กรอกข้อมูลวัตถุดิบก่อนแปรรูป · รับเข้าและเก็บสต็อกตามหน่วยเส้น / แผ่น / ม้วน</p></div>}
+            <FormSection title="ข้อมูลหลัก">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="code">รหัส <span className="text-danger">*</span></Label>
+                  <Input
+                    id="code"
+                    placeholder="MAT-0231"
+                    aria-invalid={!!errors.code || sourceCodeCheck.status === "duplicate"}
+                    aria-describedby={`code-check${errors.code ? " code-error" : ""}`}
+                    {...register("code")}
+                  />
+                  <MaterialCodeFeedback id="code-check" check={errors.code ? { status: "idle" } : sourceCodeCheck} />
+                  {errors.code && (
+                    <FieldError id="code-error" message={errors.code.message} />
+                  )}
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="name">ชื่อ <span className="text-danger">*</span></Label>
+                  <Input
+                    id="name"
+                    placeholder={isRawMaterial ? "เช่น ท่อเหล็ก 6 เมตร" : "Hex Bolt M8x40"}
+                    aria-invalid={errors.name ? true : undefined}
+                    aria-describedby={errors.name ? "name-error" : undefined}
+                    {...register("name")}
+                  />
+                  {errors.name && (
+                    <FieldError id="name-error" message={errors.name.message} />
+                  )}
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="materialTypeId">ประเภทวัสดุ <span className="text-danger">*</span></Label>
+                  {lookups.materialTypes.length === 0 ? (
+                    <MasterDataEmptyLink href="/master-data/material-types" resourceLabel="ประเภทวัสดุ" />
+                  ) : (
+                    <Select value={watch("materialTypeId") === NONE ? "" : watch("materialTypeId")} onValueChange={(v) => setValue("materialTypeId", v, { shouldValidate: true })}>
+                      <SelectTrigger id="materialTypeId" aria-required="true" aria-invalid={errors.materialTypeId ? true : undefined} aria-describedby={errors.materialTypeId ? "materialTypeId-error" : undefined}><SelectValue placeholder="เลือกประเภทวัสดุ" /></SelectTrigger>
+                      <SelectContent>
+                        {lookups.materialTypes.map((item) => (
+                          <SelectItem key={item.id} value={item.id}>{item.nameTh || item.code}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  {errors.materialTypeId && <FieldError id="materialTypeId-error" message={errors.materialTypeId.message} />}
+                </div>
               </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="name">ชื่อ</Label>
-                <Input
-                  id="name"
-                  placeholder={isRawMaterial ? "เช่น ท่อเหล็ก 6 เมตร" : "Hex Bolt M8x40"}
-                  aria-invalid={errors.name ? true : undefined}
-                  aria-describedby={errors.name ? "name-error" : undefined}
-                  {...register("name")}
-                />
-                {errors.name && (
-                  <FieldError id="name-error" message={errors.name.message} />
-                )}
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="materialTypeId">ประเภทวัสดุ <span className="text-danger">*</span></Label>
-                {lookups.materialTypes.length === 0 ? (
-                  <MasterDataEmptyLink href="/master-data/material-types" resourceLabel="ประเภทวัสดุ" />
-                ) : (
-                  <Select value={watch("materialTypeId") === NONE ? "" : watch("materialTypeId")} onValueChange={(v) => setValue("materialTypeId", v, { shouldValidate: true })}>
-                    <SelectTrigger id="materialTypeId" aria-required="true" aria-invalid={errors.materialTypeId ? true : undefined} aria-describedby={errors.materialTypeId ? "materialTypeId-error" : undefined}><SelectValue placeholder="เลือกประเภทวัสดุ" /></SelectTrigger>
-                    <SelectContent>
-                      {lookups.materialTypes.map((item) => (
-                        <SelectItem key={item.id} value={item.id}>{item.nameTh || item.code}</SelectItem>
-                      ))}
-                    </SelectContent>
+            </FormSection>
+            <FormSection title="การนับและจัดเก็บ">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="locationType">ที่ตั้งวัสดุ <span className="text-danger">*</span></Label>
+                  <Select value={watch("locationType")} onValueChange={(value) => { if (value === "internal" || value === "external") setValue("locationType", value, { shouldValidate: true, shouldDirty: true }); }}>
+                    <SelectTrigger id="locationType" aria-required="true" aria-invalid={!!errors.locationType} aria-describedby={errors.locationType ? "locationType-error" : undefined}><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="internal">ภายใน</SelectItem><SelectItem value="external">ภายนอก</SelectItem></SelectContent>
                   </Select>
-                )}
-                {errors.materialTypeId && <FieldError id="materialTypeId-error" message={errors.materialTypeId.message} />}
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="locationType">ที่ตั้งวัสดุ <span className="text-danger">*</span></Label>
-                <Select value={watch("locationType")} onValueChange={(value) => { if (value === "internal" || value === "external") setValue("locationType", value, { shouldValidate: true, shouldDirty: true }); }}>
-                  <SelectTrigger id="locationType" aria-required="true" aria-invalid={!!errors.locationType} aria-describedby={errors.locationType ? "locationType-error" : undefined}><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="internal">ภายใน</SelectItem><SelectItem value="external">ภายนอก</SelectItem></SelectContent>
-                </Select>
-                {errors.locationType && <FieldError id="locationType-error" message={errors.locationType.message} />}
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="unitId">หน่วย</Label>
-                {lookups.units.length === 0 ? (
-                  <MasterDataEmptyLink href="/master-data/units" resourceLabel="หน่วยนับ" />
-                ) : (
-                  <Select value={watch("unitId")} onValueChange={(v) => setValue("unitId", v, { shouldValidate: true })}>
-                    <SelectTrigger id="unitId" aria-invalid={errors.unitId ? true : undefined} aria-describedby={errors.unitId ? "unitId-error" : undefined}>
-                      <SelectValue placeholder="เลือกหน่วย" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {lookups.units.map((unit) => (
-                        <SelectItem key={unit.id} value={unit.id}>{unit.nameTh || unit.nameEn || unit.code}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-                {errors.unitId && (
-                  <FieldError id="unitId-error" message={errors.unitId.message} />
-                )}
-              </div>
-              {!isRawMaterial && <div className="flex flex-col gap-1.5">
-                <Label htmlFor="packingQuantity">จำนวนต่อแพ็ก <span className="text-danger">*</span></Label>
-                <Input id="packingQuantity" type="number" min="1" {...register("packingQuantity")} aria-required="true" aria-invalid={!!errors.packingQuantity} aria-describedby={errors.packingQuantity ? "packingQuantity-error" : undefined} />
-                {errors.packingQuantity && <FieldError id="packingQuantity-error" message={errors.packingQuantity.message} />}
-              </div>}
-
+                  {errors.locationType && <FieldError id="locationType-error" message={errors.locationType.message} />}
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="unitId">หน่วย <span className="text-danger">*</span></Label>
+                  {lookups.units.length === 0 ? (
+                    <MasterDataEmptyLink href="/master-data/units" resourceLabel="หน่วยนับ" />
+                  ) : (
+                    <Select value={watch("unitId")} onValueChange={(v) => setValue("unitId", v, { shouldValidate: true })}>
+                      <SelectTrigger id="unitId" aria-invalid={errors.unitId ? true : undefined} aria-describedby={errors.unitId ? "unitId-error" : undefined}>
+                        <SelectValue placeholder="เลือกหน่วย" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {lookups.units.map((unit) => (
+                          <SelectItem key={unit.id} value={unit.id}>{unit.nameTh || unit.nameEn || unit.code}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  {errors.unitId && (
+                    <FieldError id="unitId-error" message={errors.unitId.message} />
+                  )}
+                </div>
+                {!isRawMaterial && <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="packingQuantity">จำนวนต่อแพ็ก <span className="text-danger">*</span></Label>
+                  <Input id="packingQuantity" type="number" min="1" {...register("packingQuantity")} aria-required="true" aria-invalid={!!errors.packingQuantity} aria-describedby={errors.packingQuantity ? "packingQuantity-error" : undefined} />
+                  {errors.packingQuantity && <FieldError id="packingQuantity-error" message={errors.packingQuantity.message} />}
+                </div>}
               {!isRawMaterial && <>
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="minimumStock">สต็อกขั้นต่ำ</Label>
                   <Input id="minimumStock" type="number" min="0" step="0.0001" aria-invalid={errors.minimumStock ? true : undefined} {...register("minimumStock")} />
                   {errors.minimumStock && <FieldError message={errors.minimumStock.message} />}
                 </div>
-
+              </>}
+              </div>
+            </FormSection>
+            <FormSection title="ซัพพลายเออร์">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="addSupplierId">ซัพพลายเออร์ <span className="text-danger">*</span></Label>
+                {lookups.suppliers.length === 0 ? (
+                  <MasterDataEmptyLink href="/master-data/suppliers" resourceLabel="ซัพพลายเออร์" />
+                ) : (
+                  <>
+                    {/* Picking an option adds it straight away — there is no separate
+                        "add" button to forget. The select always returns to its placeholder. */}
+                    <Select
+                      value=""
+                      onValueChange={(id) => {
+                        if (id) setSupplierIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+                      }}
+                      disabled={availableSuppliers.length === 0}
+                    >
+                      <SelectTrigger id="addSupplierId" aria-required="true" aria-invalid={supplierError ? true : undefined} aria-describedby={supplierError ? "supplier-hint supplier-error" : "supplier-hint"}>
+                        <SelectValue
+                          placeholder={availableSuppliers.length === 0 ? "เลือกครบทุกรายแล้ว" : "เลือกซัพพลายเออร์เพื่อเพิ่มเข้ารายการ..."}
+                        />
+                      </SelectTrigger>
+                      <SelectContent searchPlaceholder="ค้นหาซัพพลายเออร์...">
+                        {availableSuppliers.map((s) => (
+                          <SelectItem key={s.id} value={s.id}>{s.nameEn ?? s.code}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p id="supplier-hint" className="text-xs text-fg-muted">
+                      เลือกแล้วระบบจะเพิ่มเข้ารายการด้านล่างทันที เลือกได้หลายราย
+                    </p>
+                    {supplierError && <FieldError id="supplier-error" message={supplierError} />}
+                    <div
+                      className={cn(
+                        "rounded-md border p-3",
+                        selectedSuppliers.length > 0 ? "border-border bg-surface-2/50" : "border-dashed border-warning/60 bg-warning-soft",
+                      )}
+                      aria-live="polite"
+                    >
+                      {selectedSuppliers.length === 0 ? (
+                        <p className="flex items-center gap-1.5 text-xs font-medium text-warning-fg">
+                          <CircleAlert className="h-3.5 w-3.5 shrink-0" />
+                          ยังไม่มีซัพพลายเออร์ในรายการ — ต้องมีอย่างน้อย 1 รายจึงจะรับเข้าวัตถุดิบนี้ได้
+                        </p>
+                      ) : (
+                        <>
+                          <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-fg-secondary">
+                            <Check className="h-3.5 w-3.5 text-success" />
+                            ซัพพลายเออร์ที่เลือกแล้ว ({selectedSuppliers.length})
+                          </p>
+                          <ul className="flex flex-wrap gap-1.5">
+                            {selectedSuppliers.map((s) => (
+                              <li
+                                key={s.id}
+                                className="inline-flex items-center gap-1.5 rounded-md border border-primary/25 bg-primary-soft px-2.5 py-1 text-sm text-primary"
+                              >
+                                {s.nameEn ?? s.code}
+                                <button
+                                  type="button"
+                                  aria-label={`ลบ ${s.nameEn ?? s.code}`}
+                                  title="นำออกจากรายการ"
+                                  onClick={() => setSupplierIds((prev) => prev.filter((id) => id !== s.id))}
+                                  className="rounded-sm text-primary/70 hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+            </FormSection>
+            {!isRawMaterial && (
+              <FormSection title="การจัดส่งและการผลิต">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="deliveryTypeId">ประเภทการจัดส่ง</Label>
                   {lookups.deliveryTypes.length === 0 ? (
@@ -802,7 +916,6 @@ export function MaterialPcFormDialog({
                     </Select>
                   )}
                 </div>
-
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="loadingPointId">จุดขึ้นสินค้า</Label>
                   {lookups.loadingPoints.length === 0 ? (
@@ -823,98 +936,25 @@ export function MaterialPcFormDialog({
                   <Label htmlFor="processLineName">สายการผลิต</Label>
                   <Input id="processLineName" placeholder="Cutting Line 1" {...register("processLineName")} />
                 </div>
-
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="scale">มาตราส่วน</Label>
                   <Input id="scale" placeholder="1:4" {...register("scale")} />
                 </div>
-              </>}
-            </div>
-
-            <div className="mt-4 flex flex-col gap-1.5">
-              <Label htmlFor="addSupplierId">ซัพพลายเออร์ <span className="text-danger">*</span></Label>
-              {lookups.suppliers.length === 0 ? (
-                <MasterDataEmptyLink href="/master-data/suppliers" resourceLabel="ซัพพลายเออร์" />
-              ) : (
-                <>
-                  {/* Picking an option adds it straight away — there is no separate
-                      "add" button to forget. The select always returns to its placeholder. */}
-                  <Select
-                    value=""
-                    onValueChange={(id) => {
-                      if (id) setSupplierIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
-                    }}
-                    disabled={availableSuppliers.length === 0}
-                  >
-                    <SelectTrigger id="addSupplierId" aria-required="true" aria-invalid={supplierError ? true : undefined} aria-describedby={supplierError ? "supplier-hint supplier-error" : "supplier-hint"}>
-                      <SelectValue
-                        placeholder={availableSuppliers.length === 0 ? "เลือกครบทุกรายแล้ว" : "เลือกซัพพลายเออร์เพื่อเพิ่มเข้ารายการ..."}
-                      />
-                    </SelectTrigger>
-                    <SelectContent searchPlaceholder="ค้นหาซัพพลายเออร์...">
-                      {availableSuppliers.map((s) => (
-                        <SelectItem key={s.id} value={s.id}>{s.nameEn ?? s.code}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <p id="supplier-hint" className="text-xs text-fg-muted">
-                    เลือกแล้วระบบจะเพิ่มเข้ารายการด้านล่างทันที เลือกได้หลายราย
-                  </p>
-                  {supplierError && <FieldError id="supplier-error" message={supplierError} />}
-                  <div
-                    className={cn(
-                      "rounded-md border p-3",
-                      selectedSuppliers.length > 0 ? "border-border bg-surface-2/50" : "border-dashed border-warning/60 bg-warning-soft",
-                    )}
-                    aria-live="polite"
-                  >
-                    {selectedSuppliers.length === 0 ? (
-                      <p className="flex items-center gap-1.5 text-xs font-medium text-warning-fg">
-                        <CircleAlert className="h-3.5 w-3.5 shrink-0" />
-                        ยังไม่มีซัพพลายเออร์ในรายการ — ต้องมีอย่างน้อย 1 รายจึงจะรับเข้าวัตถุดิบนี้ได้
-                      </p>
-                    ) : (
-                      <>
-                        <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-fg-secondary">
-                          <Check className="h-3.5 w-3.5 text-success" />
-                          ซัพพลายเออร์ที่เลือกแล้ว ({selectedSuppliers.length})
-                        </p>
-                        <ul className="flex flex-wrap gap-1.5">
-                          {selectedSuppliers.map((s) => (
-                            <li
-                              key={s.id}
-                              className="inline-flex items-center gap-1.5 rounded-md border border-primary/25 bg-primary-soft px-2.5 py-1 text-sm text-primary"
-                            >
-                              {s.nameEn ?? s.code}
-                              <button
-                                type="button"
-                                aria-label={`ลบ ${s.nameEn ?? s.code}`}
-                                title="นำออกจากรายการ"
-                                onClick={() => setSupplierIds((prev) => prev.filter((id) => id !== s.id))}
-                                className="rounded-sm text-primary/70 hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                              >
-                                <X className="h-3.5 w-3.5" />
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      </>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
-
-            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="specification">{isRawMaterial ? "ขนาด / ข้อมูลจำเพาะก่อนแปรรูป" : "ข้อมูลจำเพาะ"}</Label>
-                <Textarea id="specification" rows={3} {...register("specification")} />
               </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="description">รายละเอียด</Label>
-                <Textarea id="description" rows={3} {...register("description")} />
+              </FormSection>
+            )}
+            <FormSection title="รายละเอียดเพิ่มเติม">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="specification">{isRawMaterial ? "ขนาด / ข้อมูลจำเพาะก่อนแปรรูป" : "ข้อมูลจำเพาะ"}</Label>
+                  <Textarea id="specification" rows={3} {...register("specification")} />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="description">รายละเอียด</Label>
+                  <Textarea id="description" rows={3} {...register("description")} />
+                </div>
               </div>
-            </div>
+            </FormSection>
             {isRawMaterial && <div className="mt-5 border-t border-border pt-4">{materialImagePicker}</div>}
             </fieldset>}
             {isRawMaterial && (
@@ -1005,7 +1045,7 @@ export function MaterialPcFormDialog({
             <Button type="button" variant="ghost" className="order-2 min-h-11 sm:order-none sm:mr-auto" disabled={busy} onClick={() => onOpenChange(false)}>
               ยกเลิก
             </Button>
-            <Button type="button" variant="outline" className="order-2 min-h-11 sm:order-none" disabled={busy} onClick={() => void saveDraft()}><Save className="size-4" aria-hidden="true" />{savingDraft ? "กำลังบันทึกร่าง…" : "บันทึกร่าง"}</Button>
+            <Button type="button" variant="ghost" className="order-2 min-h-11 sm:order-none" disabled={busy} onClick={() => void saveDraft()}><Save className="size-4" aria-hidden="true" />{savingDraft ? "กำลังบันทึกร่าง…" : "บันทึกร่าง"}</Button>
             {step > 0 && <Button type="button" variant="outline" className="order-1 min-h-11 sm:order-none" disabled={busy} onClick={() => goToStep(step - 1)}><ArrowLeft className="size-4" aria-hidden="true" />ย้อนกลับ</Button>}
             <Button key={step === lastStep ? "save" : "next"} type="submit" className={cn("order-1 min-h-11 min-w-0 whitespace-normal sm:order-none", step === 0 && "col-span-2")} disabled={busy}>
               {isSubmitting ? "กำลังบันทึก…" : advancing ? "กำลังตรวจข้อมูล…" : step < lastStep ? "ถัดไป" : isEdit ? "บันทึกการเปลี่ยนแปลง" : "เพิ่มวัสดุ"}

@@ -13,7 +13,7 @@ export interface SalesProcessStep {
   at: string | null;
 }
 
-const n = (value: number) => value.toLocaleString("th-TH");
+const n = (value: number) => Number(value).toLocaleString("th-TH", { maximumFractionDigits: 0 });
 
 export function buildSalesProcessSteps(jobOrder: SalesJobOrderDetail): SalesProcessStep[] {
   const order = jobOrder.salesOrder;

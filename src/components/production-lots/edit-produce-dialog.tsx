@@ -121,7 +121,7 @@ export function EditProduceDialog({
                 </p>
               )}
               <p className="mt-1">
-                บันทึกได้สูงสุด {entry.maxQty.toLocaleString("th-TH")} ชิ้น (ดี + เสีย)
+                บันทึกได้สูงสุด {Number(entry.maxQty).toLocaleString("th-TH", { maximumFractionDigits: 0 })} ชิ้น (ดี + เสีย)
                 {entry.boxes.length > 0 ? " จากกล่องเดิม" : ""}
               </p>
             </div>

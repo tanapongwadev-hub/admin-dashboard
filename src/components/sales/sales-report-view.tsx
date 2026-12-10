@@ -22,7 +22,7 @@ import {
 } from "@/lib/filters/sales-filters";
 import { SalesFilterBar, SalesPagination } from "./sales-filter-bar";
 
-const n = (value: number) => value.toLocaleString("th-TH");
+const n = (value: number) => Number(value).toLocaleString("th-TH", { maximumFractionDigits: 0 });
 
 function Kpi({
   icon: Icon,

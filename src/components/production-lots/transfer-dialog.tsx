@@ -121,7 +121,7 @@ export function TransferDialog({
               ส่งต่อ {step.code} → {next.code} {next.name}
             </DialogTitle>
             <DialogDescription>
-              ผลิตแล้วรอส่ง {step.readyQty.toLocaleString("th-TH")} ชิ้น · ชิ้นงานที่ยังไม่ส่งจะรออยู่ที่ {step.code}
+              ผลิตแล้วรอส่ง {Number(step.readyQty).toLocaleString("th-TH", { maximumFractionDigits: 0 })} ชิ้น · ชิ้นงานที่ยังไม่ส่งจะรออยู่ที่ {step.code}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3 px-6">

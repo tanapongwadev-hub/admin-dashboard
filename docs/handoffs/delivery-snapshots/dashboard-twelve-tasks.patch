@@ -1,0 +1,1649 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index a819573159ce3b2f9a5275ebae1d4fea2ed0746c..f7c4301d159d4d463e2f74bfd4f5346f3bdc4737 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -1120,6 +1120,8 @@ Before writing any new route, component, data-layer file, or Server Action, chec
+ 
+ ## Recent Changes
+ 
++- 2026-12-01: Added repair and replacement holds to production, including job-order picking and partial issue, traceability and print support; see `docs/superpowers/specs/2026-11-29-production-defect-holds-design.md`.
++
+ - 2026-11-28: The receiving column of the `/materials/catalog` table is now "รับเข้าล่าสุด / ผู้รับเข้า". It shows "โดย <name>" under the date, naming who received the latest confirmed receipt.
+   - The receiver is whoever confirmed the receipt, or its creator when no confirmer is recorded. The name is shown as first + last name, falling back to the username.
+   - Backend: cps-api `StockBalancesService.getMaterialInventory` returns a new `lastReceivedBy` from a `LAST_RECEIVED_BY_SQL` subquery. "Latest" means the most recent receive date, then confirmed_at, then id.
+diff --git a/docs/superpowers/plans/2026-11-29-production-defect-holds.md b/docs/superpowers/plans/2026-11-29-production-defect-holds.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..71b601fbb59b03a809b762a1b773dc9b2d7f265c
+--- /dev/null
++++ b/docs/superpowers/plans/2026-11-29-production-defect-holds.md
+@@ -0,0 +1,329 @@
++# Production defect holds Implementation Plan
++
++> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
++
++**Goal:** Let the "บันทึกผลิต" dialog of a LOT process order put defective pieces on hold, either waiting for replacement parts (a REPLACEMENT job order that reserves, picks and issues stock like a plan job order) or waiting for repair. Released pieces return to the step they came from.
++
++**Architecture:** Holds are a new kind of WIP consumption (`process_wip.qty_held`, ledger `HOLD` and `HOLD_RELEASE`) with their own table and origin rows. Replacement requisitions reuse `material_job_orders` (new `kind`) and `production_plan_reservations` (now scoped by `material_job_order_id`), so every existing stock-availability formula counts them without change. Releasing a hold creates new WIP rows through the existing transfer-in path (`WipService.receiveTransfer`), so released pieces get transfer QR boxes and the scan-only steps work unchanged.
++
++**Tech Stack:** cps-api: NestJS 11, TypeORM, PostgreSQL, jest (`pnpm test`, `pnpm test:production` on `cps_db_test`). admin-dashboard: Next.js 16 App Router, Server Actions, RHF+zod, Node test runner via `tsx` (`pnpm test`, explicit file list in `package.json`).
++
++**Spec:** `docs/superpowers/specs/2026-11-29-production-defect-holds-design.md` (admin-dashboard repo). Read it with `cps-api/AGENTS.md`-equivalent docs, `admin-dashboard/AGENTS.md` and `docs/plans/2026-10-05-production-lot-traceability-plan.md`.
++
++## Global Constraints
++
++- Repos: `D:/project-cps/New/cps-api` (branch `develoment`) and `D:/project-cps/New/admin-dashboard` (branch `development`). Do not commit, push or switch branches unless the user says so; the "Commit" step of each task means "stage nothing, list the files in the task report" until the user approves committing.
++- admin-dashboard AGENTS.md R0: do not run lint, tests, build or type checks unless the user explicitly asks. Before the first verification step, ask the user once whether to run the plan's test commands; if they decline, skip every "Run" step and report the command instead.
++- After every backend edit, restart the API with `docker restart cps-api-api-1` (Windows bind mounts do not hot-reload). Migrations run inside the container: `docker exec cps-api-api-1 npx ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:run -d src/database/data-source.ts`. Run them on `cps_db_test` first (`-e DB_DATABASE=cps_db_test`), on `cps_db` only after the user agrees.
++- New migration number: `1790600000067`.
++- LOT orders only. PACKET orders are untouched.
++- The ledger, lineage and box rows are append-only; reversals append negative rows.
++- Every user-facing message is Thai. Field validation uses `FieldError`; selects use the shared searchable `Select`; scan fields use `ScanInput`.
++- Plan-based job orders must behave exactly as today (pick, partial issue, issue-all, cancel with plan, 3-day expiry).
++- AGENTS.md (admin-dashboard) gets a Recent Changes entry and a Conventions section for this feature in the last frontend task.
++
++## Review Focus
++
++1. Two produce requests (or a produce request and a plan approval) compete for the same package: only one may reserve it; the other fails with shortfalls and writes nothing. Test: Task 5 "concurrency".
++2. A hold created from a scanned partial box must take pieces out of exactly that box and put them back on reversal; the box QR revision must follow. Test: Task 4 "hold from scanned box".
++3. Held pieces never count twice: step waiting excludes them, reconciliation sums them, the order cannot complete while one is open. Tests: Task 4 "board and completion", Task 8 "reconciliation".
++4. Releasing a hold whose pieces came from two source lots keeps each source lot's lineage and origins apart. Test: Task 6 "release splits by source lot".
++5. A replacement job order partially issued, then fully issued in a second call, releases the hold only on the second call. Test: Task 6 "release on full issue".
++
++---
++
++## File structure
++
++cps-api (`src/`):
++- `database/migrations/1790600000067-AddProductionHolds.ts` — schema (Task 1).
++- `modules/production/entities/production-hold.entity.ts` — `ProductionHold`, `ProductionHoldOrigin` (Task 1).
++- `modules/production/production-holds/hold.service.ts` — create, list, repair release (Tasks 3, 6).
++- `modules/production/production-holds/release-hold.ts` — pure-manager `releaseHold()` used by repair release and job-order issue (Task 6).
++- `modules/production/production-holds/replacement-bom.ts` — BOM component lookup for an order line (Task 5).
++- `modules/production/production-holds/holds.controller.ts` — routes (Tasks 3, 5, 6).
++- `common/package-availability.ts` — `lockPackageAvailability`, `stockShortfalls`, `reserveFifo` moved out of `production-plans.service.ts` (Task 2).
++- Modified: `production-process/{process.service,reversal.service,amend.service,completion,reconciliation.service,board.service,history.service}.ts`, `production-process/dto/produce.dto.ts`, `production-wip/wip.service.ts`, `entities/{process-wip,production-transaction}.entity.ts`, `material-job-orders/{material-job-order.entity,material-job-orders.service,dto/list-material-job-orders-query.dto}.ts`, `production-plans/{production-plan-reservation.entity,production-plans.service}.ts`, `issue-reports/issue-reports.service.ts`, `production/traceability/traceability.service.ts`, `production/production.module.ts`.
++- Tests: `test/production/fixtures.ts` (extracted), `test/production/production-holds.e2e-spec.ts`, plus existing `material-job-orders.service.spec.ts` and `production-plans.service.spec.ts`.
++
++admin-dashboard (`src/`):
++- `lib/production-holds.ts` + `lib/production-holds.test.ts` — pure helpers (Task 9).
++- `lib/api/production-lots.ts`, `lib/api/material-job-orders.ts` — types and calls (Task 9).
++- `app/(dashboard)/production/products/orders/actions.ts` (the file that holds the produce/reverse actions today) — new actions (Task 9).
++- `components/production-lots/{produce-dialog,lot-order-board}.tsx`, new `components/production-lots/{hold-list,release-repair-dialog,replacement-parts-field}.tsx` (Tasks 10, 11).
++- `components/material-job-orders/{job-order-table,job-order-filters,job-order-detail,job-order-print-sheet}.tsx`, `lib/filters/material-job-orders-filters.ts`, `components/production-lots/commercial-trace.tsx` (Task 12).
++
++---
++
++### Task 1: Schema, entities and ledger types
++
++**Files:**
++- Create: `cps-api/src/database/migrations/1790600000067-AddProductionHolds.ts`
++- Create: `cps-api/src/modules/production/entities/production-hold.entity.ts`
++- Modify: `cps-api/src/modules/production/entities/process-wip.entity.ts`, `production-transaction.entity.ts`, `cps-api/src/modules/material-job-orders/material-job-order.entity.ts`, `cps-api/src/modules/production-plans/production-plan-reservation.entity.ts`, `cps-api/src/modules/production/production.module.ts` (register entities)
++- Test: `cps-api/test/production/production-holds.e2e-spec.ts` (new, first `describe` block "schema")
++
++**Interfaces:**
++- Produces (DB, all in schema `inventory`):
++  - `production_holds(id bigserial, code varchar(20) unique, production_order_id, production_order_line_id, step_index int, process_step_id, hold_type varchar(20) CHECK IN ('REPLACEMENT','REPAIR'), qty int CHECK > 0, reject_reason_id bigint, request_id uuid, status varchar(20) DEFAULT 'OPEN' CHECK IN ('OPEN','RELEASED','CANCELLED'), repairer_name varchar(120), due_date date, material_job_order_id bigint FK, issue_report_id bigint, remark varchar(500), released_at timestamptz, released_by bigint, created_at, created_by)`; CHECK `hold_type <> 'REPAIR' OR (repairer_name IS NOT NULL AND due_date IS NOT NULL)`; index (production_order_line_id, status), index (material_job_order_id).
++  - `production_hold_origins(hold_id, source_lot_id bigint NULL, origin_lot_id bigint, qty int CHECK > 0)`, unique (hold_id, source_lot_id, origin_lot_id) with `NULLS NOT DISTINCT`. Empty for holds at step 0 (first-step pieces have no origin).
++  - `process_wip.qty_held int NOT NULL DEFAULT 0`; replace the balance CHECK with `qty_remaining = qty_in - qty_used - qty_rejected - qty_closed - qty_held`; add `released_from_hold_id bigint NULL` (FK production_holds). This replaces the spec's single `production_holds.release_wip_id`: a hold drawn from several source lots is released as one WIP row per source lot (Task 6), so the link lives on the WIP rows. `qty_held` on the source rows stays after release, like `qty_rejected`; the pieces come back as new rows.
++  - `production_transactions.hold_id bigint NULL`; widen the type CHECK with `HOLD` and `HOLD_RELEASE`; sign rule: `HOLD` and `HOLD_RELEASE` qty > 0 (like REJECT). Append-only triggers unchanged.
++  - `material_job_orders`: `kind varchar(20) NOT NULL DEFAULT 'PLAN' CHECK IN ('PLAN','REPLACEMENT')`; `production_plan_id` nullable (keep the unique index); `production_order_line_id bigint NULL`; CHECK `(kind = 'PLAN' AND production_plan_id IS NOT NULL) OR (kind = 'REPLACEMENT' AND production_order_line_id IS NOT NULL)`. Holds point to the job order (`production_holds.material_job_order_id`); the job order does not point to one hold (several holds of one request share it).
++  - `production_plan_reservations`: `production_plan_line_id` nullable; add `material_job_order_id bigint NOT NULL` (backfill: `UPDATE … SET material_job_order_id = jo.id FROM production_plan_lines l JOIN material_job_orders jo ON jo.production_plan_id = l.production_plan_id WHERE l.id = r.production_plan_line_id`, then `SET NOT NULL`) and `material_id bigint NOT NULL` (backfill from package → receiving.material_id); drop unique (production_plan_line_id, material_receiving_package_id), add unique (material_job_order_id, material_id, material_receiving_package_id); index (material_job_order_id).
++  - Reservations that belong to a plan approved before any job order existed: the backfill must find none without a job order (migration 1790400000000 backfilled all approved plans); the migration throws if any row is left null.
++- Produces (TypeScript): `ProductionHold`, `ProductionHoldOrigin`, `HoldType = 'REPLACEMENT' | 'REPAIR'`, `HoldStatus = 'OPEN' | 'RELEASED' | 'CANCELLED'`; `ProcessWip.qtyHeld`, `ProcessWip.releasedFromHoldId`; `ProductionTransaction.holdId`; `'HOLD' | 'HOLD_RELEASE'` in `PRODUCTION_TRANSACTION_TYPES`; `MaterialJobOrder.kind: 'PLAN' | 'REPLACEMENT'`, `productionPlanId: string | null`, `productionOrderLineId: string | null`; `ProductionPlanReservation.productionPlanLineId: string | null`, `materialJobOrderId: string`, `materialId: string`.
++- Hold code: `HD-YYYYMMDD-NNNN`, allocated like `allocateCode` in `material-job-orders.service.ts` (counter by Bangkok business date, `getBangkokDate`).
++
++- [ ] **Step 1: Write the failing test** in `production-holds.e2e-spec.ts`, describe `schema`:
++  - `it('process_wip refuses a balance that ignores qty_held')`: insert a WIP row with `qty_in 10, qty_held 2, qty_remaining 10` → expect the query to reject with a CHECK violation; with `qty_remaining 8` it succeeds (inside a transaction that is rolled back).
++  - `it('every reservation has a job order and a material')`: `SELECT count(*) FROM inventory.production_plan_reservations WHERE material_job_order_id IS NULL OR material_id IS NULL` → `0`.
++  - `it('a REPLACEMENT job order needs an order line')`: inserting `kind='REPLACEMENT'` with null line → CHECK violation.
++- [ ] **Step 2: Run** `cd D:/project-cps/New/cps-api && pnpm test:production -t "schema"` → FAIL (column `qty_held` does not exist).
++- [ ] **Step 3: Implement** the migration (`up` and a `down` that restores the old checks/indexes and refuses if any REPLACEMENT job order or hold exists) and the entities/columns above.
++- [ ] **Step 4: Run** the migration on `cps_db_test`, then the test again → PASS. Also `pnpm test -- material-job-orders production-plans` → existing unit specs still pass (they may need the new required fields in fixtures; add them, do not change assertions).
++- [ ] **Step 5: Commit** (see Global Constraints) `feat(production): schema for defect holds`.
++
++### Task 2: Job orders scoped by job order, shared FIFO reservation
++
++**Files:**
++- Create: `cps-api/src/common/package-availability.ts`
++- Modify: `cps-api/src/modules/production-plans/production-plans.service.ts` (approve, previewStock, releaseReservations), `cps-api/src/modules/material-job-orders/material-job-orders.service.ts` (createForPlan, pick, issue, findAll, buildDetail, loadReservationCounts, isExpirable, assertCancellable, cancelForPlan)
++- Test: `material-job-orders.service.spec.ts`, `production-plans.service.spec.ts`, `test/production/production-plan-concurrency.e2e-spec.ts` (existing, must still pass)
++
++**Interfaces:**
++- Produces, in `common/package-availability.ts` (moved from `production-plans.service.ts`, same behaviour):
++  - `lockPackageAvailability(manager, materialIds: string[]): Promise<PackageAvailability[]>`
++  - `stockShortfalls(manager, demands: MaterialDemand[], packages: PackageAvailability[]): Promise<StockShortfall[]>` where `StockShortfall = { materialId, materialCode, materialName, required, available, shortage }` (strings).
++  - `reserveFifo(manager, demands: Array<{ materialId: string; required: bigint; productionPlanLineId: string | null }>, packages: PackageAvailability[], materialJobOrderId: string): Promise<void>` — inserts reservations (with `materialJobOrderId`, `materialId`) oldest package first.
++- Produces in `MaterialJobOrdersService`: every reservation query uses `reservation.materialJobOrderId = :jobOrderId` instead of joining plan lines. `createForPlan(manager, plan, userId)` is called by `approve()` **before** reserving (approve creates the job order first, then calls `reserveFifo` with its id).
++- Plan-specific behaviour in `issue()` (plan lock, plan status → ISSUED, disbursement `productionPlanId`) runs only when `kind === 'PLAN'`. The REPLACEMENT branch is added in Task 6.
++- `isExpirable`, `assertCancellable`, `cancelForPlan` and `expireApprovedPlans` keep finding the job order by `productionPlanId`, so REPLACEMENT job orders never expire and are never cancelled with a plan (spec §3).
++
++- [ ] **Step 1: Write the failing test** in `material-job-orders.service.spec.ts`: `it('pick and issue find reservations by job order id, not by plan')` — mock the reservation query builder and assert the `where` received `materialJobOrderId`; and in `production-plans.service.spec.ts`: `it('approve creates the job order before reserving and stamps its id on every reservation')`.
++- [ ] **Step 2: Run** `pnpm test -- material-job-orders production-plans` → FAIL.
++- [ ] **Step 3: Implement** the move and the re-scoping. Keep messages and status rules identical.
++- [ ] **Step 4: Run** `pnpm test -- material-job-orders production-plans` and `pnpm test:production -t "concurrency"` (existing plan concurrency e2e) → PASS. Restart the API.
++- [ ] **Step 5: Commit** `refactor(job-orders): scope reservations by job order`.
++
++### Task 3: Repair holds from the produce request
++
++**Files:**
++- Create: `cps-api/src/modules/production/production-holds/hold.service.ts`, `holds.controller.ts`
++- Modify: `production-process/dto/produce.dto.ts`, `production-process/process.service.ts`, `production-wip/wip.service.ts`, `production/production.module.ts`
++- Create: `cps-api/test/production/fixtures.ts` — move the order/workflow/reason setup of `production-lot.e2e-spec.ts` (`beforeAll`, lines ~60–218, plus the `produce`/`transfer`/`steps` helpers) into `createLotOrderFixture(ds, app, opts?: { bom?: Array<{ materialCode: string; qtyPerPiece: string; stock: string }> }): Promise<LotFixture>`; `production-lot.e2e-spec.ts` uses it with no behaviour change.
++- Test: `production-holds.e2e-spec.ts`
++
++**Interfaces:**
++- Consumes: Task 1 entities.
++- Produces in `produce.dto.ts`:
++  - `RejectLineDto.type?: 'SCRAP' | 'REPLACEMENT' | 'REPAIR'` (default `'SCRAP'`), `repairerName?: string` (required, trimmed, 1–120, when REPAIR), `dueDate?: string` (ISO date, required when REPAIR, must be ≥ today's Bangkok business date → 400 `กำหนดเสร็จต้องไม่ก่อนวันนี้`).
++  - `ProduceDto.replacementParts?: ReplacementPartDto[]` (`{ materialId: string; quantity: string }`, decimal string > 0, max 50) — used in Task 5.
++- Produces in `WipService`: `consumeForHold(row: ProcessWip, qty: number): void` (qtyHeld += qty, qtyRemaining -= qty, DONE at 0).
++- Produces in `ProcessService.produce`: draws of kind `HOLD` (one per REPLACEMENT/REPAIR row) go through the same allocation loop as REJECT (FIFO / scanned boxes, `consumeFromBoxes`, `takeOrigins`, `recordBoxRows`), call `consumeForHold`, and write ledger `transactionType: 'HOLD'`, `rejectReasonId`, `holdId`. They do not change `line.rejectedQty`. `ProduceResult` gains `holds: Array<{ id: string; code: string; holdType: HoldType; qty: number }>` and (Task 5) `jobOrder: { id: string; code: string } | null`.
++- Produces in `HoldService`:
++  - `createHold(manager, input: { order; line; step; holdType; qty; rejectReasonId; requestId; repairerName?; dueDate?; remark?; userId }): Promise<ProductionHold>` — called before the hold's draw so the ledger rows can carry `holdId`; origins are added with `addOrigins(manager, holdId, sourceLotId: string | null, origins: OriginQty[])` after each allocation.
++  - `listForLine(lineId): Promise<HoldView[]>`, `HoldView = { id, code, stepIndex, stepCode, stepName, holdType, qty, reasonName, status, repairerName, dueDate, overdue: boolean, jobOrder: { id, code, status } | null, issueReportNo: string | null, createdAt, releasedAt }`. `overdue` = OPEN and `dueDate < getBangkokDate()`.
++- Route: `GET /production/lines/:lineId/holds` (`PRODUCTION_ORDER_VIEW`).
++- Audit event `production.hold.created` per hold (add to `docs/activity-logging/event-catalog.md` in the admin-dashboard repo).
++
++- [ ] **Step 1: Write the failing tests** in `production-holds.e2e-spec.ts` (fixture with 300 pcs, 4-step workflow, 100/box):
++  - `it('repair hold: 100 produced as 98 good + 2 held, waiting excludes the held pieces')` — produce at step 0 `{ goodQty: 98, rejects: [{ reasonId, qty: 2, type: 'REPAIR', repairerName: 'ช่างเอ', dueDate: today }] }`; assert one OPEN hold `qty 2`, `HD-` code, WIP `qty_held 2`, `line.rejected_qty` unchanged, board step 0 waiting = 300 − 100.
++  - `it('repair hold needs a repairer and a due date not in the past')` — missing repairer → 400; `dueDate` yesterday → 400; nothing written (ledger count unchanged).
++  - `it('hold from scanned box')` — at step 1 scan the first box, hold 3 as REPAIR; the box keeps `left = 100 − 3 − good`, gets the next `-R` revision, and `production_hold_origins` sum = 3 with the box's source lot.
++- [ ] **Step 2: Run** `pnpm test:production -t "repair hold|hold from scanned box"` → FAIL.
++- [ ] **Step 3: Implement** DTO, `consumeForHold`, the HOLD draw in `produce`, `HoldService.createHold/addOrigins/listForLine`, controller route, module wiring, and the fixture extraction.
++- [ ] **Step 4: Run** the same command and the full `pnpm test:production -t "Production lot traceability"` (existing suite on the extracted fixture) → PASS.
++- [ ] **Step 5: Commit** `feat(production): repair holds when recording production`.
++
++### Task 4: Holds in the board, completion and amend
++
++**Files:**
++- Modify: `production-process/board.service.ts`, `production-process/completion.ts`, `production-process/amend.service.ts`, `production-process/history.service.ts`
++- Test: `production-holds.e2e-spec.ts`
++
++**Interfaces:**
++- Produces: board step objects gain `heldReplacementQty: number` and `heldRepairQty: number` (OPEN holds at that step); line objects gain `openHoldCount: number`, `overdueHoldCount: number`.
++- `completeLotOrderIfDone` adds `open_holds = 0` (count of OPEN holds on the line) to the `done` condition.
++- `AmendService.amend`: if the original request has any `HOLD` transaction → 409 `รายการนี้มีงานพักอยู่ แก้ไขไม่ได้ กรุณากลับรายการแล้วบันทึกใหม่`.
++- History entries gain `heldQty: number` (sum of HOLD rows of the request).
++
++- [ ] **Step 1: Write the failing tests**:
++  - `it('board and completion: an open hold blocks completion')` — wind a small fixture (20 pcs, 2 steps, receiving last) down with 1 piece REPAIR-held; every other piece received; assert order status `IN_PROGRESS`, board `heldRepairQty 1`, `openHoldCount 1`.
++  - `it('amend is refused for a request with holds')`.
++- [ ] **Step 2: Run** `pnpm test:production -t "board and completion|amend is refused"` → FAIL.
++- [ ] **Step 3: Implement.**
++- [ ] **Step 4: Run** → PASS.
++- [ ] **Step 5: Commit** `feat(production): holds on the board and in completion`.
++
++### Task 5: Replacement holds, job order and issue report
++
++**Files:**
++- Create: `cps-api/src/modules/production/production-holds/replacement-bom.ts`
++- Modify: `hold.service.ts`, `holds.controller.ts`, `process.service.ts`, `material-job-orders/material-job-orders.service.ts`, `issue-reports/issue-reports.service.ts`, `production/production.module.ts` (import `MaterialJobOrdersModule`, `IssueReportsModule`)
++- Test: `production-holds.e2e-spec.ts`
++
++**Interfaces:**
++- Produces in `replacement-bom.ts`: `replacementBomFor(manager, line: ProductionOrderLine, order: ProductionOrder): Promise<Array<{ materialId: string; code: string; name: string; unitName: string | null; qtyPerPiece: string }>>` — finds the plan line of `order.productionPlanId` with the same `product_id` (or `material_id`), lowest id; reads `ProductBomItem` of `bom_id` or `MaterialBomItem` of `material_bom_id`, `isScrap = false`, merged per material.
++- Route: `GET /production/lines/:lineId/replacement-parts` (`PRODUCTION_ORDER_VIEW`) → that list.
++- Produces in `MaterialJobOrdersService`: `createReplacement(manager, input: { lineId: string; orderCode: string; parts: Array<{ materialId: string; quantity: string }>; userId: string }): Promise<MaterialJobOrder>` — kind REPLACEMENT, `productionOrderLineId`, status WAITING_PICKING, code from the shared JO sequence, then `lockPackageAvailability` + `stockShortfalls` + `reserveFifo` (Task 2); on shortage throw `ConflictException({ message: 'สต็อกไม่พอสำหรับเบิกอะไหล่ทดแทน', shortfalls })`.
++- Produces in `IssueReportsService`: `createWithManager(manager, dto: CreateIssueReportDto, userId): Promise<IssueReportRow>`; `create()` delegates to it inside its own transaction.
++- `ProcessService.produce`, when any row is REPLACEMENT:
++  1. `replacementParts` required and non-empty → else 400 `กรุณาเลือกอะไหล่ที่ต้องเบิก`; each `materialId` in `replacementBomFor` → else 400 `อะไหล่ต้องอยู่ใน BOM ของรายการนี้`; no duplicates; quantity > 0.
++  2. After the draws: `createReplacement(...)`, set `materialJobOrderId` on every REPLACEMENT hold of the request.
++  3. `createWithManager` with `documentType: 'MATERIAL_JOB_ORDER'`, `documentNo` = JO code, `title: 'ของเสียต้องเบิกอะไหล่ทดแทน'`, `severity: 'MEDIUM'`, description lines: `ใบสั่งผลิต {order}`, `ขั้นตอน {step}`, `Lot ต้นทาง {lotNos}`, `สาเหตุ {reasons with qty}`, `อะไหล่ {code × qty unit}`, `ผู้เบิก {user name}`; store `issue_report_id` on the holds.
++  4. Audit events `production.hold.created` (per hold) and the job order create event (same shape as `createForPlan`).
++  All in the produce transaction: a shortage leaves nothing behind.
++- `ProduceResult.jobOrder` filled; `issueReportNo` added.
++
++- [ ] **Step 1: Write the failing tests** (fixture with a BOM of two materials, `qtyPerPiece` 2 and 1, stock 10 each):
++  - `it('replacement: two rows share one job order and one issue report')` — two REPLACEMENT rows (different reasons, 1 + 2 pcs), parts `[A × 6, B × 3]`; assert 2 holds with the same `material_job_order_id`, job order kind REPLACEMENT with reservations 6 and 3 FIFO, issue report `document_no` = JO code.
++  - `it('replacement: a part outside the BOM is refused and nothing is written')`.
++  - `it('replacement: shortage fails with shortfalls and leaves no hold, no job order, no WIP change')` — parts `A × 50`.
++  - `it('concurrency: two requisitions compete for the last package, one wins')` — two `produce` calls in parallel each needing the whole remaining stock; exactly one fulfilled, the other 409 with shortfalls; reservations sum ≤ stock.
++  - `it('replacement reservations count against plan approval availability')` — after a replacement reserves A × 6, `previewStock` of a new plan needing A × 5 shows available 4.
++- [ ] **Step 2: Run** `pnpm test:production -t "replacement|concurrency"` → FAIL.
++- [ ] **Step 3: Implement.**
++- [ ] **Step 4: Run** → PASS; `pnpm test -- issue-reports material-job-orders` → PASS.
++- [ ] **Step 5: Commit** `feat(production): replacement requisitions as job orders`.
++
++### Task 6: Releasing holds
++
++**Files:**
++- Create: `cps-api/src/modules/production/production-holds/release-hold.ts`
++- Modify: `hold.service.ts`, `holds.controller.ts`, `material-job-orders/material-job-orders.service.ts` (issue REPLACEMENT branch, buildDetail, findAll)
++- Test: `production-holds.e2e-spec.ts`
++
++**Interfaces:**
++- Produces: `releaseHold(manager: EntityManager, holdId: string, userId: string, remark?: string): Promise<ProcessWip[]>` — locks the order line (`lockLotModelLine`), then the hold (`FOR UPDATE`, must be OPEN → else 409 `งานพักนี้ปล่อยไปแล้ว`); groups `production_hold_origins` by `source_lot_id`; for each group with a source lot calls `new WipService().receiveTransfer(manager, { …, sourceLotId, sourceLotNo, packSize: line.packingQuantity, qty: sum, origins, receivedAt: now })`; for a step-0 hold (no origins) creates one plain WIP row like `releasePlan` (no QR, `sourceLotId` null, `qtyIn` = hold qty); sets `released_from_hold_id` on each new row; writes one `HOLD_RELEASE` ledger row per new WIP row (`targetWipId`, `holdId`, `qty`, origins); sets the hold RELEASED, `released_at/_by`; audit `production.hold.released`. No DI needed (manager-only), so the job order service can import it without a module cycle.
++- Route: `POST /production/holds/:holdId/release-repair` body `{ requestId: uuid; remark?: string }` (`PRODUCTION_ORDER_ADVANCE`); only REPAIR holds (REPLACEMENT → 409 `งานพักรออะไหล่จะปล่อยเมื่อจ่ายอะไหล่ครบ`); idempotent on `requestId` (store it as the HOLD_RELEASE rows' `requestId`; replay returns the hold).
++- `MaterialJobOrdersService.issue()` REPLACEMENT branch: no plan lock; disbursement `productionPlanId: null`, `productionOrder` = production order code, `remark: 'เบิกอะไหล่ทดแทน'`; stock movement remark `Issued from Job Order {code} (replacement for {order code})`; when no outstanding reservation remains: status ISSUED and `releaseHold` for every OPEN hold with this job order id.
++- `buildDetail` for REPLACEMENT returns `kind`, `replacement: { productionOrderCode, lineTarget: { code, name, targetType }, holds: Array<{ code, stepCode, stepName, qty, reasonName, lotNos }>, requestedBy, issueReportNo }` and `productionPlan: null`. `findAll` accepts `kind?: 'PLAN' | 'REPLACEMENT'`; REPLACEMENT rows filtered by `targetType` through the order line's product/material id; list rows gain `kind` and `productionOrderCode`.
++
++- [ ] **Step 1: Write the failing tests**:
++  - `it('repair release returns the pieces to the same step with transfer QR boxes')` — release the Task 3 hold at step 1; assert a new OPEN WIP row at step 1 with `TQ-` QR, `qty_in 3`, origins as held, HOLD_RELEASE row, hold RELEASED; a replay with the same requestId writes nothing.
++  - `it('release splits by source lot')` — hold 4 pieces drawn across two WIP rows of different source lots; release → two WIP rows, each with its own source lot and origins.
++  - `it('release on full issue')` — replacement job order: pick all, issue half → hold still OPEN, status PARTIALLY_ISSUED; pick the rest, issue the rest → status ISSUED, hold RELEASED, waiting at the step grows by the held qty.
++  - `it('a replacement hold cannot be released by hand')` → 409.
++  - `it('plan job orders are unchanged')` — run the existing plan pick → partial issue → issue-all path on the fixture's plan and assert plan status ISSUED (regression).
++- [ ] **Step 2: Run** `pnpm test:production -t "release|plan job orders are unchanged"` → FAIL.
++- [ ] **Step 3: Implement.**
++- [ ] **Step 4: Run** → PASS; restart the API; `curl -i http://localhost:3001/api/v1/production/lines/1/holds` → 401 (route mapped).
++- [ ] **Step 5: Commit** `feat(production): release holds by repair or full issue`.
++
++### Task 7: Reversing a produce request with holds
++
++**Files:**
++- Modify: `production-process/reversal.service.ts`, `material-job-orders/material-job-orders.service.ts` (`cancelReplacement`), `issue-reports/issue-reports.service.ts` (`closeWithManager`)
++- Test: `production-holds.e2e-spec.ts`
++
++**Interfaces:**
++- `REVERSIBLE` gains `'HOLD'`. `undoProduce` handles HOLD like REJECT but on `qtyHeld`. Before undoing: every hold with this `request_id` must be OPEN, and its job order (if any) must be WAITING_PICKING with every reservation `picked_at IS NULL AND issued_quantity = 0` → else 409 `กลับรายการไม่ได้ เพราะงานพักถูกปล่อยแล้วหรือเริ่มหยิบอะไหล่แล้ว`.
++- Then: holds → CANCELLED; `MaterialJobOrdersService.cancelReplacement(manager, jobOrderId, userId, reason)` → status CANCELLED, reservations released (`releaseType 'CANCELLED'`); `IssueReportsService.closeWithManager(manager, id, resolution: 'ยกเลิก: กลับรายการบันทึกผลิต — {reason}', userId)` → status CLOSED.
++
++- [ ] **Step 1: Write the failing tests**:
++  - `it('reversal cancels holds, the job order and the issue report, pieces back in their boxes')` — box QR returns to its previous revision; WIP `qty_held` back to 0; reservations released; issue report CLOSED.
++  - `it('reversal is refused once a part was picked')` → 409, nothing changed.
++- [ ] **Step 2: Run** `pnpm test:production -t "reversal cancels holds|reversal is refused once"` → FAIL.
++- [ ] **Step 3: Implement.**
++- [ ] **Step 4: Run** → PASS.
++- [ ] **Step 5: Commit** `feat(production): reverse produce requests with holds`.
++
++### Task 8: Reconciliation and traceability
++
++**Files:**
++- Modify: `production-process/reconciliation.service.ts`, `production/traceability/traceability.service.ts`
++- Test: `production-holds.e2e-spec.ts`
++
++**Interfaces:**
++- New reconciliation checks (same row shape `{ ref, expected, actual }`):
++  - `wip.held = ledger holds` — `qty_held` vs `netSum('t.source_wip_id = w.id', "'HOLD'")`.
++  - `hold.qty = SUM(hold_origins.qty)` — holds with `step_index > 0`.
++  - `hold.qty = ledger HOLD` — per hold, net HOLD rows with `hold_id`.
++  - `released hold = released WIP` — RELEASED holds: `SUM(process_wip.qty_in WHERE released_from_hold_id = hold.id)` = qty.
++- `commercialTrace` `materialLots`: add the reservations of REPLACEMENT job orders whose `production_order_line_id` is in the traced scope's lines; each row gains `source: 'PLAN' | 'REPLACEMENT'` (plan rows keep today's query, joined on `material_job_order_id` now).
++
++- [ ] **Step 1: Write the failing tests**:
++  - `it('reconciliation agrees after hold, partial issue, release and reversal')` — run on the line used by Tasks 3–7 → `ok: true`, `checks` count = old count + 4.
++  - `it('trace lists replacement material lots as เบิกทดแทน')` — after Task 6's full issue, `commercialTrace(lot no)` returns a `materialLots` row with `source 'REPLACEMENT'`.
++- [ ] **Step 2: Run** `pnpm test:production -t "reconciliation agrees|trace lists replacement"` → FAIL.
++- [ ] **Step 3: Implement.**
++- [ ] **Step 4: Run** the whole `pnpm test:production` → PASS (both e2e files).
++- [ ] **Step 5: Commit** `feat(production): reconcile and trace holds`.
++
++### Task 9: Dashboard API types, actions and pure helpers
++
++**Files:**
++- Create: `admin-dashboard/src/lib/production-holds.ts`, `src/lib/production-holds.test.ts` (add to `package.json` `test` list)
++- Modify: `src/lib/api/production-lots.ts`, `src/lib/api/material-job-orders.ts`, the production order actions file (`src/app/(dashboard)/production/products/orders/actions.ts` or wherever `produceLotAction` lives — find it with `grep -rn "produceLotAction" src/app`)
++
++**Interfaces:**
++- Consumes: routes and result shapes from Tasks 3–8.
++- `production-lots.ts`: `RejectInput = { reasonId: string; qty: number; type?: 'SCRAP' | 'REPLACEMENT' | 'REPAIR'; repairerName?: string; dueDate?: string }`; `ProducePayload.replacementParts?: Array<{ materialId: string; quantity: string }>`; result `holds`, `jobOrder`, `issueReportNo`; `StockShortfall`; `HoldView`; board step `heldReplacementQty`, `heldRepairQty`; line `openHoldCount`, `overdueHoldCount`; `listHolds(token, lineId)`, `getReplacementParts(token, lineId)`, `releaseRepairHold(token, holdId, { requestId, remark? })`; `commercialTrace` material lot `source`.
++- Actions: `listHoldsAction(lineId)`, `getReplacementPartsAction(lineId)`, `releaseRepairHoldAction(holdId, input)`; the produce action returns `{ status: 'shortage'; shortfalls: StockShortfall[] }` when the API 409 body has `shortfalls` (same pattern as the plan approve action).
++- `material-job-orders.ts`: `kind: 'PLAN' | 'REPLACEMENT'` on list and detail, `productionOrderCode`, detail `replacement` block (Task 6 shape), `productionPlan` nullable, list param `kind`.
++- `lib/production-holds.ts`:
++  - `defaultPartQuantity(qtyPerPiece: string, pieces: number): string` — exact decimal multiply, trailing zeros trimmed.
++  - `isOverdue(dueDate: string, today: string): boolean`.
++  - `validateDefectRows(rows: DefectRowDraft[], today: string): Record<string, string>` — keyed `"{index}.repairerName"`/`"{index}.dueDate"`/`"{index}.reasonId"`; messages `กรุณาระบุผู้รับไปซ่อม`, `กรุณาระบุกำหนดเสร็จ`, `กำหนดเสร็จต้องไม่ก่อนวันนี้`, `กรุณาเลือกสาเหตุ`.
++  - `HOLD_TYPE_LABELS = { SCRAP: 'เสียทิ้ง', REPLACEMENT: 'ต้องเบิกใหม่', REPAIR: 'รอซ่อม' }`.
++
++- [ ] **Step 1: Write the failing tests** in `production-holds.test.ts`: `defaultPartQuantity('1.5', 3) === '4.5'`, `defaultPartQuantity('2.0000', 2) === '4'`; `isOverdue('2026-11-28', '2026-11-29') === true`, same day `false`; `validateDefectRows` returns the three repair messages for a REPAIR row missing fields / with yesterday's date, and `{}` for a SCRAP row.
++- [ ] **Step 2: Run** `pnpm exec tsx --test src/lib/production-holds.test.ts` → FAIL.
++- [ ] **Step 3: Implement** helpers, types, API calls and actions.
++- [ ] **Step 4: Run** the test → PASS.
++- [ ] **Step 5: Commit** `feat(production): dashboard API for defect holds`.
++
++### Task 10: Produce dialog defect types and replacement parts
++
++**Files:**
++- Create: `admin-dashboard/src/components/production-lots/replacement-parts-field.tsx`
++- Modify: `src/components/production-lots/produce-dialog.tsx` (rejects state ~line 162, payload ~273, defect UI ~579–625)
++
++**Interfaces:**
++- Consumes: Task 9 helpers, `getReplacementPartsAction`, produce action `shortage` result.
++- Each defect row: reason select, qty, segmented type control (เสียทิ้ง / ต้องเบิกใหม่ / รอซ่อม, `role="radiogroup"`); REPAIR shows "ผู้รับไปซ่อม" (`Input`, max 120) and "กำหนดเสร็จ" (`type="date"`, `min` = Bangkok today).
++- When any row is ต้องเบิกใหม่: `ReplacementPartsField({ lineId, pieces: number, value, onChange, errors })` loads the parts once per dialog open, lists each BOM component with a checkbox and a quantity input defaulted by `defaultPartQuantity(qtyPerPiece, pieces)` (recomputed only while the user has not edited that row), unit shown; at least one checked → else `FieldError` `กรุณาเลือกอะไหล่ที่ต้องเบิก`. Empty BOM → notice `รายการนี้ไม่มี BOM จึงเบิกอะไหล่ไม่ได้ เลือกเสียทิ้งหรือรอซ่อมแทน` and submit disabled for replacement rows.
++- Errors from `validateDefectRows` shown with `FieldError` under each field, after the first submit attempt.
++- Success: toast `บันทึกผลิตแล้ว`, plus when `jobOrder` is present description `ออกใบเบิกอะไหล่ {code}` and an action `ไปที่ใบจัดงาน` → `/job-orders/{id}`; when holds exist, `พักงาน N ชิ้น`. Shortage: an inline danger box listing `{code} ต้องการ {required} มี {available} ขาด {shortage}`, dialog stays open with input kept.
++- The dialog totals (`good + defects ≤ waiting / boxes`) count all defect types.
++
++- [ ] **Step 1: Implement** per the interface (UI only; behaviour of the pure parts is covered by Task 9's tests).
++- [ ] **Step 2: Verify in the browser** (needs a signed-in session the user opens; do not use seed credentials): on a LOT order at step 2, one REPAIR row with yesterday's date shows the date error; a REPLACEMENT row shows the parts list with defaults; a successful save shows the job order toast and link. If no session is available, say so in the report.
++- [ ] **Step 3: Commit** `feat(production): defect types in the produce dialog`.
++
++### Task 11: Held work on the order board
++
++**Files:**
++- Create: `admin-dashboard/src/components/production-lots/hold-list.tsx`, `release-repair-dialog.tsx`
++- Modify: `src/components/production-lots/lot-order-board.tsx`
++
++**Interfaces:**
++- Step cards: next to "รอผลิต", badges `รออะไหล่ N` (warning) and `รอซ่อม N` (info) when > 0.
++- Per line, under the step list: `HoldList({ lineId, canRelease })` — loads `listHoldsAction` on mount and after any board update (the board already re-renders on `applyBoard`; pass a `refreshKey` that increments there). Table: รหัส, ขั้นตอน, ประเภท, จำนวน, สาเหตุ, ผู้ซ่อม/กำหนดเสร็จ (overdue in `text-danger-fg` with `เลยกำหนด`), ใบจัดงาน (link, status badge), สถานะ. Default filter OPEN with a toggle "แสดงที่ปิดแล้ว". Hidden when the line never had a hold.
++- Line header: `งานพัก N` badge and `เลยกำหนด N` danger badge from `openHoldCount`/`overdueHoldCount`.
++- REPAIR + OPEN rows (with `canAdvance`): button `ซ่อมเสร็จ` → `ReleaseRepairDialog` (optional remark, confirm text `ชิ้นงาน N ชิ้นจะกลับไปรอผลิตที่ขั้นตอน {step}`), remounted per open with a fresh `requestId`; on success toast and refresh the board (`router.refresh()` is acceptable here because the board page is per order).
++- The step "พิมพ์ QR งานค้าง" already prints the released boxes; no change.
++
++- [ ] **Step 1: Implement.**
++- [ ] **Step 2: Verify in the browser** (same session rule as Task 10): held badges match the hold list; `ซ่อมเสร็จ` moves the pieces back to waiting and the QR reprint lists the new boxes.
++- [ ] **Step 3: Commit** `feat(production): held work on the order board`.
++
++### Task 12: Job order pages, print sheet, trace label, docs
++
++**Files:**
++- Modify: `src/lib/filters/material-job-orders-filters.ts` (+ its test), `src/components/material-job-orders/{job-order-filters,job-order-table,job-order-detail,job-order-print-sheet}.tsx`, `src/components/material-job-orders/job-orders-page.tsx` (pass `kind`), `src/components/production-lots/commercial-trace.tsx`, `admin-dashboard/AGENTS.md`, `docs/activity-logging/event-catalog.md`
++
++**Interfaces:**
++- Filters: URL key `kind` (`PLAN` | `REPLACEMENT` | empty), chip label `ประเภท: ใบจัดงานแผน / เบิกทดแทน`, quick-bar dropdown "ประเภทใบจัดงาน"; `readMaterialJobOrderFilters` returns `kind`.
++- Table: badge `เบิกทดแทน` (warning) next to the code for REPLACEMENT; the plan column shows the production order code instead.
++- Detail: for REPLACEMENT, the info card shows ใบสั่งผลิต, สินค้า/วัสดุ, holds (code, ขั้นตอน, จำนวน, สาเหตุ, Lot), ผู้เบิก, รายการแจ้งปัญหา link (`/reports/issues?search={reportNo}`) instead of plan info; pick, bulk pick, partial issue and issue-all are unchanged.
++- Print sheet: when REPLACEMENT, title `ใบเบิกอะไหล่ทดแทน`, header rows ใบสั่งผลิต, Lot, ขั้นตอน, สาเหตุ, วันที่, ผู้เบิก; the material/box table as today; signature lines `ผู้เบิก`, `ผู้จัดการโรงงาน`, `QC`, `ผู้จ่าย (PC)`.
++- Commercial trace: material lot rows with `source === 'REPLACEMENT'` show a `เบิกทดแทน` badge.
++- AGENTS.md: Conventions section "Production defect holds" (what a hold is, the three types, release rules, reversal rule, permission, files) and a Recent Changes entry listing what was and was not verified. Event catalog: `production.hold.created`, `production.hold.released`, `production.hold.cancelled`.
++
++- [ ] **Step 1: Write the failing test** in the existing filters test: `readMaterialJobOrderFilters(new URLSearchParams('kind=REPLACEMENT')).kind === 'REPLACEMENT'`, unknown value → `''`, and the chip list contains `ประเภท: เบิกทดแทน`.
++- [ ] **Step 2: Run** `pnpm exec tsx --test src/lib/material-job-orders.test.tsx` → FAIL.
++- [ ] **Step 3: Implement** filters, table, detail, print sheet, trace badge, docs.
++- [ ] **Step 4: Run** the test → PASS. If the user approved validation: `pnpm test`, `npx tsc --noEmit -p tsconfig.json`, `pnpm lint`.
++- [ ] **Step 5: Verify in the browser**: a REPLACEMENT job order shows in the list with the badge and filter, its detail shows the hold info, print preview shows the title and four signature lines.
++- [ ] **Step 6: Commit** `feat(job-orders): replacement requisitions in job order pages`.
+diff --git a/docs/superpowers/specs/2026-11-29-production-defect-holds-design.md b/docs/superpowers/specs/2026-11-29-production-defect-holds-design.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..417cc6d3942d9d13dcfee0f5cb57e0578846b5d5
+--- /dev/null
++++ b/docs/superpowers/specs/2026-11-29-production-defect-holds-design.md
+@@ -0,0 +1,248 @@
++# Production defects: replacement requisitions and repair holds — design
++
++Date: 2026-11-29. Status: draft for approval.
++Repos: `cps-api` (NestJS + PostgreSQL) and `admin-dashboard` (Next.js 16). Read both
++`AGENTS.md` files and `docs/plans/2026-10-05-production-lot-traceability-plan.md` first.
++
++## Why
++
++On the shop floor a defective piece is not always scrap. Today the "บันทึกผลิต"
++dialog of a LOT process order can only record rejects (reason + qty), and a reject
++is scrapped at once. Two real cases are lost:
++
++| Case (user's words) | What should happen |
++| --- | --- |
++| ต้องเบิกอะไหล่ทดแทน — a part must be replaced | Issue a requisition from the production record to PC naming lot, step, parts, quantity, cause, date and requester. Record it as an issue report. The factory manager and QC sign the printed paper. |
++| ซ่อมได้โดยไม่ต้องเบิก — repairable without parts | Hold only the problem pieces (QR or quantity), naming who repairs them and a due date used for alerts. The good pieces carry on; e.g. of 100, close 98, hold 2 until repaired. |
++
++## Decisions already made by the user
++
++1. Replacement requisitions **reserve and cut stock in the system, like a job order
++   (ใบจัดงาน)**: FIFO package reservation, PC scans/confirms picks and issues.
++2. After the parts are issued, the replaced pieces **return to the same step where
++   they were defective** (option ก). The process order still finishes its full plan
++   quantity.
++3. Parts on the requisition can be chosen **only from the BOM** of the item being
++   produced.
++4. Build it by **extending the existing job order** (approach ก below), not a separate
++   document.
++
++## Goals
++
++- In the produce dialog, each defect row has a type: เสียทิ้ง (scrap, today's behaviour),
++  ต้องเบิกใหม่ (replacement), รอซ่อม (repair).
++- Replacement and repair both **hold** the pieces at the step: they leave the waiting
++  pool but are not scrapped, keep their origin (lot lineage) composition, and come
++  back to the same step's waiting pool when released.
++- Replacement creates one replacement job order per produce request (all its
++  replacement rows together), reserves FIFO stock all-or-nothing, and creates one
++  issue report. It is picked and issued on the existing `/job-orders/:id` page, and
++  printed with signature lines.
++- A replacement hold is released automatically when its job order is fully issued.
++- A repair hold has a repairer and a due date, and is released by "ซ่อมเสร็จ".
++  Overdue repairs are visible.
++- A process order cannot complete while it has open holds.
++
++## Non-goals
++
++- PACKET (legacy) process orders. LOT orders only, which is the only model the
++  produce dialog serves.
++- Push, email or LINE notifications for overdue repairs (in-app visibility only).
++- Choosing parts outside the BOM, or changing the plan/BOM.
++- Partial release of a hold (a hold is released as a whole).
++- Reworking the plan-based job order lifecycle (expiry, cancel with plan) beyond what
++  sharing the tables requires.
++
++## Anti-goals (would be a failure even if it "works")
++
++- Any path where replacement reservations are not subtracted from available stock
++  (double reservation against disbursement, plan approval, processing or other job
++  orders).
++- Held pieces disappearing from reconciliation or lineage, or being counted twice
++  (waiting and held at once).
++- Plan-based job orders behaving differently than today.
++
++## Approaches considered
++
++| | Approach | Trade-off |
++| --- | --- | --- |
++| **ก (chosen)** | Extend the job order: a job order has a kind `PLAN` or `REPLACEMENT`. Replacement job orders have no plan and point to a production hold. Their reservations live in the same `production_plan_reservations` table. | Every stock-availability formula already sums that table, so replacement reservations are counted everywhere for free. List, detail, scan-pick, issue and print UI are reused. Cost: the job order service must stop finding its reservations through the plan and use the job order itself; plan-based job orders must be regression-tested. |
++| ข | A new "replacement requisition" document with its own lines and reservation table. | Leaves job orders untouched, but every availability formula (disbursement FIFO, plan approval/preview, material processing, job orders) must be changed to add the new table; one miss means double-booked stock. A second pick/issue/print UI is needed. |
++| (dropped) | Auto-create and approve a hidden "replacement production plan". | Plans reserve the whole BOM for N pieces and pin it; cannot pick some parts or edit quantities. Pollutes plan and process-order lists. |
++
++## Design
++
++### 1. Data model (cps-api, one migration)
++
++**New table `inventory.production_holds`** — pieces held at a step.
++
++| Column | Notes |
++| --- | --- |
++| `id`, `code` | code `HD-YYYYMMDD-NNNN` |
++| `production_order_line_id`, `step_index` | where the pieces are held and will return |
++| `hold_type` | `REPLACEMENT` or `REPAIR` |
++| `qty` | int > 0 |
++| `reject_reason_id` | the defect reason (master reject reasons) |
++| `request_id` | the produce request that created it |
++| `status` | `OPEN`, `RELEASED`, `CANCELLED` |
++| `repairer_name`, `due_date` | REPAIR only; repairer is free text (my call: the users API is SUPER_ADMIN-only, so a user picker would not work for production staff) |
++| `material_job_order_id` | REPLACEMENT only |
++| `issue_report_id` | REPLACEMENT only |
++| `remark` | optional |
++| `released_at/_by`, `release_wip_id`, `created_at/_by` | |
++
++**New table `inventory.production_hold_origins`** (`hold_id`, `origin_lot_id`, `qty`):
++the origin composition of the held pieces, exactly like `process_wip_origins`, so
++lineage survives the hold.
++
++**`process_wip`**: add `qty_held int NOT NULL DEFAULT 0` and extend the balance check
++to `qty_remaining = qty_in - qty_used - qty_rejected - qty_closed - qty_held`.
++
++**Ledger (`production_transactions`)**: two new movement types, `HOLD` (pieces leave a
++WIP row into a hold; carries origin breakdown and per-box rows like REJECT) and
++`HOLD_RELEASE` (pieces re-enter the step as a new WIP row). Widen the type CHECK and
++the sign rules accordingly; append-only rules unchanged.
++
++**Job orders**
++- `material_job_orders`: add `kind varchar(20) NOT NULL DEFAULT 'PLAN'`
++  (`PLAN`/`REPLACEMENT`), make `production_plan_id` nullable (keep it unique when not
++  null), add `production_hold_id` (nullable, unique). CHECK: PLAN ⇒ plan id set,
++  REPLACEMENT ⇒ hold id set.
++- `production_plan_reservations`: make `production_plan_line_id` nullable, add
++  `material_job_order_id` (not null after backfill) and `material_id`. For
++  replacement rows `production_plan_line_id` is null. Backfill existing rows'
++  `material_job_order_id` through plan → job order. Replace the unique index
++  (plan line, package) with (job order, material, package).
++- Job order code: same `JO-YYYYMMDD-NNNN` sequence.
++
++### 2. Recording a defect (produce)
++
++`ProduceDto.rejects[]` gains `type: 'SCRAP' | 'REPLACEMENT' | 'REPAIR'` (default
++SCRAP), plus `repairerName` and `dueDate` for REPAIR, and a request-level
++`replacementParts: [{ materialId, quantity }]` used when any row is REPLACEMENT.
++
++All in the existing single produce transaction:
++- SCRAP: unchanged.
++- REPLACEMENT / REPAIR: draw the pieces from WIP exactly like a reject (same FIFO /
++  scanned-box order, same origin take), but write a `HOLD` movement, increase
++  `qty_held` instead of `qty_rejected`, and create a `production_holds` row with its
++  origins. Does not count toward `line.rejected_qty`.
++- REPLACEMENT additionally:
++  1. Validates parts: each material must be a component of the BOM pinned on this
++     order line's plan line (product BOM or material BOM), quantity > 0, no
++     duplicates. Default quantity offered by the UI = BOM qty × held pieces.
++  2. Creates a `REPLACEMENT` job order and reserves FIFO packages all-or-nothing using
++     the same availability rule as plan approval (`remaining − outstanding
++     reservations`, packages locked). On shortage the whole produce request fails
++     with a Thai 409 listing shortfalls (same shape as plan approval `shortfalls[]`).
++  3. Creates an issue report: document type material job order, document no = the
++     JO code, title "ของเสียต้องเบิกอะไหล่ทดแทน", description with order, lot, step,
++     reason, parts, quantity and requester.
++  4. Audit events for the hold and the job order.
++- One produce request may contain several REPLACEMENT rows (different reasons); they
++  share one job order and one issue report, but each row is its own hold. (My call;
++  the job order points to the first hold, or the builder adds a hold↔job-order link
++  table — see "Left to the builder".)
++
++### 3. Replacement job order lifecycle
++
++- Starts `WAITING_PICKING`. Pick, partial issue and issue work as today, scoped by
++  `material_job_order_id` instead of plan id. Issue creates a production-type
++  disbursement linked to the job order (no plan id).
++- When the job order reaches `ISSUED`, in the same transaction: release its hold(s)
++  (see §5).
++- No 3-day auto-expiry for REPLACEMENT job orders.
++- Cancel: allowed while nothing is issued, by reversing the produce request that
++  created it (§6). There is no separate cancel button in this scope.
++
++### 4. Repair holds
++
++- Released by "ซ่อมเสร็จ" on the hold (permission `PRODUCTION_ORDER_ADVANCE`), with
++  an optional remark.
++- Overdue = status OPEN and due date before today (Bangkok business date).
++
++### 5. Releasing a hold
++
++Creates a new `process_wip` row at the hold's step with `qty_in = hold.qty`, the hold's
++origins, a new transfer-style QR batch with boxes (pack size = line packing qty) so
++scan-only steps can record it, and a `HOLD_RELEASE` movement; sets hold `RELEASED`
++and `release_wip_id`. The released pieces are then produced/transferred like any
++waiting work. Labels for the new QR boxes can be printed from the step (existing
++"พิมพ์ QR งานค้าง").
++
++### 6. Reversal and amend
++
++- Reversing a produce request that created holds is allowed only while every hold of
++  that request is OPEN and its replacement job order (if any) has no picks or issues.
++  It cancels the holds (`CANCELLED`, pieces back to the original WIP rows/boxes via
++  the mirrored box rows), cancels the replacement job order and releases its
++  reservations, and resolves the issue report as cancelled (status CLOSED with a
++  resolution note). Otherwise 409.
++- Amend (edit) of such a record: refused with a Thai message to reverse instead
++  (my call, keeps the first version simple).
++
++### 7. Order completion and reconciliation
++
++- `completeLotOrderIfDone` also requires no OPEN holds on the order.
++- Reconciliation gains: WIP `qty_held` = ledger HOLD − HOLD_RELEASE − cancelled; held
++  origins = hold qty; open holds included when checking the order adds up to plan.
++- Board: each step shows a held count (split replacement / repair) next to waiting.
++
++### 7a. Traceability
++
++Material lots issued by a replacement job order belong to the production order of
++its hold. The commercial trace ("Lot วัตถุดิบที่ใช้ผลิต", `TraceabilityService`
++`commercialTrace`) currently finds material lots through the plan's job order; it must
++also include lots issued by REPLACEMENT job orders whose hold belongs to the traced
++order line, marked as "เบิกทดแทน". The material traceability report needs no change
++(it reads the stock ledger, which records the job order code).
++
++### 8. UI (admin-dashboard)
++
++- **Produce dialog** (`production-lots/produce-dialog.tsx`): the defect section keeps
++  rows of reason + qty and adds a type selector per row (เสียทิ้ง / ต้องเบิกใหม่ /
++  รอซ่อม). Repair rows show "ผู้รับไปซ่อม" (text) and "กำหนดเสร็จ" (date, ≥ today).
++  When any row is ต้องเบิกใหม่, a "อะไหล่ที่ต้องเบิก" block lists the BOM components
++  (from the order line's pinned BOM) with a checkbox and quantity each, quantity
++  defaulted to BOM qty × total replacement pieces. Validation uses `FieldError`.
++  On success: toast with the JO code and a link "ไปที่ใบจัดงาน"; on shortage show
++  the shortfalls.
++- **Lot order board**: held badges per step; a "งานพัก" list per line (code, type,
++  qty, reason, repairer, due date with overdue in danger tone, JO link, status) with
++  "ซ่อมเสร็จ" for repair holds.
++- **Job orders**: list shows kind badge "เบิกทดแทน" and filter by kind; detail shows,
++  for REPLACEMENT, order code, lot/step, hold code and reason instead of plan info;
++  print sheet variant titled "ใบเบิกอะไหล่ทดแทน" with lot, step, parts, qty, cause,
++  date, requester and signature lines: ผู้เบิก, ผู้จัดการโรงงาน, QC, ผู้จ่าย (PC).
++  The product / internal-material job order lists include replacement orders by the
++  held item's target type.
++
++### 9. Permissions
++
++- Creating holds: part of recording production (`PRODUCTION_ORDER_ADVANCE`).
++- Creating the replacement job order + issue report happens server-side inside that
++  request; no extra permission (my call: the operator does not need issue-report or
++  job-order create rights).
++- Pick/issue/print: existing `MATERIAL_JOB_ORDER_*` permissions.
++- Release repair: `PRODUCTION_ORDER_ADVANCE`.
++
++## Left to the builder
++
++- Exact column names, migration ordering and index names.
++- Whether several REPLACEMENT rows of one request link to one job order via a link
++  table or via `production_holds.material_job_order_id` only (job order then has no
++  single `production_hold_id`; adjust the CHECK accordingly).
++- QR format for released batches (follow the transfer tag scheme).
++- Where the "งานพัก" list sits on the order page, and loading strategy.
++- Tests: backend e2e on `cps_db_test` for hold/release/reversal/reconciliation and a
++  concurrency test (two requisitions competing for the same package); regression of
++  plan-based job orders (pick, partial issue, issue-all, cancel with plan, expiry).
++
++## Calls I made (please check)
++
++- Repairer is free text, not a user picker.
++- Shortage blocks the whole produce record (operator can switch the rows to รอซ่อม
++  or เสียทิ้ง instead).
++- One job order and one issue report per produce request, even with several reasons.
++- Overdue alerts are in-app only (badges and the hold list).
++- Editing a record with holds is refused; reverse it instead.
+diff --git a/package.json b/package.json
+index c7613da557bd6d7dd27c4bff0600caba9b956dcb..3388ff433ba3911b5fcc5f2f746d49d0f790f66d 100644
+--- a/package.json
++++ b/package.json
+@@ -24,7 +24,7 @@
+     "test:production-plans": "tsx --test src/lib/production-plans.test.tsx",
+     "test:product-materials": "tsx --test src/lib/product-materials.test.ts",
+     "pretest": "pnpm test:product-materials",
+-    "test": "tsx --test src/lib/material-catalog-view.test.ts src/lib/dashboard-loader.test.ts src/lib/scan-status.test.ts src/lib/sales-process.test.ts src/lib/auth-refresh.test.ts src/lib/auth-routes.test.ts src/lib/user-error.test.ts src/lib/material-validation.test.ts src/lib/audit-log-outcome.test.ts src/lib/menu-tree.test.ts src/lib/permission-matrix.test.ts src/lib/materials-receiving-calculation.test.ts src/lib/production-plans.test.tsx src/lib/material-job-orders.test.tsx src/lib/group-pick-lines.test.ts src/lib/api/process-steps.test.ts src/lib/api/categories.test.ts src/lib/api/loading-points.test.ts src/lib/api/delivery-types.test.ts src/lib/api/reject-reasons.test.ts src/lib/api/material-types.test.ts src/lib/api/material-models.test.ts src/lib/api/product-types.test.ts src/lib/api/product-models.test.ts src/lib/api/customers.test.ts src/lib/api/locations.test.ts src/lib/api/process-lines.test.ts src/lib/api/suppliers.test.ts src/lib/api/units.test.ts src/lib/api/status-items.test.ts src/components/menus/menu-tree-editor.test.tsx src/components/materials-pc/material-pc-table.test.tsx src/components/materials-pc/material-pc-image-upload.test.ts src/components/materials-pc/material-pc-details-dialog.test.tsx \"src/app/(dashboard)/materials/catalog/materials-pc-actions.test.ts\" \"src/app/(dashboard)/engineering/products/products-actions.test.ts\" \"src/app/(dashboard)/system/menus/menus-actions.test.ts\" \"src/app/(dashboard)/system/users/users-actions.test.ts\" \"src/app/(dashboard)/master-data/categories/categories-actions.test.ts\" \"src/app/(dashboard)/master-data/loading-points/loading-points-actions.test.ts\" \"src/app/(dashboard)/master-data/delivery-types/delivery-types-actions.test.ts\" \"src/app/(dashboard)/master-data/reject-reasons/reject-reasons-actions.test.ts\" \"src/app/(dashboard)/master-data/material-types/material-types-actions.test.ts\" \"src/app/(dashboard)/master-data/material-models/material-models-actions.test.ts\" \"src/app/(dashboard)/master-data/product-types/product-types-actions.test.ts\" \"src/app/(dashboard)/master-data/customers/customers-actions.test.ts\" \"src/app/(dashboard)/master-data/locations/locations-actions.test.ts\" \"src/app/(dashboard)/master-data/process-lines/process-lines-actions.test.ts\" \"src/app/(dashboard)/master-data/suppliers/suppliers-actions.test.ts\" \"src/app/(dashboard)/master-data/units/units-actions.test.ts\" \"src/app/(dashboard)/master-data/statuses/statuses-actions.test.ts\" src/components/ui/row-actions-menu.test.tsx src/components/products/products-table.test.tsx src/components/products/products-wizard-dialog.test.tsx src/components/users/user-row-actions.test.ts src/components/orders/columns.test.tsx"
++    "test": "tsx --test src/components/production-lots/commercial-trace.test.tsx src/lib/production-holds.test.ts src/lib/material-catalog-view.test.ts src/lib/dashboard-loader.test.ts src/lib/scan-status.test.ts src/lib/sales-process.test.ts src/lib/auth-refresh.test.ts src/lib/auth-routes.test.ts src/lib/user-error.test.ts src/lib/material-validation.test.ts src/lib/audit-log-outcome.test.ts src/lib/menu-tree.test.ts src/lib/permission-matrix.test.ts src/lib/materials-receiving-calculation.test.ts src/lib/production-plans.test.tsx src/lib/material-job-orders.test.tsx src/lib/group-pick-lines.test.ts src/lib/api/process-steps.test.ts src/lib/api/categories.test.ts src/lib/api/loading-points.test.ts src/lib/api/delivery-types.test.ts src/lib/api/reject-reasons.test.ts src/lib/api/material-types.test.ts src/lib/api/material-models.test.ts src/lib/api/product-types.test.ts src/lib/api/product-models.test.ts src/lib/api/customers.test.ts src/lib/api/locations.test.ts src/lib/api/process-lines.test.ts src/lib/api/suppliers.test.ts src/lib/api/units.test.ts src/lib/api/status-items.test.ts src/components/menus/menu-tree-editor.test.tsx src/components/materials-pc/material-pc-table.test.tsx src/components/materials-pc/material-pc-image-upload.test.ts src/components/materials-pc/material-pc-details-dialog.test.tsx \"src/app/(dashboard)/materials/catalog/materials-pc-actions.test.ts\" \"src/app/(dashboard)/engineering/products/products-actions.test.ts\" \"src/app/(dashboard)/system/menus/menus-actions.test.ts\" \"src/app/(dashboard)/system/users/users-actions.test.ts\" \"src/app/(dashboard)/master-data/categories/categories-actions.test.ts\" \"src/app/(dashboard)/master-data/loading-points/loading-points-actions.test.ts\" \"src/app/(dashboard)/master-data/delivery-types/delivery-types-actions.test.ts\" \"src/app/(dashboard)/master-data/reject-reasons/reject-reasons-actions.test.ts\" \"src/app/(dashboard)/master-data/material-types/material-types-actions.test.ts\" \"src/app/(dashboard)/master-data/material-models/material-models-actions.test.ts\" \"src/app/(dashboard)/master-data/product-types/product-types-actions.test.ts\" \"src/app/(dashboard)/master-data/customers/customers-actions.test.ts\" \"src/app/(dashboard)/master-data/locations/locations-actions.test.ts\" \"src/app/(dashboard)/master-data/process-lines/process-lines-actions.test.ts\" \"src/app/(dashboard)/master-data/suppliers/suppliers-actions.test.ts\" \"src/app/(dashboard)/master-data/units/units-actions.test.ts\" \"src/app/(dashboard)/master-data/statuses/statuses-actions.test.ts\" src/components/ui/row-actions-menu.test.tsx src/components/products/products-table.test.tsx src/components/products/products-wizard-dialog.test.tsx src/components/users/user-row-actions.test.ts src/components/orders/columns.test.tsx"
+   },
+   "dependencies": {
+     "@dnd-kit/core": "^6.3.1",
+diff --git a/src/app/(dashboard)/production/products/orders/actions.ts b/src/app/(dashboard)/production/products/orders/actions.ts
+index f1e9d20dba0cb91b98741eac5923463ad6cd3dbc..15a0c3a46568795e31a4d38ccf7254b2480d4aba 100644
+--- a/src/app/(dashboard)/production/products/orders/actions.ts
++++ b/src/app/(dashboard)/production/products/orders/actions.ts
+@@ -25,6 +25,9 @@ import {
+   getStepTags,
+   getStepBoxes,
+   nextStepBox,
++  listHolds,
++  getReplacementParts,
++  releaseRepairHold,
+   listLotPackages,
+   produceAtStep,
+   reverseLotRequest,
+@@ -39,13 +42,16 @@ import {
+   type StepTag,
+   type StepBoxRow,
+   type ProducePayload,
++  type ProduceResult,
+   type TransferPayload,
++  type StockShortfall,
+ } from "@/lib/api/production-lots";
+ import {
+   redirectIfSessionExpired,
+   redirectMissingSession,
+ } from "@/lib/session-expiry";
+ import { apiErrorMessage, CONNECTION_ERROR_MESSAGE } from "@/lib/user-error";
++import { getCurrentSession } from "@/lib/session";
+ 
+ export type ProductionOrderActionResult =
+   | { status: "success"; order: ProductionOrderDetail }
+@@ -195,7 +201,7 @@ export async function createProductionOrderAction(
+ 
+ export type LotActionResult<T> =
+   | { status: "success"; result: T; board: LineBoard }
+-  | { status: "error"; message: string };
++  | { status: "error"; message: string; shortfalls?: StockShortfall[] };
+ 
+ async function withBoard<T>(
+   lineId: string,
+@@ -211,8 +217,62 @@ async function withBoard<T>(
+   }
+ }
+ 
+-export async function produceLotAction(lineId: string, stepIndex: number, payload: ProducePayload) {
+-  return withBoard(lineId, (token) => produceAtStep(token, lineId, stepIndex, payload));
++export async function produceLotAction(lineId: string, stepIndex: number, payload: ProducePayload): Promise<LotActionResult<ProduceResult>> {
++  const token = await requireAccessToken();
++  if (!token) return redirectMissingSession();
++  const session = await getCurrentSession();
++  if (!session) return redirectMissingSession();
++  if (!session.user.isSuperAdmin && !session.permissions.includes("PRODUCTION_ORDER_ADVANCE")) return { status: "error", message: "คุณไม่มีสิทธิ์บันทึกผลิต" };
++  try {
++    const result = await produceAtStep(token, lineId, stepIndex, payload);
++    try {
++      return { status: "success" as const, result, board: await getLineBoard(token, lineId) };
++    } catch {
++      return { status: "error" as const, message: "บันทึกผลิตสำเร็จแล้ว แต่โหลดข้อมูลล่าสุดไม่สำเร็จ กรุณารีเฟรชหน้าเพื่อตรวจสอบก่อนทำรายการต่อ" };
++    }
++  } catch (err) {
++    const failure = errorResult(err);
++    const body = err instanceof ApiError && err.body && typeof err.body === "object" ? err.body as { shortfalls?: StockShortfall[] } : undefined;
++    return { ...failure, shortfalls: body?.shortfalls };
++  }
++}
++
++export async function listHoldsAction(lineId: string) {
++  const token = await requireAccessToken();
++  if (!token) return redirectMissingSession();
++  const session = await getCurrentSession();
++  if (!session) return redirectMissingSession();
++  if (!session.user.isSuperAdmin && !session.permissions.includes("PRODUCTION_ORDER_VIEW")) return { status: "error" as const, message: "คุณไม่มีสิทธิ์ดูงานพัก" };
++  try { return { status: "success" as const, holds: await listHolds(token, lineId) }; }
++  catch (err) { return errorResult(err); }
++}
++
++export async function getReplacementPartsAction(lineId: string) {
++  const token = await requireAccessToken();
++  if (!token) return redirectMissingSession();
++  const session = await getCurrentSession();
++  if (!session) return redirectMissingSession();
++  if (!session.user.isSuperAdmin && !session.permissions.includes("PRODUCTION_ORDER_VIEW")) return { status: "error" as const, message: "คุณไม่มีสิทธิ์ดูรายการอะไหล่" };
++  try { return { status: "success" as const, parts: await getReplacementParts(token, lineId) }; }
++  catch (err) { return errorResult(err); }
++}
++
++export async function releaseRepairHoldAction(lineId: string, holdId: string, input: { requestId: string; remark?: string }) {
++  const token = await requireAccessToken();
++  if (!token) return redirectMissingSession();
++  const session = await getCurrentSession();
++  if (!session) return redirectMissingSession();
++  if (!session.user.isSuperAdmin && !session.permissions.includes("PRODUCTION_ORDER_ADVANCE")) return { status: "error" as const, message: "คุณไม่มีสิทธิ์ปล่อยงานซ่อม" };
++  try {
++    await releaseRepairHold(token, holdId, input);
++  } catch (err) {
++    return errorResult(err);
++  }
++  try {
++    return { status: "success" as const, board: await getLineBoard(token, lineId) };
++  } catch {
++    return { status: "error" as const, message: "ปล่อยงานซ่อมสำเร็จแล้ว แต่โหลดข้อมูลล่าสุดไม่สำเร็จ กรุณารีเฟรชหน้าเพื่อตรวจสอบ" };
++  }
+ }
+ 
+ export async function transferLotAction(lineId: string, stepIndex: number, payload: TransferPayload) {
+diff --git a/src/app/(dashboard)/reports/production/page.tsx b/src/app/(dashboard)/reports/production/page.tsx
+index fdde0e87952f3f741d76ecc5ab758459e9691ba7..f900abfbeebdd5566ce743ead2fc2e8f9de52fcf 100644
+--- a/src/app/(dashboard)/reports/production/page.tsx
++++ b/src/app/(dashboard)/reports/production/page.tsx
+@@ -244,6 +244,9 @@ function TransferWhere({ result }: { result: TransferTagTrace }) {
+             <span className="text-fg-secondary">{fmt(result.waitingQty)} ชิ้น ยังรอผลิตที่ {result.toStep.name}</span>
+           </li>
+         )}
++        {!!result.heldQty && (
++          <li className="flex items-center gap-2"><Badge variant="warning">งานพัก</Badge><span className="text-fg-secondary">{fmt(result.heldQty)} ชิ้น รอซ่อมหรือรออะไหล่ที่ {result.toStep.name}</span></li>
++        )}
+         {result.producedInto.map((p) => (
+           <li key={p.lotNo} className="flex flex-wrap items-center gap-2">
+             <Badge variant={p.lotRemainingQty > 0 ? "primary" : "neutral"}>ผลิตแล้ว</Badge>
+diff --git a/src/components/material-job-orders/job-order-detail.tsx b/src/components/material-job-orders/job-order-detail.tsx
+index 134d1b23b3325e4cc40e9515ac6e30f2c774c320..1f8c982deeb0541f5cd61af8d4b97432d1fe7cc1 100644
+--- a/src/components/material-job-orders/job-order-detail.tsx
++++ b/src/components/material-job-orders/job-order-detail.tsx
+@@ -171,7 +171,7 @@ export function MaterialJobOrderDetailView({
+               {STATUS[jobOrder.status].label}
+             </Badge>
+           </div>
+-          <p className="mt-1 text-sm text-fg-muted">
++          {jobOrder.productionPlan ? <p className="mt-1 text-sm text-fg-muted">
+             แผนการผลิต{" "}
+             <Link
+               href={`${jobOrder.productionPlan.lines.some((line) => !!line.materialId) ? "/production/internal-materials/plans" : "/production/products/plans"}?search=${encodeURIComponent(jobOrder.productionPlan.code)}`}
+@@ -180,7 +180,7 @@ export function MaterialJobOrderDetailView({
+               {jobOrder.productionPlan.code}
+             </Link>{" "}
+             · อนุมัติเมื่อ {date(jobOrder.productionPlan.approvedAt)}
+-          </p>
++          </p> : <p className="mt-1 text-sm text-fg-muted">ใบเบิกอะไหล่ทดแทน · ใบสั่งผลิต {jobOrder.replacement?.productionOrderCode ?? "—"}</p>}
+         </div>
+         <div className="flex flex-wrap justify-end gap-2">
+           {canPrint && jobOrder.status !== "CANCELLED" && (
+@@ -238,7 +238,7 @@ export function MaterialJobOrderDetailView({
+           รายการที่ผลิต
+         </h2>
+         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+-          {jobOrder.productionPlan.lines.map((line) => (
++          {(jobOrder.productionPlan?.lines ?? []).map((line) => (
+             <div key={line.id} className="rounded-lg border border-border p-3">
+               <p className="font-medium text-fg">
+                 {line.productCode} · {line.productName}
+@@ -251,6 +251,12 @@ export function MaterialJobOrderDetailView({
+               )}
+             </div>
+           ))}
++          {jobOrder.replacement && <div className="rounded-lg border border-border p-3 text-sm">
++            <p className="font-medium">{jobOrder.replacement.lineTarget.code} · {jobOrder.replacement.lineTarget.name}</p>
++            <p>ผู้เบิก: {jobOrder.replacement.requestedBy ?? "—"}</p>
++            {jobOrder.replacement.holds.map((hold) => <p key={hold.code}>{hold.code} · {hold.stepName} · {hold.qty} ชิ้น · {hold.reasonName} · Lot {hold.lotNos.join(", ") || "—"}</p>)}
++            {jobOrder.replacement.issueReportNo && <Link className="text-primary hover:underline" href={`/reports/issues?search=${encodeURIComponent(jobOrder.replacement.issueReportNo)}`}>รายการแจ้งปัญหา {jobOrder.replacement.issueReportNo}</Link>}
++          </div>}
+         </div>
+       </section>
+ 
+diff --git a/src/components/material-job-orders/job-order-filters.tsx b/src/components/material-job-orders/job-order-filters.tsx
+index c91dc809cccb4691f599794081713c368a74e298..429ad54c4e4ce08ec987396dc8e9486edd8b2072 100644
+--- a/src/components/material-job-orders/job-order-filters.tsx
++++ b/src/components/material-job-orders/job-order-filters.tsx
+@@ -24,6 +24,7 @@ const STATUS_OPTIONS = [
+ 
+ const FILTER_KEYS: (keyof MaterialJobOrdersFilterState)[] = [
+   "search",
++  "kind",
+   "status",
+   "approvedDateFrom",
+   "approvedDateTo",
+@@ -86,6 +87,7 @@ export function MaterialJobOrderFilters({ totalItems }: { totalItems: number })
+           </span>
+         </div>
+         <div className="flex flex-wrap items-center gap-2">
++          <FilterDropdown label="ประเภทใบจัดงาน" labelVariant="sr-only" value={filters.kind} onChange={(value) => update({ kind: value || null })} options={[{ value: "PLAN", label: "ใบจัดงานแผน" }, { value: "REPLACEMENT", label: "เบิกทดแทน" }]} placeholder="ประเภทใบจัดงาน" className="w-44" />
+           <FilterDropdown
+             label="สถานะ"
+             labelVariant="sr-only"
+diff --git a/src/components/material-job-orders/job-order-print-sheet.tsx b/src/components/material-job-orders/job-order-print-sheet.tsx
+index db1bee1e84a2ac5eb66aaf9b3daffe67f17563ae..acf6882caec933fddb6de748beb63c38d105bb5d 100644
+--- a/src/components/material-job-orders/job-order-print-sheet.tsx
++++ b/src/components/material-job-orders/job-order-print-sheet.tsx
+@@ -34,24 +34,28 @@ export function MaterialJobOrderPrintSheet({
+ 
+   return createPortal(
+     <div className="hidden print:block">
+-      <h1 className="text-base font-semibold text-black">ใบจัดงานวัตถุดิบ</h1>
++      <h1 className="text-base font-semibold text-black">{jobOrder.kind === "REPLACEMENT" ? "ใบเบิกอะไหล่ทดแทน" : "ใบจัดงานวัตถุดิบ"}</h1>
+       <p className="mt-1 text-sm text-black">เลขที่: {jobOrder.code}</p>
+       <p className="text-sm text-black">
+-        Production Plan: {jobOrder.productionPlan.code}
++        {jobOrder.replacement ? `ใบสั่งผลิต: ${jobOrder.replacement.productionOrderCode}` : `แผนการผลิต: ${jobOrder.productionPlan?.code ?? "—"}`}
+       </p>
+       <div className="mt-2 text-sm text-black">
+-        {jobOrder.productionPlan.lines.map((line) => (
++        {(jobOrder.productionPlan?.lines ?? []).map((line) => (
+           <p key={line.id}>
+             รายการผลิต: {line.productCode} · {line.productName} — จำนวนผลิต{" "}
+             {formatNumber(Number(line.quantity))} · วันที่ต้องใช้ {line.needByDate}
+           </p>
+         ))}
++        {jobOrder.replacement && <>
++          <p>ผู้เบิก: {jobOrder.replacement.requestedBy ?? "—"} · วันที่: {jobOrder.createdAt.slice(0, 10)}</p>
++          {jobOrder.replacement.holds.map((hold) => <p key={hold.code}>ขั้นตอน {hold.stepCode} {hold.stepName} · สาเหตุ {hold.reasonName} · Lot {hold.lotNos.join(", ") || "—"} · {hold.qty} ชิ้น</p>)}
++        </>}
+       </div>
+       <h2 className="mt-4 text-sm font-semibold text-black">รายการวัตถุดิบ</h2>
+       {jobOrder.materials.map((material) => (
+         <p key={material.materialCode} className="text-sm text-black">
+           {material.materialCode} · {material.materialName} — จำนวนที่ต้องใช้{" "}
+-          {material.reserved}
++          {formatNumber(Number(material.reserved))}
+         </p>
+       ))}
+       <table className="mt-3 w-full border-collapse text-xs text-black">
+@@ -78,7 +82,7 @@ export function MaterialJobOrderPrintSheet({
+                     {[...new Set(group.lines.map((line) => line.internalLotNo))].join(", ")}
+                   </span>
+                   <span className="ml-2 font-normal">
+-                    — ต้องใช้ {group.reserved} ({group.lines.length} กล่อง)
++                    — ต้องใช้ {formatNumber(group.reserved)} ({group.lines.length} กล่อง)
+                   </span>
+                 </td>
+               </tr>
+@@ -108,11 +112,12 @@ export function MaterialJobOrderPrintSheet({
+           ))}
+         </tbody>
+       </table>
+-      <div className="mt-8 flex justify-between text-xs text-black">
++      {jobOrder.replacement && <div className="mt-8 grid grid-cols-4 gap-4 text-center text-sm text-black">{["ผู้เบิก", "ผู้จัดการโรงงาน", "QC", "ผู้จ่าย (PC)"].map((label) => <p key={label}>................................<br />{label}</p>)}</div>}
++      {!jobOrder.replacement && <div className="mt-8 flex justify-between text-xs text-black">
+         <p>Prepared By: ___________________</p>
+         <p>Picked By: ___________________</p>
+         <p>Issued By: ___________________</p>
+-      </div>
++      </div>}
+     </div>,
+     document.body,
+   );
+diff --git a/src/components/material-job-orders/job-order-table.tsx b/src/components/material-job-orders/job-order-table.tsx
+index 67d468dd6f410eee5573994732b8764612944a38..f5f59612d3d04caf152351dee5f02928e0dfc88d 100644
+--- a/src/components/material-job-orders/job-order-table.tsx
++++ b/src/components/material-job-orders/job-order-table.tsx
+@@ -83,9 +83,10 @@ export function MaterialJobOrderTable({
+                     {jobOrder.code}
+                   </Link>
+                 </Button>
++                {jobOrder.kind === "REPLACEMENT" && <Badge variant="warning">เบิกทดแทน</Badge>}
+               </TableCell>
+               <TableCell className="font-mono text-sm text-fg-muted">
+-                {jobOrder.productionPlan.code}
++                {jobOrder.productionPlan?.code ?? jobOrder.productionOrderCode ?? "—"}
+               </TableCell>
+               <TableCell className="max-w-56 truncate">
+                 {productSummary(jobOrder)}
+@@ -97,7 +98,7 @@ export function MaterialJobOrderTable({
+                   {STATUS[jobOrder.status].label}
+                 </Badge>
+               </TableCell>
+-              <TableCell>{date(jobOrder.productionPlan.approvedAt)}</TableCell>
++              <TableCell>{date(jobOrder.productionPlan?.approvedAt ?? null)}</TableCell>
+               <TableCell>
+                 {canPrint && jobOrder.status !== "CANCELLED" && (
+                   <Button
+diff --git a/src/components/material-job-orders/job-orders-page.tsx b/src/components/material-job-orders/job-orders-page.tsx
+index cb4e5d78a90bf36c03a4b4cac1fd8201862c550f..14a6a831cefe8d0efebfb4fdfc9c1d381275563f 100644
+--- a/src/components/material-job-orders/job-orders-page.tsx
++++ b/src/components/material-job-orders/job-orders-page.tsx
+@@ -44,6 +44,7 @@ export async function MaterialJobOrdersPageContent({
+     page: Math.max(1, Number(params.page) || 1),
+     limit: PAGE_SIZE,
+     targetType,
++    kind: params.kind === "PLAN" || params.kind === "REPLACEMENT" ? params.kind : undefined,
+     search: params.search?.trim() || undefined,
+     status,
+     approvedDateFrom:
+diff --git a/src/components/production-lots/commercial-trace.test.tsx b/src/components/production-lots/commercial-trace.test.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..3502f2a28d929ca0b223ae116289cd78b23a6791
+--- /dev/null
++++ b/src/components/production-lots/commercial-trace.test.tsx
+@@ -0,0 +1,15 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import React from "react";
++import { renderToStaticMarkup } from "react-dom/server";
++import { CommercialTraceSections } from "./commercial-trace";
++import type { CommercialTrace } from "@/lib/api/production-lots";
++
++test("commercial trace preserves fractional material quantities", () => {
++  const trace: CommercialTrace = {
++    query: "test", scope: "BOX", production: null, boxes: [], sales: [],
++    access: { sales: true, materials: true },
++    materialLots: [{ source: "REPLACEMENT", materialCode: "M1", materialName: "Material", internalLotNo: "LOT1", supplierLotNo: null, receiveDate: "2026-12-01", supplierName: null, issuedQty: 0.25, unit: "kg", jobOrderCode: "JO1", pickedDate: null }],
++  };
++  assert.match(renderToStaticMarkup(<CommercialTraceSections trace={trace} />), /0\.25 kg/);
++});
+diff --git a/src/components/production-lots/commercial-trace.tsx b/src/components/production-lots/commercial-trace.tsx
+index b0837526865a908d3072ce83e8e230c3f0f82de8..cf00c73b4be3ef7eb74ec8910fe7ffb3725d9669 100644
+--- a/src/components/production-lots/commercial-trace.tsx
++++ b/src/components/production-lots/commercial-trace.tsx
+@@ -3,7 +3,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
+ import type { CommercialTrace } from "@/lib/api/production-lots";
+ import { formatThaiDate } from "@/lib/production-day";
+ 
+-const fmt = (n: number) => n.toLocaleString("th-TH");
++const fmt = (n: number) => Number(n).toLocaleString("th-TH", { maximumFractionDigits: 0 });
+ 
+ function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+   return (
+@@ -141,10 +141,11 @@ export function CommercialTraceSections({ trace }: { trace: CommercialTrace }) {
+                     <TableCell className="whitespace-nowrap">{formatThaiDate(lot.receiveDate)}</TableCell>
+                     <TableCell className="text-xs">
+                       <span className="font-mono">{lot.jobOrderCode ?? "—"}</span>
++                      {lot.source === "REPLACEMENT" && <Badge variant="warning" className="ml-1">เบิกทดแทน</Badge>}
+                       {lot.pickedDate && <span className="block text-fg-muted">{formatThaiDate(lot.pickedDate)}</span>}
+                     </TableCell>
+                     <TableCell className="text-right tabular-nums">
+-                      {fmt(lot.issuedQty)} {lot.unit ?? ""}
++                      {Number(lot.issuedQty).toLocaleString("th-TH", { maximumFractionDigits: 4 })} {lot.unit ?? ""}
+                     </TableCell>
+                   </TableRow>
+                 ))}
+diff --git a/src/components/production-lots/history-dialog.tsx b/src/components/production-lots/history-dialog.tsx
+index 4f466ccfbc2dfa2ff16180c88c61f153babc3279..af474ef66106aa73a0ba385d85c70fb2a3206a93 100644
+--- a/src/components/production-lots/history-dialog.tsx
++++ b/src/components/production-lots/history-dialog.tsx
+@@ -39,6 +39,7 @@ function summary(e: HistoryEntry): string {
+   if (e.kind === "PACK") parts.push(`${e.boxCount} กล่อง ${e.packedQty} ชิ้น`);
+   if (e.goodQty) parts.push(`ดี ${e.goodQty} ชิ้น`);
+   if (e.rejectQty) parts.push(`เสีย ${e.rejectQty} ชิ้น`);
++  if (e.heldQty) parts.push(`พักงาน ${e.heldQty} ชิ้น`);
+   if (e.closedQty) parts.push(`ปิด ${e.closedQty} ชิ้น`);
+   return parts.join(" · ");
+ }
+@@ -159,9 +160,11 @@ export function HistoryDialog({
+                             size="sm"
+                             variant="ghost"
+                             className="h-7"
+-                            disabled={!e.reversible || orderCompleted}
++                            disabled={!e.reversible || orderCompleted || e.heldQty > 0}
+                             title={
+-                              !e.reversible
++                              e.heldQty > 0
++                                ? "รายการนี้มีงานพัก กรุณากลับรายการแล้วบันทึกใหม่"
++                                : !e.reversible
+                                 ? "ชิ้นงานชุดนี้ถูกส่งต่อ แพ็ก หรือใช้ต่อแล้ว"
+                                 : orderCompleted
+                                   ? "ใบสั่งผลิตเสร็จสิ้นแล้ว"
+diff --git a/src/components/production-lots/hold-list.tsx b/src/components/production-lots/hold-list.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..124781548ee0b2eb242993e21e57aed3b25288e4
+--- /dev/null
++++ b/src/components/production-lots/hold-list.tsx
+@@ -0,0 +1,62 @@
++"use client";
++
++import { useEffect, useState } from "react";
++import Link from "next/link";
++import { toast } from "sonner";
++import { listHoldsAction, releaseRepairHoldAction } from "@/app/(dashboard)/production/products/orders/actions";
++import { Badge } from "@/components/ui/badge";
++import { Button } from "@/components/ui/button";
++import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
++import { Input } from "@/components/ui/input";
++import { Label } from "@/components/ui/label";
++import type { HoldView, LineBoard } from "@/lib/api/production-lots";
++import type { MaterialJobOrderStatus } from "@/lib/api/production-plans";
++import { STATUS as JOB_ORDER_STATUS } from "@/components/material-job-orders/job-order-table";
++
++const jobOrderStatusLabel = (status: string) =>
++  JOB_ORDER_STATUS[status as MaterialJobOrderStatus]?.label ?? status;
++
++function ReleaseDialog({ hold, lineId, onClose, onDone }: { hold: HoldView; lineId: string; onClose: () => void; onDone: (board: LineBoard) => void }) {
++  const [requestId] = useState(() => crypto.randomUUID());
++  const [remark, setRemark] = useState("");
++  const [busy, setBusy] = useState(false);
++  async function submit() {
++    setBusy(true);
++    const result = await releaseRepairHoldAction(lineId, hold.id, { requestId, remark: remark.trim() || undefined });
++    setBusy(false);
++    if (result.status === "error") { toast.error(result.message); return; }
++    toast.success("ปล่อยงานซ่อมกลับไปรอผลิตแล้ว");
++    onDone(result.board);
++    onClose();
++  }
++  return <Dialog open onOpenChange={(open) => !open && !busy && onClose()}><DialogContent className="max-w-sm">
++    <DialogHeader><DialogTitle>ยืนยันซ่อมเสร็จ</DialogTitle><DialogDescription>ชิ้นงาน {hold.qty} ชิ้นจะกลับไปรอผลิตที่ขั้นตอน {hold.stepCode} {hold.stepName}</DialogDescription></DialogHeader>
++    <div className="px-6"><Label htmlFor="release-remark">หมายเหตุ (ไม่บังคับ)</Label><Input id="release-remark" maxLength={500} value={remark} onChange={(e) => setRemark(e.target.value)} /></div>
++    <DialogFooter><Button type="button" variant="ghost" disabled={busy} onClick={onClose}>ยกเลิก</Button><Button type="button" disabled={busy} onClick={() => void submit()}>{busy ? "กำลังบันทึก…" : "ยืนยันซ่อมเสร็จ"}</Button></DialogFooter>
++  </DialogContent></Dialog>;
++}
++
++export function HoldList({ lineId, canRelease, refreshKey, visibleStepCode, onBoard }: { lineId: string; canRelease: boolean; refreshKey: number; visibleStepCode: string | null; onBoard: (board: LineBoard) => void }) {
++  const [holds, setHolds] = useState<HoldView[]>([]);
++  const [error, setError] = useState<string | null>(null);
++  const [showClosed, setShowClosed] = useState(false);
++  const [selected, setSelected] = useState<HoldView | null>(null);
++  useEffect(() => {
++    let active = true;
++    listHoldsAction(lineId).then((result) => {
++      if (!active) return;
++      if (result.status === "success") { setHolds(result.holds); setError(null); }
++      else setError(result.message);
++    });
++    return () => { active = false; };
++  }, [lineId, refreshKey]);
++  const visible = holds.filter((hold) => (!visibleStepCode || hold.stepCode === visibleStepCode) && (showClosed || hold.status === "OPEN"));
++  if (!holds.length && !error) return null;
++  return <section className="mt-4 rounded-md border border-border p-3"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">งานพัก</h3><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showClosed} onChange={(event) => setShowClosed(event.target.checked)} />แสดงที่ปิดแล้ว</label></div>
++    {error && <p role="alert" className="text-sm text-danger">{error}</p>}
++    <div className="overflow-x-auto"><table className="mt-2 w-full text-left text-sm"><thead><tr><th>รหัส</th><th>ขั้นตอน</th><th>ประเภท</th><th>จำนวน</th><th>สาเหตุ</th><th>ผู้ซ่อม / กำหนดเสร็จ</th><th>ใบจัดงาน</th><th>สถานะ</th><th><span className="sr-only">การทำงาน</span></th></tr></thead><tbody>
++      {visible.map((hold) => <tr key={hold.id} className="border-t border-border"><td>{hold.code}</td><td>{hold.stepCode} {hold.stepName}</td><td>{hold.holdType === "REPAIR" ? "รอซ่อม" : "รออะไหล่"}</td><td>{hold.qty}</td><td>{hold.reasonName}</td><td className={hold.overdue ? "text-danger-fg" : ""}>{hold.repairerName ?? "—"} {hold.dueDate ?? ""} {hold.overdue && "เลยกำหนด"}</td><td>{hold.jobOrder ? <Link className="text-primary hover:underline" href={`/job-orders/${hold.jobOrder.id}`}>{hold.jobOrder.code} · {jobOrderStatusLabel(hold.jobOrder.status)}</Link> : "—"}</td><td><Badge variant={hold.status === "OPEN" ? "warning" : "neutral"}>{hold.status === "OPEN" ? "เปิด" : hold.status === "RELEASED" ? "ปล่อยแล้ว" : "ยกเลิก"}</Badge></td><td>{canRelease && hold.status === "OPEN" && hold.holdType === "REPAIR" && <Button type="button" size="sm" variant="outline" onClick={() => setSelected(hold)}>ซ่อมเสร็จ</Button>}</td></tr>)}
++    </tbody></table>{visible.length === 0 && <p className="py-3 text-sm text-fg-muted">ไม่มีงานพักที่ตรงกับตัวกรอง</p>}</div>
++    {selected && <ReleaseDialog key={selected.id} hold={selected} lineId={lineId} onClose={() => setSelected(null)} onDone={onBoard} />}
++  </section>;
++}
+diff --git a/src/components/production-lots/lot-order-board.tsx b/src/components/production-lots/lot-order-board.tsx
+index 9c491c1723687d69efcb3d7741aa3154c69350e0..11c67f89535e57f01b97b4a2a982d73085dea0ac 100644
+--- a/src/components/production-lots/lot-order-board.tsx
++++ b/src/components/production-lots/lot-order-board.tsx
+@@ -45,6 +45,7 @@ import { TransferDialog } from "./transfer-dialog";
+ import { TransferTagsDialog } from "./transfer-tags-dialog";
+ import { TransferTagSheet, type TagLabelContext } from "./transfer-tag-sheet";
+ import { CONNECTION_ERROR_MESSAGE } from "@/lib/user-error";
++import { HoldList } from "./hold-list";
+ 
+ type Pending =
+   | { kind: "produce"; lineId: string; step: BoardStep; session: number }
+@@ -71,7 +72,7 @@ type Pending =
+       session: number;
+     };
+ 
+-const fmt = (n: number) => n.toLocaleString("th-TH");
++const fmt = (n: number) => Number(n).toLocaleString("th-TH", { maximumFractionDigits: 0 });
+ 
+ /**
+  * Lot-model production order (plan Phase 8): one Process Board per order
+@@ -103,6 +104,7 @@ export function LotOrderBoard({
+ }) {
+   const router = useRouter();
+   const [boards, setBoards] = useState(initialBoards);
++  const [holdRefreshKey, setHoldRefreshKey] = useState(0);
+   const [pending, setPending] = useState<Pending | null>(null);
+   const [session, setSession] = useState(0);
+   const [labels, setLabels] = useState<{
+@@ -128,6 +130,7 @@ export function LotOrderBoard({
+     setPending({ ...p, session: session + 1 } as Pending);
+   };
+   const applyBoard = (board: LineBoard) => {
++    setHoldRefreshKey((key) => key + 1);
+     // The header badge ("เสร็จสิ้น") is server-rendered: refresh when the order
+     // completes or reopens.
+     const before = boards.find((b) => b.line.id === board.line.id);
+@@ -237,6 +240,7 @@ export function LotOrderBoard({
+                   </span>{" "}
+                   {line.product?.name}
+                 </h2>
++                {!!line.openHoldCount && <Badge variant="warning">งานพัก {line.openHoldCount}</Badge>}{!!line.overdueHoldCount && <Badge variant="danger">เลยกำหนด {line.overdueHoldCount}</Badge>}
+               </div>
+               <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
+                 <Kpi label="แผน" value={line.plannedQty} />
+@@ -407,6 +411,7 @@ export function LotOrderBoard({
+                         </div>
+                       </dl>
+                       <p className="px-4 pb-3 pt-2 text-xs leading-relaxed text-fg-secondary">
++                        {!!step.heldReplacementQty && <Badge variant="warning">รออะไหล่ {fmt(step.heldReplacementQty)}</Badge>}{!!step.heldRepairQty && <Badge variant="info">รอซ่อม {fmt(step.heldRepairQty)}</Badge>}{" "}
+                         รับมา {fmt(step.inputQty)} · ผลิตได้{" "}
+                         {fmt(step.producedQty)}
+                         {step.transferredQty
+@@ -500,7 +505,7 @@ export function LotOrderBoard({
+                               <ClipboardPen className="size-4 shrink-0" />
+                             )}
+                             <span className="truncate">
+-                              {isReceiving ? "รับเข้า" : "บันทึกผลิต"}
++                              {isReceiving ? (line.targetType === "material" ? "รับเข้า" : "Receive FG") : "บันทึกผลิต"}
+                             </span>
+                           </Button>
+                           )}
+@@ -562,6 +567,7 @@ export function LotOrderBoard({
+                 );
+               })}
+             </ol>
++            <HoldList lineId={line.id} canRelease={act} refreshKey={holdRefreshKey} visibleStepCode={visibleStepCode} onBoard={applyBoard} />
+           </section>
+         );
+       })}
+@@ -579,6 +585,7 @@ export function LotOrderBoard({
+           key={pending.session}
+           lineId={pending.lineId}
+           step={pending.step}
++          isFinishedProduct={boards.find((board) => board.line.id === pending.lineId)?.line.targetType !== "material"}
+           rejectReasons={rejectReasons}
+           showBoxList
+           onClose={() => setPending(null)}
+diff --git a/src/components/production-lots/produce-dialog.tsx b/src/components/production-lots/produce-dialog.tsx
+index 75f7e3f308fe0ef77f3af1a523bc3fb8f44907fc..cb5297145a9d3aab8d04c0018bcf7c89311220c6 100644
+--- a/src/components/production-lots/produce-dialog.tsx
++++ b/src/components/production-lots/produce-dialog.tsx
+@@ -3,9 +3,10 @@
+ import { FieldError } from "@/components/ui/field-error";
+ import { Loader2, Plus, Trash2 } from "lucide-react";
+ import { useEffect, useRef, useState } from "react";
++import { useRouter } from "next/navigation";
+ import { ENABLED_PRODUCE_MODES, type ProduceMode } from "@/lib/production-flags";
+ import { toast } from "sonner";
+-import { checkStepBoxAction, getAllocationPreviewAction, listStepBoxesAction, nextStepBoxAction, produceLotAction } from "@/app/(dashboard)/production/products/orders/actions";
++import { checkStepBoxAction, getAllocationPreviewAction, getReplacementPartsAction, listStepBoxesAction, nextStepBoxAction, produceLotAction } from "@/app/(dashboard)/production/products/orders/actions";
+ import { Badge } from "@/components/ui/badge";
+ import { Button } from "@/components/ui/button";
+ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+@@ -18,9 +19,11 @@ import {
+   DialogTitle,
+ } from "@/components/ui/dialog";
+ import { Input } from "@/components/ui/input";
++import { Checkbox } from "@/components/ui/checkbox";
+ import { Label } from "@/components/ui/label";
+ import { ScanInput, type ScanResult } from "@/components/ui/scan-input";
+-import type { AllocationPreview, BoardStep, BoxCheck, LineBoard, StepBoxRow, StepTag } from "@/lib/api/production-lots";
++import type { AllocationPreview, BoardStep, BoxCheck, LineBoard, ReplacementPart, StepBoxRow, StepTag, StockShortfall } from "@/lib/api/production-lots";
++import { defaultPartQuantity, HOLD_TYPE_LABELS, validateDefectRows, type DefectType } from "@/lib/production-holds";
+ import { currentProductionDay, formatThaiDate, type Shift } from "@/lib/production-day";
+ import { cn } from "@/lib/utils";
+ import { DayShiftFields } from "./day-shift-fields";
+@@ -79,6 +82,7 @@ export function ProduceDialog({
+ }: {
+   lineId: string;
+   step: BoardStep;
++  isFinishedProduct: boolean;
+   rejectReasons: RejectReasonOption[];
+   onClose: () => void;
+   /** `splits`: boxes this record split — their new QR labels to print. */
+@@ -91,6 +95,7 @@ export function ProduceDialog({
+    */
+   showBoxList?: boolean;
+ }) {
++  const router = useRouter();
+   const [requestId] = useState(() => crypto.randomUUID());
+   const initialDay = currentProductionDay();
+   const canPick = step.stepIndex > 0;
+@@ -157,7 +162,12 @@ export function ProduceDialog({
+   const [good, setGood] = useState("");
+   const [date, setDate] = useState(initialDay.productionDate);
+   const [shift, setShift] = useState<Shift>(initialDay.shift);
+-  const [rejects, setRejects] = useState<Array<{ key: number; reasonId: string; qty: string }>>([]);
++  const [rejects, setRejects] = useState<Array<{ key: number; reasonId: string; qty: string; type: DefectType; repairerName: string; dueDate: string }>>([]);
++  const [parts, setParts] = useState<ReplacementPart[] | null>(null);
++  const [partError, setPartError] = useState<string | null>(null);
++  const [selectedParts, setSelectedParts] = useState<Record<string, { checked: boolean; quantity: string; edited: boolean }>>({});
++  const [attempted, setAttempted] = useState(false);
++  const [shortfalls, setShortfalls] = useState<StockShortfall[]>([]);
+   const [remark, setRemark] = useState("");
+   const [saving, setSaving] = useState(false);
+ 
+@@ -177,7 +187,26 @@ export function ProduceDialog({
+   // FIFO split of the good pieces across source lots, for display only — the
+   // server draws the real split (rejects come after good pieces).
+   const fifoSplit = splitFifo(sources, goodQty);
+-  const rejectRows = rejects.map((r) => ({ reasonId: r.reasonId, qty: Number(r.qty) || 0 }));
++  const rejectRows = rejects.map((r) => ({ reasonId: r.reasonId, qty: Number(r.qty) || 0, type: r.type, ...(r.type === "REPAIR" ? { repairerName: r.repairerName.trim(), dueDate: r.dueDate } : {}) }));
++  const replacementCount = rejects.filter((r) => r.type === "REPLACEMENT").reduce((sum, r) => sum + (Number(r.qty) || 0), 0);
++  const hasReplacement = rejects.some((r) => r.type === "REPLACEMENT");
++  useEffect(() => {
++    if (!hasReplacement || parts !== null || partError) return;
++    let active = true;
++    getReplacementPartsAction(lineId).then((result) => {
++      if (!active) return;
++      if (result.status === "success") setParts(result.parts);
++      else setPartError(result.message);
++    });
++    return () => { active = false; };
++  }, [hasReplacement, lineId, parts, partError]);
++  const todayParts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
++  const today = ["year", "month", "day"].map((key) => todayParts.find((part) => part.type === key)?.value ?? "").join("-");
++  const defectErrors = validateDefectRows(rejects, today);
++  const selected = (parts ?? []).filter((part) => selectedParts[part.materialId]?.checked).map((part) => ({
++    materialId: part.materialId,
++    quantity: selectedParts[part.materialId]?.edited ? selectedParts[part.materialId].quantity : defaultPartQuantity(part.qtyPerPiece, replacementCount),
++  }));
+   const rejectTotal = rejectRows.reduce((sum, r) => sum + r.qty, 0);
+   const total = goodQty + rejectTotal;
+   const over = total > (byBoxes ? boxesLeft : step.waitingQty);
+@@ -192,6 +221,7 @@ export function ProduceDialog({
+     (!byBoxes || (scanned.length > 0 && (partial || total === boxesLeft)));
+   const isFirst = step.stepIndex === 0;
+   const isReceiving = step.receivingType !== "NONE";
++  const actionLabel = isReceiving ? "รับเข้า" : "บันทึกผลิต";
+ 
+   function focusScan() {
+     // After React re-rendered, so the field is ready for the next scan.
+@@ -262,12 +292,15 @@ export function ProduceDialog({
+ 
+   async function submit(e: React.FormEvent) {
+     e.preventDefault();
++    setAttempted(true);
++    if (Object.keys(defectErrors).length || (hasReplacement && (!selected.length || selected.some((part) => !/^\d+(?:\.\d{1,4})?$/.test(part.quantity) || Number(part.quantity) <= 0)))) return;
+     if (!valid || saving) return;
+     setSaving(true);
+     const result = await produceLotAction(lineId, step.stepIndex, {
+       requestId,
+       goodQty,
+       rejects: rejectRows.length ? rejectRows : undefined,
++      ...(hasReplacement ? { replacementParts: selected } : {}),
+       ...(byBoxes ? { boxes: scanned.map((b) => b.qrCode) } : {}),
+       ...(manual
+         ? {
+@@ -281,16 +314,22 @@ export function ProduceDialog({
+     });
+     setSaving(false);
+     if (result.status === "error") {
++      setShortfalls(result.shortfalls ?? []);
+       toast.error(result.message);
+       return;
+     }
+     const lot = result.result.lot;
++    const scrapQty = rejects.filter((row) => row.type === "SCRAP").reduce((sum, row) => sum + (Number(row.qty) || 0), 0);
++    const heldQty = result.result.holds.reduce((sum, hold) => sum + hold.qty, 0);
+     const message = lot
+-      ? `${isReceiving ? "รับเข้า" : "บันทึกผลิต"} ${goodQty} ชิ้น → ${lot.lotNo}${lot.isNew ? " (Lot ใหม่)" : ""}${rejectTotal ? ` · ของเสีย ${rejectTotal}` : ""}`
+-      : `บันทึกของเสีย ${rejectTotal} ชิ้น`;
++      ? `${actionLabel} ${goodQty} ชิ้น → ${lot.lotNo}${lot.isNew ? " (Lot ใหม่)" : ""}${scrapQty ? ` · เสียทิ้ง ${scrapQty}` : ""}${heldQty ? ` · พักงาน ${heldQty}` : ""}`
++      : `บันทึก${scrapQty ? `เสียทิ้ง ${scrapQty} ชิ้น` : ""}${scrapQty && heldQty ? " · " : ""}${heldQty ? `พักงาน ${heldQty} ชิ้น` : ""}`;
+     toast.success(message, {
+       duration: 10000,
+-      action: onUndo
++      description: result.result.jobOrder ? `ออกใบเบิกอะไหล่ ${result.result.jobOrder.code}` : undefined,
++      action: result.result.jobOrder
++        ? { label: "ไปที่ใบจัดงาน", onClick: () => router.push(`/job-orders/${result.result.jobOrder!.id}`) }
++        : onUndo
+         ? { label: "กลับรายการ", onClick: () => onUndo({ lineId, requestId, label: message }) }
+         : undefined,
+     });
+@@ -303,7 +342,7 @@ export function ProduceDialog({
+         <form onSubmit={submit} className="flex flex-col gap-4">
+           <DialogHeader>
+             <DialogTitle>
+-              {isReceiving ? "รับเข้า" : "บันทึกผลิต"} · {step.code} {step.name}
++              {actionLabel} · {step.code} {step.name}
+             </DialogTitle>
+             <DialogDescription>
+               รอ{isReceiving ? "รับเข้า" : "ผลิต"} {step.waitingQty.toLocaleString("th-TH")} ชิ้น · ดึงงานที่รอนานสุดก่อน (FIFO) ·
+@@ -575,7 +614,7 @@ export function ProduceDialog({
+                   variant="ghost"
+                   disabled={!rejectReasons.length}
+                   onClick={() =>
+-                    setRejects((rows) => [...rows, { key: Date.now(), reasonId: rejectReasons[0]?.id ?? "", qty: "" }])
++                    setRejects((rows) => [...rows, { key: Date.now(), reasonId: rejectReasons[0]?.id ?? "", qty: "", type: "SCRAP", repairerName: "", dueDate: "" }])
+                   }
+                 >
+                   <Plus className="size-4" /> เพิ่มของเสีย
+@@ -585,7 +624,8 @@ export function ProduceDialog({
+                 <p className="text-xs text-fg-muted">ยังไม่มีเหตุผลของเสียในข้อมูลหลัก — เพิ่มได้ที่ ข้อมูลหลัก › เหตุผลการปฏิเสธ</p>
+               )}
+               {rejects.map((row, i) => (
+-                <div key={row.key} className="flex items-end gap-2">
++                <div key={row.key} className="flex flex-col gap-2 rounded-md border border-border p-2">
++                <div className="flex items-end gap-2">
+                   <div className="flex min-w-0 flex-1 flex-col gap-1">
+                     <Label htmlFor={`pd-rr-${row.key}`} className="sr-only">
+                       เหตุผลของเสีย {i + 1}
+@@ -624,9 +664,32 @@ export function ProduceDialog({
+                     <Trash2 className="size-4" />
+                   </Button>
+                 </div>
++                <div role="radiogroup" aria-label={`ประเภทของเสีย ${i + 1}`} className="flex flex-wrap gap-3 text-sm">
++                  {(["SCRAP", "REPLACEMENT", "REPAIR"] as const).map((type) => <label key={type} className="flex items-center gap-1"><input type="radio" name={`defect-${row.key}`} checked={row.type === type} onChange={() => setRejects((rows) => rows.map((r) => r.key === row.key ? { ...r, type } : r))} />{HOLD_TYPE_LABELS[type]}</label>)}
++                </div>
++                {row.type === "REPAIR" && <div className="grid gap-2 sm:grid-cols-2">
++                  <div><Label htmlFor={`repairer-${row.key}`}>ผู้รับไปซ่อม</Label><Input id={`repairer-${row.key}`} value={row.repairerName} maxLength={120} aria-invalid={!!(attempted && defectErrors[`${i}.repairerName`])} aria-describedby={attempted && defectErrors[`${i}.repairerName`] ? `repairer-error-${row.key}` : undefined} onChange={(e) => setRejects((rows) => rows.map((r) => r.key === row.key ? { ...r, repairerName: e.target.value } : r))} /><FieldError id={`repairer-error-${row.key}`} message={attempted ? defectErrors[`${i}.repairerName`] : undefined} /></div>
++                  <div><Label htmlFor={`due-${row.key}`}>กำหนดเสร็จ</Label><Input id={`due-${row.key}`} type="date" min={today} value={row.dueDate} aria-invalid={!!(attempted && defectErrors[`${i}.dueDate`])} aria-describedby={attempted && defectErrors[`${i}.dueDate`] ? `due-error-${row.key}` : undefined} onChange={(e) => setRejects((rows) => rows.map((r) => r.key === row.key ? { ...r, dueDate: e.target.value } : r))} /><FieldError id={`due-error-${row.key}`} message={attempted ? defectErrors[`${i}.dueDate`] : undefined} /></div>
++                </div>}
++                </div>
+               ))}
+             </div>
+ 
++            {hasReplacement && <div className="flex flex-col gap-2 rounded-md border border-border p-3">
++              <p className="text-sm font-medium">อะไหล่ที่ต้องเบิก</p>
++              {parts === null && !partError && <p className="text-sm text-fg-muted">กำลังโหลดรายการอะไหล่…</p>}
++              {partError && <FieldError message={partError} />}
++              {parts?.length === 0 && <p className="text-sm text-fg-muted">รายการนี้ไม่มี BOM จึงเบิกอะไหล่ไม่ได้ เลือกเสียทิ้งหรือรอซ่อมแทน</p>}
++              {parts?.map((part) => {
++                const selection = selectedParts[part.materialId];
++                const quantity = selection?.edited ? selection.quantity : defaultPartQuantity(part.qtyPerPiece, replacementCount);
++                return <div key={part.materialId} className="flex items-center gap-2"><Checkbox id={`part-${part.materialId}`} checked={!!selection?.checked} onCheckedChange={(checked) => setSelectedParts((old) => ({ ...old, [part.materialId]: { checked: checked === true, quantity, edited: !!selection?.edited } }))} /><Label htmlFor={`part-${part.materialId}`} className="flex-1">{part.code} · {part.name}</Label><Input aria-label={`จำนวน ${part.name}`} inputMode="decimal" className="w-24" disabled={!selection?.checked} value={quantity} onChange={(e) => setSelectedParts((old) => ({ ...old, [part.materialId]: { checked: true, quantity: e.target.value, edited: true } }))} /><span className="text-sm">{part.unitName}</span></div>;
++              })}
++              {attempted && !selected.length && <FieldError message="กรุณาเลือกอะไหล่ที่ต้องเบิก" />}
++              {attempted && selected.some((part) => !/^\d+(?:\.\d{1,4})?$/.test(part.quantity) || Number(part.quantity) <= 0) && <FieldError message="จำนวนอะไหล่ต้องมากกว่า 0 และมีทศนิยมไม่เกิน 4 ตำแหน่ง" />}
++            </div>}
++            {shortfalls.length > 0 && <div role="alert" className="rounded-md border border-danger p-3 text-sm text-danger">สต็อกไม่เพียงพอ{shortfalls.map((row) => <p key={row.materialId}>{row.materialCode} ต้องการ {row.required} มี {row.available} ขาด {row.shortage}</p>)}</div>}
++
+             <div className="flex flex-col gap-1.5">
+               <Label htmlFor="pd-remark">หมายเหตุ (ไม่บังคับ)</Label>
+               <Input id="pd-remark" value={remark} maxLength={500} onChange={(e) => setRemark(e.target.value)} />
+@@ -643,7 +706,7 @@ export function ProduceDialog({
+             <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>
+               ยกเลิก
+             </Button>
+-            <Button type="submit" disabled={!valid || saving}>
++            <Button type="submit" disabled={!valid || saving || (hasReplacement && (parts === null || parts.length === 0))}>
+               {saving && <Loader2 className="size-4 animate-spin" />}
+               {byBoxes && !partial && scanned.length > 0
+                 ? `ยืนยันปิดงาน ${scanned.length.toLocaleString("th-TH")} กล่อง`
+diff --git a/src/lib/api/material-job-orders.ts b/src/lib/api/material-job-orders.ts
+index 3ebee64a24bbeb080b772e9525ee78da0211ae26..5880da1478b9c7b44d0c99fe3a94e6d12441d264 100644
+--- a/src/lib/api/material-job-orders.ts
++++ b/src/lib/api/material-job-orders.ts
+@@ -4,13 +4,15 @@ import type { MaterialJobOrderStatus } from "./production-plans";
+ export interface MaterialJobOrderListRow {
+   id: string;
+   code: string;
++  kind?: "PLAN" | "REPLACEMENT";
++  productionOrderCode?: string | null;
+   status: MaterialJobOrderStatus;
+   productionPlan: {
+     id: string;
+     code: string;
+     approvedAt: string | null;
+     approvedBy: string | null;
+-  };
++  } | null;
+   products: Array<{
+     productCode: string;
+     productName: string;
+@@ -53,6 +55,13 @@ export interface MaterialJobOrderPickLine {
+ export interface MaterialJobOrderDetail {
+   id: string;
+   code: string;
++  kind?: "PLAN" | "REPLACEMENT";
++  replacement?: {
++    productionOrderCode: string;
++    lineTarget: { code: string; name: string; targetType: string };
++    holds: Array<{ code: string; stepCode: string; stepName: string; qty: number; reasonName: string; lotNos: string[] }>;
++    requestedBy: string | null; issueReportNo: string | null;
++  } | null;
+   status: MaterialJobOrderStatus;
+   version: number;
+   printCount: number;
+@@ -83,7 +92,7 @@ export interface MaterialJobOrderDetail {
+       needByDate: string;
+       bomVersion: string | null;
+     }>;
+-  };
++  } | null;
+   materials: MaterialJobOrderMaterialSummary[];
+   pickLines: MaterialJobOrderPickLine[];
+   disbursements: Array<{
+@@ -101,6 +110,7 @@ export interface PaginatedMaterialJobOrders {
+ }
+ 
+ export interface ListMaterialJobOrdersParams {
++  kind?: "PLAN" | "REPLACEMENT";
+   targetType?: "product" | "material";
+   page?: number;
+   limit?: number;
+diff --git a/src/lib/api/production-lots.ts b/src/lib/api/production-lots.ts
+index f72efe29bcabd3be1c02b84f8eab8777c1461056..d78c8f5fdc6d062d129a3d323ea01187b55be47f 100644
+--- a/src/lib/api/production-lots.ts
++++ b/src/lib/api/production-lots.ts
+@@ -30,6 +30,8 @@ export interface BoardStep {
+   readyQty: number;
+   transferredQty: number;
+   rejectedQty: number;
++  heldReplacementQty: number;
++  heldRepairQty: number;
+   closedQty: number;
+   lots: BoardLot[];
+ }
+@@ -51,6 +53,8 @@ export interface LineBoard {
+     receivedQty: number;
+     rejectedQty: number;
+     shortClosedQty: number;
++    openHoldCount: number;
++    overdueHoldCount: number;
+   };
+   steps: BoardStep[];
+ }
+@@ -58,7 +62,8 @@ export interface LineBoard {
+ export interface ProducePayload {
+   requestId: string;
+   goodQty: number;
+-  rejects?: Array<{ reasonId: string; qty: number }>;
++  rejects?: Array<{ reasonId: string; qty: number; type?: "SCRAP" | "REPLACEMENT" | "REPAIR"; repairerName?: string; dueDate?: string }>;
++  replacementParts?: Array<{ materialId: string; quantity: string }>;
+   /** Box QR codes scanned at this step: pieces come from exactly these boxes. */
+   boxes?: string[];
+   /** MANUAL: good pieces drawn from the named source lots (prev. step). */
+@@ -71,6 +76,9 @@ export interface ProducePayload {
+ 
+ export interface ProduceResult {
+   replayed: boolean;
++  holds: Array<{ id: string; code: string; holdType: "REPAIR" | "REPLACEMENT"; qty: number }>;
++  jobOrder: { id: string; code: string } | null;
++  issueReportNo: string | null;
+   lot: {
+     id: string;
+     lotNo: string;
+@@ -218,6 +226,7 @@ export interface TransferTagTrace extends TraceContext {
+     qty: number;
+     doneQty: number;
+     left: number;
++    heldQty?: number;
+     status: "WAITING" | "PARTIAL" | "DONE" | "CLOSED";
+     origins: OriginShare[];
+   } | null;
+@@ -230,6 +239,7 @@ export interface TransferTagTrace extends TraceContext {
+   }>;
+   qty: number;
+   waitingQty: number;
++  heldQty?: number;
+   producedQty: number;
+   rejectedQty: number;
+   closedQty: number;
+@@ -297,6 +307,33 @@ const auth = (accessToken: string) => ({
+   Authorization: `Bearer ${accessToken}`,
+ });
+ 
++export interface HoldView {
++  id: string; code: string; stepIndex: number; stepCode: string; stepName: string;
++  holdType: "REPAIR" | "REPLACEMENT"; qty: number; reasonName: string;
++  status: "OPEN" | "RELEASED" | "CANCELLED"; repairerName: string | null;
++  dueDate: string | null; overdue: boolean;
++  jobOrder: { id: string; code: string; status: string } | null;
++  issueReportNo: string | null; createdAt: string; releasedAt: string | null;
++}
++export interface ReplacementPart {
++  materialId: string; code: string; name: string; unitName: string | null; qtyPerPiece: string;
++}
++export interface StockShortfall {
++  materialId: string; materialCode: string; materialName: string;
++  required: string; available: string; shortage: string;
++}
++export function listHolds(token: string, lineId: string) {
++  return apiFetch<HoldView[]>(`/production/lines/${lineId}/holds`, { headers: auth(token) });
++}
++export function getReplacementParts(token: string, lineId: string) {
++  return apiFetch<ReplacementPart[]>(`/production/lines/${lineId}/replacement-parts`, { headers: auth(token) });
++}
++export function releaseRepairHold(token: string, holdId: string, input: { requestId: string; remark?: string }) {
++  return apiFetch<{ id: string; status: string }>(`/production/holds/${holdId}/release-repair`, {
++    method: "POST", headers: auth(token), body: JSON.stringify(input),
++  });
++}
++
+ export interface ReverseResult {
+   replayed: boolean;
+   reversedRequestId: string;
+@@ -315,6 +352,7 @@ export interface HistoryEntry {
+   stepCode: string;
+   goodQty: number;
+   rejectQty: number;
++  heldQty: number;
+   closedQty: number;
+   transferredQty: number;
+   packedQty: number;
+@@ -611,6 +649,7 @@ export interface CommercialTrace {
+     boxNo: number;
+   }>;
+   materialLots: Array<{
++    source: "PLAN" | "REPLACEMENT";
+     materialCode: string;
+     materialName: string;
+     internalLotNo: string;
+diff --git a/src/lib/filters/material-job-orders-filters.ts b/src/lib/filters/material-job-orders-filters.ts
+index 6fba653be1be96abc6e0da27a103d64a2021019c..d3f711351c1d497e11659424fc6ab7847199280a 100644
+--- a/src/lib/filters/material-job-orders-filters.ts
++++ b/src/lib/filters/material-job-orders-filters.ts
+@@ -1,6 +1,7 @@
+ import type { MaterialJobOrderStatus } from "@/lib/api/production-plans";
+ 
+ export interface MaterialJobOrdersFilterState {
++  kind: "" | "PLAN" | "REPLACEMENT";
+   search: string;
+   status: "all" | MaterialJobOrderStatus;
+   approvedDateFrom: string;
+@@ -19,7 +20,9 @@ export function readMaterialJobOrdersFilters(
+   params: URLSearchParams,
+ ): MaterialJobOrdersFilterState {
+   const status = params.get("status");
++  const kind = params.get("kind");
+   return {
++    kind: kind === "PLAN" || kind === "REPLACEMENT" ? kind : "",
+     search: params.get("search") ?? "",
+     status: MATERIAL_JOB_ORDER_STATUSES.includes(
+       status as MaterialJobOrderStatus,
+@@ -54,6 +57,7 @@ export function buildMaterialJobOrdersChips(
+     key: keyof MaterialJobOrdersFilterState;
+     label: string;
+   }> = [];
++  if (filters.kind) chips.push({ key: "kind", label: `ประเภท: ${filters.kind === "PLAN" ? "ใบจัดงานแผน" : "เบิกทดแทน"}` });
+   if (filters.status !== "all")
+     chips.push({
+       key: "status",
+diff --git a/src/lib/material-job-orders.test.tsx b/src/lib/material-job-orders.test.tsx
+index 1040cea74f17f7f987a2aab514d70ef27caad2c3..474297090f6efbfc79f66e3397f465efb3ec6dd0 100644
+--- a/src/lib/material-job-orders.test.tsx
++++ b/src/lib/material-job-orders.test.tsx
+@@ -55,6 +55,13 @@ test("job order filters default to no filters when the URL has none", () => {
+   assert.deepEqual(buildMaterialJobOrdersChips(filters), []);
+ });
+ 
++test("job order kind is validated and shown as a filter chip", () => {
++  const filters = readMaterialJobOrdersFilters(new URLSearchParams("kind=REPLACEMENT"));
++  assert.equal(filters.kind, "REPLACEMENT");
++  assert.ok(buildMaterialJobOrdersChips(filters).some((chip) => chip.label === "ประเภท: เบิกทดแทน"));
++  assert.equal(readMaterialJobOrdersFilters(new URLSearchParams("kind=unknown")).kind, "");
++});
++
+ test("builds a full-stock issue payload from every eligible picked line", () => {
+   const items = buildAllOutstandingIssueItems([
+     pickLine({ reservationId: "reservation-1", outstandingQuantity: "10.2500" }),
+diff --git a/src/lib/production-holds.test.ts b/src/lib/production-holds.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..638e5d88638907de82dad56101a0a765d6a624e3
+--- /dev/null
++++ b/src/lib/production-holds.test.ts
+@@ -0,0 +1,16 @@
++import { strict as assert } from "node:assert";
++import { test } from "node:test";
++import { defaultPartQuantity, isOverdue, validateDefectRows } from "./production-holds";
++
++test("replacement quantity uses exact decimal arithmetic", () => {
++  assert.equal(defaultPartQuantity("1.5", 3), "4.5");
++  assert.equal(defaultPartQuantity("2.0000", 2), "4");
++});
++test("repair details and due dates are validated", () => {
++  assert.equal(isOverdue("2026-11-28", "2026-11-29"), true);
++  assert.equal(isOverdue("2026-11-29", "2026-11-29"), false);
++  assert.deepEqual(validateDefectRows([{ type: "REPAIR", reasonId: "", repairerName: "", dueDate: "2026-11-28" }], "2026-11-29"), {
++    "0.reasonId": "กรุณาเลือกสาเหตุ", "0.repairerName": "กรุณาระบุผู้รับไปซ่อม", "0.dueDate": "กำหนดเสร็จต้องไม่ก่อนวันนี้",
++  });
++  assert.deepEqual(validateDefectRows([{ type: "SCRAP", reasonId: "1" }], "2026-11-29"), {});
++});
+diff --git a/src/lib/production-holds.ts b/src/lib/production-holds.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..55ef576134ac8f3ceabcfa1eaff4dc8238706478
+--- /dev/null
++++ b/src/lib/production-holds.ts
+@@ -0,0 +1,34 @@
++export type DefectType = "SCRAP" | "REPLACEMENT" | "REPAIR";
++export interface DefectRowDraft {
++  type: DefectType;
++  reasonId: string;
++  repairerName?: string;
++  dueDate?: string;
++}
++export const HOLD_TYPE_LABELS: Record<DefectType, string> = {
++  SCRAP: "เสียทิ้ง", REPLACEMENT: "ต้องเบิกใหม่", REPAIR: "รอซ่อม",
++};
++
++export function defaultPartQuantity(qtyPerPiece: string, pieces: number): string {
++  if (!/^\d+(?:\.\d+)?$/.test(qtyPerPiece) || !Number.isSafeInteger(pieces) || pieces < 0) return "0";
++  const [whole, fraction = ""] = qtyPerPiece.split(".");
++  const value = BigInt(whole + fraction) * BigInt(pieces);
++  if (!fraction.length) return value.toString();
++  const digits = value.toString().padStart(fraction.length + 1, "0");
++  const decimal = digits.slice(-fraction.length).replace(/0+$/, "");
++  return decimal ? `${digits.slice(0, -fraction.length)}.${decimal}` : digits.slice(0, -fraction.length);
++}
++
++export const isOverdue = (dueDate: string, today: string) => dueDate < today;
++
++export function validateDefectRows(rows: DefectRowDraft[], today: string): Record<string, string> {
++  const errors: Record<string, string> = {};
++  rows.forEach((row, index) => {
++    if (!row.reasonId) errors[`${index}.reasonId`] = "กรุณาเลือกสาเหตุ";
++    if (row.type !== "REPAIR") return;
++    if (!row.repairerName?.trim()) errors[`${index}.repairerName`] = "กรุณาระบุผู้รับไปซ่อม";
++    if (!row.dueDate) errors[`${index}.dueDate`] = "กรุณาระบุกำหนดเสร็จ";
++    else if (isOverdue(row.dueDate, today)) errors[`${index}.dueDate`] = "กำหนดเสร็จต้องไม่ก่อนวันนี้";
++  });
++  return errors;
++}
+diff --git a/src/lib/scan-status.test.ts b/src/lib/scan-status.test.ts
+index 5dc57260c9a6d3ea66b43cfa19c6c98d609b7ea3..c205b65932d31928b7314d22d0e402180e32fae7 100644
+--- a/src/lib/scan-status.test.ts
++++ b/src/lib/scan-status.test.ts
+@@ -82,3 +82,16 @@ test("an old split label warns and names the new label", () => {
+   assert.equal(status.headline?.value, "60");
+   assert.match(status.notice ?? "", /TQ-1-S2-01-B001-R1/);
+ });
++
++test("a fully consumed transfer box with an open hold is not reported as finished", () => {
++  const result = {
++    ...context, kind: "TRANSFER", qrCode: "TQ-1-S2-01-B001",
++    fromStep: { stepIndex: 0, code: "WE" }, toStep: { stepIndex: 1, code: "PS", name: "Press" },
++    sourceLotNo: "WE-1", sentAt: "2026-11-27",
++    box: { qrCode: "TQ-1-S2-01-B001", boxNo: 1, boxCount: 1, revision: 1, supersededBy: null, qty: 10, doneQty: 10, left: 0, heldQty: 2, status: "DONE", origins: [] },
++    boxes: [], qty: 10, waitingQty: 0, heldQty: 2, producedQty: 8, rejectedQty: 0, closedQty: 0, producedInto: [], origins: [], lineage: lotNode,
++  } as unknown as ScanResult;
++  const status = productScanStatus(result, "TQ-1-S2-01-B001");
++  assert.equal(status.status.label, "มีงานพักที่ PS Press");
++  assert.ok(status.facts.some((fact) => fact.label === "งานพัก" && fact.value === "2 ชิ้น"));
++});
+diff --git a/src/lib/scan-status.ts b/src/lib/scan-status.ts
+index f2d61065f81821f81441ec79266da813eda832a5..029b08cd659450d0521130b0768809e21eef133e 100644
+--- a/src/lib/scan-status.ts
++++ b/src/lib/scan-status.ts
+@@ -24,7 +24,7 @@ export interface ScanStatus {
+ }
+ 
+ const num = (value: number | string | null | undefined) =>
+-  Number(value ?? 0).toLocaleString("th-TH", { maximumFractionDigits: 2 });
++  Number(value ?? 0).toLocaleString("th-TH", { maximumFractionDigits: 0 });
+ 
+ export function thaiDate(value: string | null | undefined): string {
+   if (!value) return "—";
+@@ -115,9 +115,13 @@ function transfer(trace: TransferTagTrace, code: string): ScanStatus {
+   const step = `${trace.toStep.code} ${trace.toStep.name}`.trim();
+   const box = trace.box;
+   const status = box
+-    ? (TRANSFER_BOX_STATUS[box.status]?.(step) ?? { label: box.status, tone: "neutral" as ScanTone })
++    ? (box.heldQty && box.left === 0
++      ? { label: `มีงานพักที่ ${step}`, tone: "warning" as ScanTone }
++      : (TRANSFER_BOX_STATUS[box.status]?.(step) ?? { label: box.status, tone: "neutral" as ScanTone }))
+     : trace.waitingQty > 0
+       ? { label: `รอผลิตที่ ${step}`, tone: "warning" as ScanTone }
++      : trace.heldQty
++        ? { label: `มีงานพักที่ ${step}`, tone: "warning" as ScanTone }
+       : { label: `ผ่าน ${step} แล้ว`, tone: "success" as ScanTone };
+   return {
+     domain: "product",
+@@ -133,6 +137,7 @@ function transfer(trace: TransferTagTrace, code: string): ScanStatus {
+       { label: "ไปขั้นตอน", value: step },
+       { label: "ใบสั่งผลิต", value: trace.productionOrder.code },
+       { label: "Lot ต้นทาง", value: trace.sourceLotNo },
++      ...((box ? box.heldQty : trace.heldQty) ? [{ label: "งานพัก", value: `${num((box ? box.heldQty : trace.heldQty) ?? 0)} ชิ้น` }] : []),
+       ...(box ? [{ label: "กล่องที่", value: `${box.boxNo} / ${box.boxCount}` }] : []),
+       { label: "ส่งต่อเมื่อ", value: thaiDate(trace.sentAt) },
+     ],

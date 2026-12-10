@@ -3,7 +3,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { CommercialTrace } from "@/lib/api/production-lots";
 import { formatThaiDate } from "@/lib/production-day";
 
-const fmt = (n: number) => n.toLocaleString("th-TH");
+const fmt = (n: number) => Number(n).toLocaleString("th-TH", { maximumFractionDigits: 0 });
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -141,10 +141,11 @@ export function CommercialTraceSections({ trace }: { trace: CommercialTrace }) {
                     <TableCell className="whitespace-nowrap">{formatThaiDate(lot.receiveDate)}</TableCell>
                     <TableCell className="text-xs">
                       <span className="font-mono">{lot.jobOrderCode ?? "—"}</span>
+                      {lot.source === "REPLACEMENT" && <Badge variant="warning" className="ml-1">เบิกทดแทน</Badge>}
                       {lot.pickedDate && <span className="block text-fg-muted">{formatThaiDate(lot.pickedDate)}</span>}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {fmt(lot.issuedQty)} {lot.unit ?? ""}
+                      {Number(lot.issuedQty).toLocaleString("th-TH", { maximumFractionDigits: 4 })} {lot.unit ?? ""}
                     </TableCell>
                   </TableRow>
                 ))}

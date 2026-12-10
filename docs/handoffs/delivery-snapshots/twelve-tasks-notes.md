@@ -1,0 +1,10 @@
+# ชุด patch งานพัก 12 ข้อ
+
+- `dashboard-twelve-tasks.patch` ใช้กับ dashboard HEAD `8ba383ba2ee7084ebb627a9519c3c35793a01ed0`; tree หลัง apply `d05c912e44e87ca048d7d0ccfbee27b3d4e8eeef`.
+- `api-twelve-tasks.patch` ใช้กับ cps-api HEAD `ad39d7bc9dbc30c556048a83c7bcf31269a8d07a`; tree หลัง apply `e95d432539ccb8901c5b660fe9834d3d6665ecda`.
+- ตรวจ patch ด้วย Git index ชั่วคราวและเทียบ tree หลัง apply กับ checkout ที่ทดสอบ ทั้งสอง patch ไม่มี uploads หรือข้อมูลฐาน และไม่ได้ stage ใน repo จริง ห้าม apply ทับ working tree ปัจจุบันซึ่งมีการเปลี่ยนแปลงเดียวกันและงานอื่นปะปนอยู่
+- รวม migration 068, shared FIFO, holds/replacement, trace/print, production UI/types/tests และ spec/plan; migration 067 มีใน API HEAD แล้ว รวมการแก้ pg concurrent save ใน transaction และการแสดงทศนิยมวัตถุดิบใน commercial trace รวม fixture ซ่อม unit tests เดิมที่จำเป็น
+- แยก tag/timezone material processing, ชื่อผู้รับ QR, stock preview, การหยิบด้วยมือและการบังคับหยิบก่อนจ่ายออก: ชุดนี้คงกติกาใบจัดงานเดิมคือ pick ต้องส่ง QR และ issue รายการที่ยังไม่หยิบได้โดยลงบันทึกหยิบในธุรกรรมเดียวกัน และไม่ reset การหยิบหลังจ่ายบางส่วน จึงแตกต่างจาก dev working tree ปัจจุบัน ต้องพิจารณาก่อนนำไปใช้กับข้อมูลหรือ UI ที่พึ่งพากติกาใหม่
+- Checkout ที่คัดแยกอยู่ `D:/project-cps/New/.codex-twelve-dashboard` และ `D:/project-cps/New/.codex-twelve-api`; ใช้ dependencies จาก repo เดิมผ่าน junction การทดสอบใช้ฐานสำเนา `cps_twelve_20261201_test` ซึ่งยังคงอยู่ ไม่มีการลบข้อมูลทดสอบเดิม ไฟล์ `.env` ที่คัดลอกไปใช้ทดสอบถูกลบจาก checkout สำเนาหลังทดสอบแล้ว
+- ผลตรวจ: API unit 104 suites / 646 tests ผ่าน ข้าม 1 suite / 1 test; production integration 3 suites / 47 tests ผ่าน ข้าม 1 opt-in และ opt-in concurrency รันแยกผ่าน 1/1; API TypeScript build check ผ่าน; dashboard tests 466 + pretest 2 ผ่าน, ESLint และ typecheck ผ่าน โดยเรียก Node CLI ตรงเพราะ pnpm ใน checkout ที่ใช้ junction พยายามติดตั้ง dependencies ซ้ำ
+- การตรวจเบราว์เซอร์ที่ผ่านมาเป็น working tree dev ก่อนแยก patch ไม่ใช่การรับรอง UI ของ checkout ที่คัดแยก ควรทำ UAT ใหม่โดยเฉพาะ QR, partial issue และใบพิมพ์ ก่อนนำไปใช้งาน

@@ -34,24 +34,28 @@ export function MaterialJobOrderPrintSheet({
 
   return createPortal(
     <div className="hidden print:block">
-      <h1 className="text-base font-semibold text-black">ใบจัดงานวัตถุดิบ</h1>
+      <h1 className="text-base font-semibold text-black">{jobOrder.kind === "REPLACEMENT" ? "ใบเบิกอะไหล่ทดแทน" : "ใบจัดงานวัตถุดิบ"}</h1>
       <p className="mt-1 text-sm text-black">เลขที่: {jobOrder.code}</p>
       <p className="text-sm text-black">
-        Production Plan: {jobOrder.productionPlan.code}
+        {jobOrder.replacement ? `ใบสั่งผลิต: ${jobOrder.replacement.productionOrderCode}` : `แผนการผลิต: ${jobOrder.productionPlan?.code ?? "—"}`}
       </p>
       <div className="mt-2 text-sm text-black">
-        {jobOrder.productionPlan.lines.map((line) => (
+        {(jobOrder.productionPlan?.lines ?? []).map((line) => (
           <p key={line.id}>
             รายการผลิต: {line.productCode} · {line.productName} — จำนวนผลิต{" "}
             {formatNumber(Number(line.quantity))} · วันที่ต้องใช้ {line.needByDate}
           </p>
         ))}
+        {jobOrder.replacement && <>
+          <p>ผู้เบิก: {jobOrder.replacement.requestedBy ?? "—"} · วันที่: {jobOrder.createdAt.slice(0, 10)}</p>
+          {jobOrder.replacement.holds.map((hold) => <p key={hold.code}>ขั้นตอน {hold.stepCode} {hold.stepName} · สาเหตุ {hold.reasonName} · Lot {hold.lotNos.join(", ") || "—"} · {hold.qty} ชิ้น</p>)}
+        </>}
       </div>
       <h2 className="mt-4 text-sm font-semibold text-black">รายการวัตถุดิบ</h2>
       {jobOrder.materials.map((material) => (
         <p key={material.materialCode} className="text-sm text-black">
           {material.materialCode} · {material.materialName} — จำนวนที่ต้องใช้{" "}
-          {material.reserved}
+          {formatNumber(Number(material.reserved))}
         </p>
       ))}
       <table className="mt-3 w-full border-collapse text-xs text-black">
@@ -78,7 +82,7 @@ export function MaterialJobOrderPrintSheet({
                     {[...new Set(group.lines.map((line) => line.internalLotNo))].join(", ")}
                   </span>
                   <span className="ml-2 font-normal">
-                    — ต้องใช้ {group.reserved} ({group.lines.length} กล่อง)
+                    — ต้องใช้ {formatNumber(group.reserved)} ({group.lines.length} กล่อง)
                   </span>
                 </td>
               </tr>
@@ -108,11 +112,12 @@ export function MaterialJobOrderPrintSheet({
           ))}
         </tbody>
       </table>
-      <div className="mt-8 flex justify-between text-xs text-black">
+      {jobOrder.replacement && <div className="mt-8 grid grid-cols-4 gap-4 text-center text-sm text-black">{["ผู้เบิก", "ผู้จัดการโรงงาน", "QC", "ผู้จ่าย (PC)"].map((label) => <p key={label}>................................<br />{label}</p>)}</div>}
+      {!jobOrder.replacement && <div className="mt-8 flex justify-between text-xs text-black">
         <p>Prepared By: ___________________</p>
         <p>Picked By: ___________________</p>
         <p>Issued By: ___________________</p>
-      </div>
+      </div>}
     </div>,
     document.body,
   );

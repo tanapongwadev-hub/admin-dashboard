@@ -225,6 +225,13 @@ export function approveProductionPlan(accessToken: string, id: string) {
   });
 }
 
+export function previewProductionPlanStock(accessToken: string, id: string) {
+  return apiFetch<{ shortfalls: ProductionPlanShortfall[] }>(
+    `/production-plans/${id}/stock-preview`,
+    { headers: auth(accessToken) },
+  );
+}
+
 // `POST /production-plans/:id/issue` is superseded — the stock cut now
 // happens on the linked Material Job Order (lib/api/material-job-orders.ts
 // `issueMaterialJobOrder`), reachable from Material Management > ใบจัดงาน.

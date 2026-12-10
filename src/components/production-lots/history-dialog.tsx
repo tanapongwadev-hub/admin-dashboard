@@ -39,6 +39,7 @@ function summary(e: HistoryEntry): string {
   if (e.kind === "PACK") parts.push(`${e.boxCount} กล่อง ${e.packedQty} ชิ้น`);
   if (e.goodQty) parts.push(`ดี ${e.goodQty} ชิ้น`);
   if (e.rejectQty) parts.push(`เสีย ${e.rejectQty} ชิ้น`);
+  if (e.heldQty) parts.push(`พักงาน ${e.heldQty} ชิ้น`);
   if (e.closedQty) parts.push(`ปิด ${e.closedQty} ชิ้น`);
   return parts.join(" · ");
 }
@@ -159,9 +160,11 @@ export function HistoryDialog({
                             size="sm"
                             variant="ghost"
                             className="h-7"
-                            disabled={!e.reversible || orderCompleted}
+                            disabled={!e.reversible || orderCompleted || e.heldQty > 0}
                             title={
-                              !e.reversible
+                              e.heldQty > 0
+                                ? "รายการนี้มีงานพัก กรุณากลับรายการแล้วบันทึกใหม่"
+                                : !e.reversible
                                 ? "ชิ้นงานชุดนี้ถูกส่งต่อ แพ็ก หรือใช้ต่อแล้ว"
                                 : orderCompleted
                                   ? "ใบสั่งผลิตเสร็จสิ้นแล้ว"

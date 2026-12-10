@@ -9,6 +9,7 @@ export interface ProcessingSource {
   materialCode: string;
   materialName: string;
   materialType: string;
+  manufacturerTagImagePath: string | null;
   unit: string;
   receiveDate: string;
   receiveQuantity: string;
@@ -63,6 +64,10 @@ export function getProcessingLookups(token: string) {
 }
 export function createMaterialProcessing(token: string, payload: ProcessingPayload) {
   return apiFetch<ProcessingResult>("/material-processing", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
+}
+/** Multipart field `file`; apiFetch leaves Content-Type to the runtime for FormData. */
+export function uploadProcessingManufacturerTag(token: string, receivingId: string, formData: FormData) {
+  return apiFetch<{ imagePath: string }>(`/material-processing/receivings/${encodeURIComponent(receivingId)}/manufacturer-tag`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: formData });
 }
 export function getProcessingHistory(token: string, receivingId: string) {
   return apiFetch<ProcessingHistory[]>(`/material-processing/receivings/${encodeURIComponent(receivingId)}/history`, { headers: { Authorization: `Bearer ${token}` } });

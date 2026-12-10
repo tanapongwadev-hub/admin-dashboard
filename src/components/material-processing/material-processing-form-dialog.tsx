@@ -6,7 +6,7 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
-import { Scissors, ArrowRight, Boxes, Package, Check, Link2, Loader2 } from "lucide-react";
+import { Scissors, ArrowRight, Boxes, Package, Check, Link2, Loader2, Tag, Upload, ExternalLink } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ProcessingSource } from "@/lib/api/material-processing";
 import type { MaterialReceivingLookups } from "@/lib/api/materials-receiving";
-import { processMaterialAction } from "@/app/(dashboard)/material-processing/actions";
+import { processMaterialAction, uploadProcessingTagAction } from "@/app/(dashboard)/material-processing/actions";
 import { formatNumber } from "@/lib/utils";
 import { CONNECTION_ERROR_MESSAGE } from "@/lib/user-error";
 
@@ -37,6 +37,16 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>;
 type NumericField = "sourceQuantity" | "piecesPerUnit" | "scrapQuantity" | "packingQuantity";
 
+const TAG_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const TAG_MAX_BYTES = 5 * 1024 * 1024;
+const TAG_REQUIRED_MESSAGE = "กรุณาอัปโหลดรูปแท็กผู้ผลิตของซัพพลายเออร์";
+
+function validateTagFile(file: File) {
+  if (!TAG_TYPES.includes(file.type)) return "รองรับเฉพาะไฟล์ JPEG, PNG หรือ WebP";
+  if (file.size > TAG_MAX_BYTES) return "ไฟล์ต้องมีขนาดไม่เกิน 5 MB";
+  return null;
+}
+
 export function MaterialProcessingFormDialog({ source, lookups, onClose, onSaved }: {
   source: ProcessingSource; lookups: MaterialReceivingLookups; onClose: () => void; onSaved: () => void;
 }) {
@@ -44,6 +54,14 @@ export function MaterialProcessingFormDialog({ source, lookups, onClose, onSaved
 
   const [requestKey] = React.useState(() => crypto.randomUUID());
   const [submitting, setSubmitting] = React.useState(false);
+  // Supplier tag photo: required when the lot has none yet. Once uploaded it is kept
+  // on the lot, so a retry after a failed processing call does not upload it again.
+  const [tagFile, setTagFile] = React.useState<File | null>(null);
+  const [tagPreview, setTagPreview] = React.useState<string | null>(null);
+  const [tagError, setTagError] = React.useState<string | null>(null);
+  const [savedTagPath, setSavedTagPath] = React.useState<string | null>(source.manufacturerTagImagePath);
+  const tagInputRef = React.useRef<HTMLInputElement>(null);
+  const tagRequired = !savedTagPath;
   const sourceMaterial = lookups.materials.find((material) => material.id === source.materialId);
   const destinations = lookups.materials.filter((material) => material.id !== source.materialId);
   const configuredTarget = destinations.find((material) => material.id === sourceMaterial?.processingMaterialId);
@@ -99,14 +117,47 @@ export function MaterialProcessingFormDialog({ source, lookups, onClose, onSaved
       </div>
     );
   }
+  function pickTag(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    if (!file) return;
+    const error = validateTagFile(file);
+    if (error) {
+      setTagError(error);
+      event.target.value = "";
+      return;
+    }
+    setTagError(null);
+    setTagFile(file);
+    // Data URL instead of an object URL: no revoke bookkeeping in an effect.
+    const reader = new FileReader();
+    reader.onload = () => setTagPreview(typeof reader.result === "string" ? reader.result : null);
+    reader.readAsDataURL(file);
+  }
+  function tagMissing() {
+    if (tagRequired && !tagFile) {
+      setTagError(TAG_REQUIRED_MESSAGE);
+      tagInputRef.current?.focus();
+      return true;
+    }
+    return false;
+  }
   async function submit(data: FormValues) {
     if (submitting) return;
+    if (tagMissing()) return;
     if (data.sourceQuantity > Number(source.availableQuantity)) {
       form.setError("sourceQuantity", { message: "จำนวนเกินวัตถุดิบคงเหลือที่ไม่ถูกจอง" });
       return;
     }
     setSubmitting(true);
     try {
+      if (tagFile) {
+        const body = new FormData();
+        body.append("file", tagFile);
+        const uploaded = await uploadProcessingTagAction(source.id, body);
+        if (uploaded.status === "error") { setTagError(uploaded.message); toast.error(uploaded.message); return; }
+        setSavedTagPath(uploaded.imagePath);
+        setTagFile(null);
+      }
       const result = await processMaterialAction({ ...data, sourceReceivingId: source.id, requestKey });
       if (result.status === "error") { toast.error(result.message); return; }
       toast.success("แปรรูปและรับเข้าปลายทางแล้ว", { description: `${result.processing.code} · ${formatNumber(Number(result.processing.outputQuantity))} ชิ้น` });
@@ -132,7 +183,7 @@ export function MaterialProcessingFormDialog({ source, lookups, onClose, onSaved
             <span>วัตถุดิบต้นทาง</span><ArrowRight className="size-3" /><span>ตัดชิ้นงาน</span><ArrowRight className="size-3" /><span>รับเข้าปลายทาง</span>
           </div>
         </DialogHeader>
-        <form onSubmit={form.handleSubmit(submit)} className="flex min-h-0 flex-1 flex-col overflow-hidden" aria-busy={submitting}>
+        <form onSubmit={form.handleSubmit(submit, () => { tagMissing(); })}className="flex min-h-0 flex-1 flex-col overflow-hidden" aria-busy={submitting}>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <div className="grid gap-6 p-5 sm:p-6 md:grid-cols-2">
               <fieldset disabled={submitting} className="min-w-0 space-y-6">
@@ -151,6 +202,50 @@ export function MaterialProcessingFormDialog({ source, lookups, onClose, onSaved
                     </div>
                   </div>
                   {numericField("sourceQuantity", "จำนวนวัตถุดิบที่ใช้", source.unit, `ใช้ได้สูงสุด ${formatNumber(Math.floor(available))} ${source.unit} · กรอกจำนวนเต็ม`)}
+
+                  <div className="space-y-2">
+                    <p id="mp-tag-label" className="text-sm font-medium text-fg">
+                      รูปแท็กผู้ผลิตของซัพพลายเออร์ {tagRequired ? <span className="text-danger">*</span> : <span className="font-normal text-fg-muted">(มีแล้ว เปลี่ยนได้)</span>}
+                    </p>
+                    <label
+                      htmlFor="mp-tag-file"
+                      className={`flex cursor-pointer items-center gap-3 rounded-lg border border-dashed p-3 transition-colors hover:bg-surface-2 focus-within:ring-2 focus-within:ring-ring ${tagError ? "border-danger bg-danger-soft" : "border-border-strong"}`}
+                    >
+                      <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-surface-2">
+                        {tagPreview || savedTagPath
+                          // eslint-disable-next-line @next/next/no-img-element
+                          ? <img src={tagPreview ?? savedTagPath ?? ""} alt="รูปแท็กผู้ผลิต" className="size-full object-contain" />
+                          : <Tag className="size-6 text-fg-muted" aria-hidden="true" />}
+                      </span>
+                      <span className="min-w-0 flex-1 space-y-1">
+                        <span className="flex items-center gap-1.5 text-sm font-medium text-primary">
+                          <Upload className="size-4 shrink-0" aria-hidden="true" />
+                          {tagFile ? "เปลี่ยนรูป" : savedTagPath ? "อัปโหลดรูปใหม่" : "เลือกรูปแท็ก"}
+                        </span>
+                        <span className="block truncate text-xs text-fg-secondary">
+                          {tagFile ? `${tagFile.name} · ${formatNumber(Math.ceil(tagFile.size / 1024))} KB` : savedTagPath ? "ล็อตนี้มีรูปแท็กแล้ว" : "ถ่ายรูปแท็กบนวัตถุดิบ · JPEG, PNG, WebP ไม่เกิน 5 MB"}
+                        </span>
+                      </span>
+                      <input
+                        ref={tagInputRef}
+                        id="mp-tag-file"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="sr-only"
+                        onChange={pickTag}
+                        aria-labelledby="mp-tag-label"
+                        aria-required={tagRequired}
+                        aria-invalid={!!tagError}
+                        aria-describedby={tagError ? "mp-tag-error" : undefined}
+                      />
+                    </label>
+                    {savedTagPath && !tagFile && (
+                      <a href={savedTagPath} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary underline">
+                        ดูรูปแท็กเต็ม <ExternalLink className="size-3" aria-hidden="true" />
+                      </a>
+                    )}
+                    {tagError && <FieldError id="mp-tag-error" message={tagError} />}
+                  </div>
                 </section>
 
                 <section aria-labelledby="mp-cut-heading" className="space-y-4 border-t border-border pt-5">

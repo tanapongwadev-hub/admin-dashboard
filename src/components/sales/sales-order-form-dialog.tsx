@@ -92,7 +92,7 @@ function defaults(order?: SalesOrderDetail | null): FormInput {
     remark: order.remark ?? "",
     lines: order.lines.map((l) => ({
       productId: l.productId,
-      quantity: l.quantity,
+      quantity: Number(l.quantity),
       remark: l.remark ?? "",
       customerPo: l.customerPo ?? "",
       deliveryTime: l.deliveryTime ?? "",
@@ -262,7 +262,7 @@ export function SalesOrderFormDialog({
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-fg">รายการสินค้า</h3>
                 <Badge variant="primary">
-                  {fields.length} รายการ · รวม {totalQty.toLocaleString("th-TH")} ชิ้น
+                  {fields.length} รายการ · รวม {Number(totalQty).toLocaleString("th-TH", { maximumFractionDigits: 0 })} ชิ้น
                 </Badge>
               </div>
               {lookups.products.length === 0 ? (
@@ -320,7 +320,7 @@ export function SalesOrderFormDialog({
                             <SelectContent searchPlaceholder="ค้นหารหัสหรือชื่อสินค้า...">
                               {optionsFor().map((p) => (
                                 <SelectItem key={p.id} value={p.id}>
-                                  {p.code} · {p.name} (พร้อมขาย {p.availableQty.toLocaleString("th-TH")})
+                                  {p.code} · {p.name} (พร้อมขาย {Number(p.availableQty).toLocaleString("th-TH", { maximumFractionDigits: 0 })})
                                 </SelectItem>
                               ))}
                             </SelectContent>
@@ -350,7 +350,7 @@ export function SalesOrderFormDialog({
                           <p
                             className={`text-xs sm:col-span-2 ${over ? "text-danger" : "text-fg-muted"}`}
                           >
-                            กล่อง FG พร้อมขาย {product.availableQty.toLocaleString("th-TH")} ชิ้น
+                            กล่อง FG พร้อมขาย {Number(product.availableQty).toLocaleString("th-TH", { maximumFractionDigits: 0 })} ชิ้น
                             ({product.boxCount} กล่อง)
                             {over && " — มากกว่าที่มี ยืนยันออเดอร์จะไม่ผ่านจนกว่าจะแพ็กเพิ่ม"}
                           </p>

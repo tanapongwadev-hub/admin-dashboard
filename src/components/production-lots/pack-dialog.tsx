@@ -137,7 +137,7 @@ export function PackDialog({
               <DialogTitle>แพ็กกล่อง · {lot.lotNo}</DialogTitle>
               <DialogDescription>
                 ผลิต {formatThaiDate(lot.productionDate)} กะ {lot.shift} · ยังไม่แพ็ก{" "}
-                {lot.remainingQty.toLocaleString("th-TH")} ชิ้น
+                {Number(lot.remainingQty).toLocaleString("th-TH", { maximumFractionDigits: 0 })} ชิ้น
               </DialogDescription>
             </DialogHeader>
             <div className="flex flex-col gap-3 px-6">

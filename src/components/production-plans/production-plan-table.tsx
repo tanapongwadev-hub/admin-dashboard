@@ -167,7 +167,7 @@ export function ProductionPlanTable({
       <div className="rounded-xl border border-dashed border-border py-16 text-center">
         <p className="font-medium text-fg">ยังไม่มีแผนการผลิต</p>
         <p className="mt-1 text-sm text-fg-muted">
-          สร้างแผนใหม่หรือนำเข้าจาก Excel เพื่อเริ่มต้น
+          สร้างแผนใหม่เพื่อเริ่มต้น
         </p>
       </div>
     );
@@ -238,12 +238,12 @@ export function ProductionPlanTable({
                   )}
                 </TableCell>
                 <TableCell>
-                  {plan.lines.length.toLocaleString("th-TH")}
+                  {Number(plan.lines.length).toLocaleString("th-TH", { maximumFractionDigits: 0 })}
                 </TableCell>
                 <TableCell className="tabular-nums">
                   {plan.lines
-                    .reduce((sum, line) => sum + line.quantity, 0)
-                    .toLocaleString("th-TH")}
+                    .reduce((sum, line) => sum + Number(line.quantity), 0)
+                    .toLocaleString("th-TH", { maximumFractionDigits: 0 })}
                 </TableCell>
                 <TableCell>{needBy(plan)}</TableCell>
                 <TableCell>

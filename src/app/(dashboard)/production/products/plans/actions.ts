@@ -10,6 +10,7 @@ import {
   deleteProductionPlan,
   getProductionPlan,
   importProductionPlan,
+  previewProductionPlanStock,
   updateProductionPlan,
   type ProductionPlan,
   type ProductionPlanPayload,
@@ -133,6 +134,20 @@ async function transition(
 
 export async function approveProductionPlanAction(id: string) {
   return transition(id, approveProductionPlan);
+}
+
+export async function previewProductionPlanStockAction(id: string): Promise<
+  { status: "success"; shortfalls: ProductionPlanShortfall[] } |
+  { status: "error"; message: string }
+> {
+  const accessToken = await token();
+  if (!accessToken) redirectMissingSession();
+  try {
+    const result = await previewProductionPlanStock(accessToken, id);
+    return { status: "success", shortfalls: result.shortfalls };
+  } catch (error) {
+    return failure(error);
+  }
 }
 // Issuing now happens from the linked Material Job Order — see
 // app/(dashboard)/job-orders/actions.ts#issueMaterialJobOrderAction.

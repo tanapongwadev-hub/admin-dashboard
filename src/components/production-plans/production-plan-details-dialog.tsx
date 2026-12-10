@@ -74,14 +74,14 @@ export function ProductionPlanDetailsDialog({
                 <Summary
                   icon={ClipboardList}
                   label="รายการสินค้า"
-                  value={plan.lines.length.toLocaleString("th-TH")}
+                  value={Number(plan.lines.length).toLocaleString("th-TH", { maximumFractionDigits: 0 })}
                 />
                 <Summary
                   icon={Boxes}
                   label="จำนวนผลิตรวม"
                   value={plan.lines
-                    .reduce((sum, line) => sum + line.quantity, 0)
-                    .toLocaleString("th-TH")}
+                    .reduce((sum, line) => sum + Number(line.quantity), 0)
+                    .toLocaleString("th-TH", { maximumFractionDigits: 0 })}
                 />
                 <Summary
                   icon={PackageCheck}
@@ -162,7 +162,7 @@ export function ProductionPlanDetailsDialog({
                         </div>
                         <div className="text-right">
                           <p className="text-lg font-semibold tabular-nums text-fg">
-                            {line.quantity.toLocaleString("th-TH")}
+                            {Number(line.quantity).toLocaleString("th-TH", { maximumFractionDigits: 0 })}
                           </p>
                           <p className="flex items-center gap-1 text-xs text-fg-muted">
                             <CalendarDays className="size-3" />

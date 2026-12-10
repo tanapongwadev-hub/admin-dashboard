@@ -122,7 +122,7 @@ export function ProductionOrderLineHold({
           <div key={label} className="rounded-md bg-surface-2/60 px-3 py-2">
             <dt className="truncate text-xs text-fg-secondary">{label}</dt>
             <dd className={`text-lg font-semibold tabular-nums ${tone}`}>
-              {value.toLocaleString("th-TH")} <span className="text-xs font-normal text-fg-muted">ชิ้น</span>
+              {Number(value).toLocaleString("th-TH", { maximumFractionDigits: 0 })} <span className="text-xs font-normal text-fg-muted">ชิ้น</span>
             </dd>
           </div>
         ))}

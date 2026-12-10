@@ -105,6 +105,7 @@ export default async function MaterialsReceivingPage({
   });
 
   const canCreate = session.user.isSuperAdmin || session.permissions.includes("MATERIALS_RECEIVING_CREATE");
+  const canUpdate = session.user.isSuperAdmin || session.permissions.includes("MATERIALS_RECEIVING_UPDATE");
   const canConfirm = session.user.isSuperAdmin || session.permissions.includes("MATERIALS_RECEIVING_CONFIRM");
   const canCancel = session.user.isSuperAdmin || session.permissions.includes("MATERIALS_RECEIVING_CANCEL");
   const canDelete = session.user.isSuperAdmin || session.permissions.includes("MATERIALS_RECEIVING_DELETE");
@@ -125,6 +126,7 @@ export default async function MaterialsReceivingPage({
         totalPages={list.meta.totalPages}
         lookups={lookups}
         canCreate={canCreate}
+        canUpdate={canUpdate}
         canConfirm={canConfirm}
         canCancel={canCancel}
         canDelete={canDelete}

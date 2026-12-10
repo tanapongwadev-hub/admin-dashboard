@@ -179,7 +179,14 @@ export function MaterialsReceivingQrBatchPrintSheet({
                         padLeft
                       />
                     </div>
-                    <LabelField label="รับเข้า" value={receiving.receiveDate} />
+                    <div className="grid min-h-0 flex-1 grid-cols-2 divide-x divide-gray-500">
+                      <LabelField label="รับเข้า" value={receiving.receiveDate} />
+                      <LabelField
+                        label="ผู้รับเข้า"
+                        value={receiverLabel(receiving)}
+                        padLeft
+                      />
+                    </div>
                   </dl>
                 </div>
                 <footer className="min-w-0 border-t border-black pt-[0.8mm]">
@@ -201,6 +208,13 @@ export function MaterialsReceivingQrBatchPrintSheet({
     </div>,
     document.body
   );
+}
+
+/** "ชื่อ (รหัสพนักงาน)", or "—" when the API sent no receiver. */
+function receiverLabel(receiving: MaterialReceiving): string {
+  const user = receiving.receivedBy;
+  if (!user) return "—";
+  return user.employeeCode ? `${user.name} (${user.employeeCode})` : user.name;
 }
 
 function LabelField({

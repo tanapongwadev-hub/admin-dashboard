@@ -23,7 +23,7 @@ interface Filters {
 }
 
 const STATUS_LABEL: Record<string, string> = { UNSOLD: "ยังไม่ขาย", PARTIAL: "ขายบางส่วน", SOLD: "ขายครบ" };
-const fmt = (n: number) => n.toLocaleString("th-TH");
+const fmt = (n: number) => Number(n).toLocaleString("th-TH", { maximumFractionDigits: 0 });
 
 function rowStatus(row: ProductLotRow): "UNSOLD" | "PARTIAL" | "SOLD" | null {
   if (row.soldQty === null) return null;

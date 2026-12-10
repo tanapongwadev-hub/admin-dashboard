@@ -67,7 +67,7 @@ export function BomWorkList({
 }) {
   const router = useRouter();
   const [scope, setScope] = React.useState<"products" | "materials">("products");
-  const [filter, setFilter] = React.useState<"all" | "incomplete" | "complete">("incomplete");
+  const [filter, setFilter] = React.useState<"all" | "incomplete" | "complete">("all");
   const [query, setQuery] = React.useState("");
   const [page, setPage] = React.useState(1);
   const [openId, setOpenId] = React.useState<string | null>(null);
@@ -136,7 +136,7 @@ export function BomWorkList({
             if (!next) return;
             setScope(next.id);
             setPage(1);
-            setFilter(next.incomplete > 0 ? "incomplete" : "all");
+            setFilter("all");
           }} className="min-w-0 w-full sm:w-auto sm:flex-1">
           <TabsList aria-label="ประเภท" className="flex min-h-0 w-full flex-nowrap justify-start gap-0 overflow-x-auto rounded-md border border-border p-0">
             {scopes.map((s) => (

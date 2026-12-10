@@ -36,12 +36,11 @@ export function MaterialJobOrderIssueDialog({
   // Only lines that are picked, not yet released, still have something
   // outstanding — the same set the backend itself is willing to issue.
   const eligibleLines = getIssueEligiblePickLines(jobOrder.pickLines);
-  const [quantities, setQuantities] = React.useState<Record<string, string>>(
-    () =>
-      Object.fromEntries(
-        eligibleLines.map((line) => [line.reservationId, line.outstandingQuantity]),
-      ),
-  );
+  // Start empty: this is the partial-issue dialog, so the user types what each
+  // box issues. Pre-filling the full outstanding quantity silently issued every
+  // other checked box in full (found in the 2026-11-29 E2E); issuing all checked
+  // stock has its own "ตัดสต็อกทั้งหมด" action.
+  const [quantities, setQuantities] = React.useState<Record<string, string>>({});
   const [submitting, setSubmitting] = React.useState(false);
 
   const errors = eligibleLines
@@ -114,6 +113,7 @@ export function MaterialJobOrderIssueDialog({
                 </div>
                 <Input
                   type="number"
+                  aria-label={`จำนวนจ่ายออก ${line.materialCode} กล่อง ${line.packageNo}`}
                   min={0}
                   max={Number(line.outstandingQuantity)}
                   step="0.0001"

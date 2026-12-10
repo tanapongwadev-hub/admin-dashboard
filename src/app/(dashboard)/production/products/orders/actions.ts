@@ -25,6 +25,9 @@ import {
   getStepTags,
   getStepBoxes,
   nextStepBox,
+  listHolds,
+  getReplacementParts,
+  releaseRepairHold,
   listLotPackages,
   produceAtStep,
   reverseLotRequest,
@@ -39,13 +42,16 @@ import {
   type StepTag,
   type StepBoxRow,
   type ProducePayload,
+  type ProduceResult,
   type TransferPayload,
+  type StockShortfall,
 } from "@/lib/api/production-lots";
 import {
   redirectIfSessionExpired,
   redirectMissingSession,
 } from "@/lib/session-expiry";
 import { apiErrorMessage, CONNECTION_ERROR_MESSAGE } from "@/lib/user-error";
+import { getCurrentSession } from "@/lib/session";
 
 export type ProductionOrderActionResult =
   | { status: "success"; order: ProductionOrderDetail }
@@ -195,7 +201,7 @@ export async function createProductionOrderAction(
 
 export type LotActionResult<T> =
   | { status: "success"; result: T; board: LineBoard }
-  | { status: "error"; message: string };
+  | { status: "error"; message: string; shortfalls?: StockShortfall[] };
 
 async function withBoard<T>(
   lineId: string,
@@ -211,8 +217,62 @@ async function withBoard<T>(
   }
 }
 
-export async function produceLotAction(lineId: string, stepIndex: number, payload: ProducePayload) {
-  return withBoard(lineId, (token) => produceAtStep(token, lineId, stepIndex, payload));
+export async function produceLotAction(lineId: string, stepIndex: number, payload: ProducePayload): Promise<LotActionResult<ProduceResult>> {
+  const token = await requireAccessToken();
+  if (!token) return redirectMissingSession();
+  const session = await getCurrentSession();
+  if (!session) return redirectMissingSession();
+  if (!session.user.isSuperAdmin && !session.permissions.includes("PRODUCTION_ORDER_ADVANCE")) return { status: "error", message: "คุณไม่มีสิทธิ์บันทึกผลิต" };
+  try {
+    const result = await produceAtStep(token, lineId, stepIndex, payload);
+    try {
+      return { status: "success" as const, result, board: await getLineBoard(token, lineId) };
+    } catch {
+      return { status: "error" as const, message: "บันทึกผลิตสำเร็จแล้ว แต่โหลดข้อมูลล่าสุดไม่สำเร็จ กรุณารีเฟรชหน้าเพื่อตรวจสอบก่อนทำรายการต่อ" };
+    }
+  } catch (err) {
+    const failure = errorResult(err);
+    const body = err instanceof ApiError && err.body && typeof err.body === "object" ? err.body as { shortfalls?: StockShortfall[] } : undefined;
+    return { ...failure, shortfalls: body?.shortfalls };
+  }
+}
+
+export async function listHoldsAction(lineId: string) {
+  const token = await requireAccessToken();
+  if (!token) return redirectMissingSession();
+  const session = await getCurrentSession();
+  if (!session) return redirectMissingSession();
+  if (!session.user.isSuperAdmin && !session.permissions.includes("PRODUCTION_ORDER_VIEW")) return { status: "error" as const, message: "คุณไม่มีสิทธิ์ดูงานพัก" };
+  try { return { status: "success" as const, holds: await listHolds(token, lineId) }; }
+  catch (err) { return errorResult(err); }
+}
+
+export async function getReplacementPartsAction(lineId: string) {
+  const token = await requireAccessToken();
+  if (!token) return redirectMissingSession();
+  const session = await getCurrentSession();
+  if (!session) return redirectMissingSession();
+  if (!session.user.isSuperAdmin && !session.permissions.includes("PRODUCTION_ORDER_VIEW")) return { status: "error" as const, message: "คุณไม่มีสิทธิ์ดูรายการอะไหล่" };
+  try { return { status: "success" as const, parts: await getReplacementParts(token, lineId) }; }
+  catch (err) { return errorResult(err); }
+}
+
+export async function releaseRepairHoldAction(lineId: string, holdId: string, input: { requestId: string; remark?: string }) {
+  const token = await requireAccessToken();
+  if (!token) return redirectMissingSession();
+  const session = await getCurrentSession();
+  if (!session) return redirectMissingSession();
+  if (!session.user.isSuperAdmin && !session.permissions.includes("PRODUCTION_ORDER_ADVANCE")) return { status: "error" as const, message: "คุณไม่มีสิทธิ์ปล่อยงานซ่อม" };
+  try {
+    await releaseRepairHold(token, holdId, input);
+  } catch (err) {
+    return errorResult(err);
+  }
+  try {
+    return { status: "success" as const, board: await getLineBoard(token, lineId) };
+  } catch {
+    return { status: "error" as const, message: "ปล่อยงานซ่อมสำเร็จแล้ว แต่โหลดข้อมูลล่าสุดไม่สำเร็จ กรุณารีเฟรชหน้าเพื่อตรวจสอบ" };
+  }
 }
 
 export async function transferLotAction(lineId: string, stepIndex: number, payload: TransferPayload) {

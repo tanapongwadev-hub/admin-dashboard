@@ -79,7 +79,7 @@ export function CloseRemainingDialog({
               ปิดยอดค้าง · {step.code} {step.name}
             </DialogTitle>
             <DialogDescription>
-              ชิ้นงานที่รอผลิต {step.waitingQty.toLocaleString("th-TH")} ชิ้น ซึ่งจะไม่ผลิตต่อ (เช่น วัตถุดิบไม่พอ) — ปิดจากงานที่รอนานสุดก่อน
+              ชิ้นงานที่รอผลิต {Number(step.waitingQty).toLocaleString("th-TH", { maximumFractionDigits: 0 })} ชิ้น ซึ่งจะไม่ผลิตต่อ (เช่น วัตถุดิบไม่พอ) — ปิดจากงานที่รอนานสุดก่อน
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3 px-6">

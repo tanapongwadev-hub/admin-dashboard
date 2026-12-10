@@ -82,7 +82,7 @@ export async function performPrintMaterialJobOrder(
 export async function performPickMaterialJobOrder(
   accessToken: string,
   id: string,
-  payload: { version: number; reservationId: string; scannedCode: string },
+  payload: { version: number; reservationId: string; scannedCode?: string },
 ): Promise<MaterialJobOrderActionResult> {
   try {
     const jobOrder = await pickMaterialJobOrder(accessToken, id, payload);
@@ -124,7 +124,7 @@ export async function printMaterialJobOrderAction(id: string) {
 
 export async function pickMaterialJobOrderAction(
   id: string,
-  payload: { version: number; reservationId: string; scannedCode: string },
+  payload: { version: number; reservationId: string; scannedCode?: string },
 ) {
   const accessToken = await requireAccessToken();
   if (!accessToken) redirectMissingSession();

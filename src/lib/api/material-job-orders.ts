@@ -4,13 +4,15 @@ import type { MaterialJobOrderStatus } from "./production-plans";
 export interface MaterialJobOrderListRow {
   id: string;
   code: string;
+  kind?: "PLAN" | "REPLACEMENT";
+  productionOrderCode?: string | null;
   status: MaterialJobOrderStatus;
   productionPlan: {
     id: string;
     code: string;
     approvedAt: string | null;
     approvedBy: string | null;
-  };
+  } | null;
   products: Array<{
     productCode: string;
     productName: string;
@@ -53,6 +55,13 @@ export interface MaterialJobOrderPickLine {
 export interface MaterialJobOrderDetail {
   id: string;
   code: string;
+  kind?: "PLAN" | "REPLACEMENT";
+  replacement?: {
+    productionOrderCode: string;
+    lineTarget: { code: string; name: string; targetType: string };
+    holds: Array<{ code: string; stepCode: string; stepName: string; qty: number; reasonName: string; lotNos: string[] }>;
+    requestedBy: string | null; issueReportNo: string | null;
+  } | null;
   status: MaterialJobOrderStatus;
   version: number;
   printCount: number;
@@ -83,7 +92,7 @@ export interface MaterialJobOrderDetail {
       needByDate: string;
       bomVersion: string | null;
     }>;
-  };
+  } | null;
   materials: MaterialJobOrderMaterialSummary[];
   pickLines: MaterialJobOrderPickLine[];
   disbursements: Array<{
@@ -101,6 +110,7 @@ export interface PaginatedMaterialJobOrders {
 }
 
 export interface ListMaterialJobOrdersParams {
+  kind?: "PLAN" | "REPLACEMENT";
   targetType?: "product" | "material";
   page?: number;
   limit?: number;
@@ -148,7 +158,7 @@ export function printMaterialJobOrder(accessToken: string, id: string) {
 export function pickMaterialJobOrder(
   accessToken: string,
   id: string,
-  payload: { version: number; reservationId: string; scannedCode: string },
+  payload: { version: number; reservationId: string; scannedCode?: string },
 ) {
   return apiFetch<MaterialJobOrderDetail>(`/material-job-orders/${id}/pick`, {
     method: "POST",

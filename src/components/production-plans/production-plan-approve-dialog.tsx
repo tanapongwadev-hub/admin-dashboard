@@ -20,17 +20,26 @@ import { formatNumber } from "@/lib/utils";
 export function ProductionPlanApproveDialog({
   plan,
   shortfalls,
+  stockCheck,
+  stockCheckError,
+  onCheck,
   onOpenChange,
   onConfirm,
 }: {
   plan: ProductionPlan | null;
   shortfalls: ProductionPlanShortfall[];
+  stockCheck: "unchecked" | "checking" | "checked";
+  stockCheckError: string;
+  onCheck: () => Promise<void>;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => Promise<void>;
 }) {
   const [pending, setPending] = React.useState(false);
   return (
-    <Dialog open={!!plan} onOpenChange={onOpenChange}>
+    <Dialog open={!!plan} onOpenChange={(open) => {
+      if (!open && (pending || stockCheck === "checking")) return;
+      onOpenChange(open);
+    }}>
       <DialogContent fullScreenOnMobile size="lg">
         <DialogHeader>
           <div className="flex items-start gap-3">
@@ -41,7 +50,7 @@ export function ProductionPlanApproveDialog({
               <DialogTitle>อนุมัติและกันสต็อก {plan?.code}</DialogTitle>
               <DialogDescription>
                 ระบบจะคำนวณวัตถุดิบจาก BOM ที่ผูกไว้และกัน package ตาม FIFO แบบ
-                all-or-nothing
+                all-or-nothing การตรวจสอบยังไม่กันสต็อก
               </DialogDescription>
             </div>
           </div>
@@ -52,17 +61,22 @@ export function ProductionPlanApproveDialog({
               <p className="text-xl font-semibold tabular-nums text-fg">
                 {plan?.lines.length ?? 0}
               </p>
-              <p className="text-xs text-fg-muted">รายการสินค้า</p>
+              <p className="text-xs text-fg-muted">รายการผลิต</p>
             </div>
             <div className="border-l border-border">
               <p className="text-xl font-semibold tabular-nums text-fg">
                 {plan?.lines
-                  .reduce((sum, line) => sum + line.quantity, 0)
-                  .toLocaleString("th-TH") ?? 0}
+                  .reduce((sum, line) => sum + Number(line.quantity), 0)
+                  .toLocaleString("th-TH", { maximumFractionDigits: 0 }) ?? 0}
               </p>
               <p className="text-xs text-fg-muted">จำนวนผลิตรวม</p>
             </div>
           </div>
+          {stockCheck === "checking" && <p role="status" className="text-sm text-fg-secondary">กำลังตรวจสอบวัตถุดิบ…</p>}
+          {stockCheckError && <p role="alert" className="text-sm text-danger">{stockCheckError}</p>}
+          {stockCheck === "checked" && shortfalls.length === 0 && (
+            <p role="status" className="rounded-lg bg-success-soft p-4 text-sm text-success-fg">วัตถุดิบเพียงพอ ณ เวลาที่ตรวจสอบ ระบบจะตรวจยอดอีกครั้งเมื่อยืนยัน</p>
+          )}
           {shortfalls.length > 0 && (
             <div
               role="alert"
@@ -95,7 +109,7 @@ export function ProductionPlanApproveDialog({
             </div>
           )}
           <p className="text-sm text-fg-muted">
-            เมื่ออนุมัติแล้ว แผนและรายการสินค้าจะแก้ไขไม่ได้
+            เมื่ออนุมัติแล้ว แผนและรายการผลิตจะแก้ไขไม่ได้
             ระบบจะสร้างใบจัดงานให้ฝ่ายคลังเตรียมวัตถุดิบทันที
             และต้องเริ่มหยิบสินค้าภายใน 3 วัน
             มิฉะนั้นระบบจะหมดอายุและปล่อยสต็อกอัตโนมัติ
@@ -105,25 +119,31 @@ export function ProductionPlanApproveDialog({
           <Button
             type="button"
             variant="outline"
+            disabled={pending || stockCheck === "checking"}
             onClick={() => onOpenChange(false)}
           >
             กลับ
           </Button>
           <Button
             type="button"
-            disabled={pending}
+            disabled={pending || stockCheck === "checking"}
+            onClick={() => void onCheck()}
+            variant="secondary"
+          >
+            {stockCheck === "checking" ? "กำลังตรวจสอบ..." : stockCheck === "unchecked" && !shortfalls.length ? "ตรวจสอบวัตถุดิบ" : "ตรวจสอบอีกครั้ง"}
+          </Button>
+          <Button
+            type="button"
+            disabled={pending || stockCheck !== "checked" || shortfalls.length > 0}
             onClick={async () => {
               setPending(true);
-              await onConfirm();
-              setPending(false);
+              try { await onConfirm(); } finally { setPending(false); }
             }}
           >
             <CheckCircle2 className="size-4" />
             {pending
               ? "กำลังตรวจและกันสต็อก..."
-              : shortfalls.length
-                ? "ตรวจสอบอีกครั้ง"
-                : "ยืนยันอนุมัติ"}
+              : "ยืนยันอนุมัติ"}
           </Button>
         </DialogFooter>
       </DialogContent>

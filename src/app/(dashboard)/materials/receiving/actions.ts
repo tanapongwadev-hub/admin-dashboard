@@ -34,6 +34,19 @@ async function requireAccessToken() {
   return store.get("accessToken")?.value ?? null;
 }
 
+export async function uploadManufacturerTagAction(id: string, formData: FormData): Promise<{ status: "success"; imagePath: string } | { status: "error"; message: string }> {
+  const accessToken = await requireAccessToken();
+  if (!accessToken) redirectMissingSession();
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0 || file.size > 5 * 1024 * 1024) return { status: "error", message: "กรุณาเลือกรูปขนาดไม่เกิน 5 MB" };
+  try {
+    const { apiFetch } = await import("@/lib/api/client");
+    const result = await apiFetch<{ imagePath: string }>(`/materials-receiving/${encodeURIComponent(id)}/manufacturer-tag`, { method: "POST", headers: { Authorization: `Bearer ${accessToken}` }, body: formData });
+    revalidateReceivingPath();
+    return { status: "success", imagePath: result.imagePath };
+  } catch (err) { return errorResult(err); }
+}
+
 function errorResult(err: unknown): { status: "error"; message: string } {
   // Session expired mid-action (401) --> sign the user out immediately
   // instead of showing a dead-end error toast. See lib/session-expiry.ts.

@@ -24,6 +24,7 @@ const STATUS_OPTIONS = [
 
 const FILTER_KEYS: (keyof MaterialJobOrdersFilterState)[] = [
   "search",
+  "kind",
   "status",
   "approvedDateFrom",
   "approvedDateTo",
@@ -86,6 +87,7 @@ export function MaterialJobOrderFilters({ totalItems }: { totalItems: number }) 
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <FilterDropdown label="ประเภทใบจัดงาน" labelVariant="sr-only" value={filters.kind} onChange={(value) => update({ kind: value || null })} options={[{ value: "PLAN", label: "ใบจัดงานแผน" }, { value: "REPLACEMENT", label: "เบิกทดแทน" }]} placeholder="ประเภทใบจัดงาน" className="w-44" />
           <FilterDropdown
             label="สถานะ"
             labelVariant="sr-only"

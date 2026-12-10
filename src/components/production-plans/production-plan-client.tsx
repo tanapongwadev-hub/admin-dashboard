@@ -10,6 +10,7 @@ import {
   cancelProductionPlanAction,
   deleteProductionPlanAction,
   getProductionPlanAction,
+  previewProductionPlanStockAction,
 } from "@/app/(dashboard)/production/products/plans/actions";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -66,6 +67,8 @@ export function ProductionPlanClient({
   const [shortfalls, setShortfalls] = React.useState<ProductionPlanShortfall[]>(
     [],
   );
+  const [stockCheck, setStockCheck] = React.useState<"unchecked" | "checking" | "checked">("unchecked");
+  const [stockCheckError, setStockCheckError] = React.useState("");
   const [cancelTarget, setCancelTarget] = React.useState<ProductionPlan | null>(
     null,
   );
@@ -88,8 +91,16 @@ export function ProductionPlanClient({
   }
   async function approve() {
     if (!approveTarget) return;
-    const result = await approveProductionPlanAction(approveTarget.id);
+    let result;
+    try {
+      result = await approveProductionPlanAction(approveTarget.id);
+    } catch {
+      setStockCheck("unchecked");
+      setStockCheckError("ยืนยันแผนไม่สำเร็จ กรุณาตรวจสอบสถานะแผนและลองอีกครั้ง");
+      return;
+    }
     if (result.status === "error") {
+      setStockCheck("unchecked");
       setShortfalls(result.shortfalls ?? []);
       toast.error(result.message);
       return;
@@ -98,6 +109,25 @@ export function ProductionPlanClient({
     setApproveTarget(null);
     setShortfalls([]);
     refresh();
+  }
+  async function checkStock() {
+    if (!approveTarget) return;
+    setStockCheck("checking");
+    setStockCheckError("");
+    setShortfalls([]);
+    try {
+      const result = await previewProductionPlanStockAction(approveTarget.id);
+      if (result.status === "error") {
+        setStockCheckError(result.message);
+        setStockCheck("unchecked");
+      } else {
+        setShortfalls(result.shortfalls);
+        setStockCheck("checked");
+      }
+    } catch {
+      setStockCheckError("ตรวจสอบวัตถุดิบไม่สำเร็จ กรุณาลองอีกครั้ง");
+      setStockCheck("unchecked");
+    }
   }
   async function cancel(reason: string) {
     if (!cancelTarget) return;
@@ -170,6 +200,8 @@ export function ProductionPlanClient({
         }}
         onApprove={(plan) => {
           setShortfalls([]);
+          setStockCheck("unchecked");
+          setStockCheckError("");
           setApproveTarget(plan);
         }}
         onCancel={setCancelTarget}
@@ -233,6 +265,9 @@ export function ProductionPlanClient({
       <ProductionPlanApproveDialog
         plan={approveTarget}
         shortfalls={shortfalls}
+        stockCheck={stockCheck}
+        stockCheckError={stockCheckError}
+        onCheck={checkStock}
         onOpenChange={(open) => {
           if (!open) {
             setApproveTarget(null);

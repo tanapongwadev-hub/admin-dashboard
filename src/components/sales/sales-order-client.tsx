@@ -217,8 +217,8 @@ export function SalesOrderClient({
                     </td>
                     <td className="px-3 py-3 text-right">
                       <span className="tabular-nums font-semibold text-fg">
-                        {order.shippedQuantity.toLocaleString("th-TH")} /{" "}
-                        {order.totalQuantity.toLocaleString("th-TH")}
+                        {Number(order.shippedQuantity).toLocaleString("th-TH", { maximumFractionDigits: 0 })} /{" "}
+                        {Number(order.totalQuantity).toLocaleString("th-TH", { maximumFractionDigits: 0 })}
                       </span>
                       <div
                         className="ml-auto mt-1.5 h-1.5 w-28 overflow-hidden rounded-full bg-surface-2"

@@ -81,7 +81,7 @@ export function ProductionQrLabel({
         </div>
         <div className="shrink-0 border-l border-black pl-[2mm] text-right">
           <p className="text-[6.5pt]">จำนวน</p>
-          <p className={`font-bold leading-none tabular-nums ${quantity >= 100000 ? "text-[14pt]" : "text-[20pt]"}`}>{quantity.toLocaleString("th-TH")}</p>
+          <p className={`font-bold leading-none tabular-nums ${quantity >= 100000 ? "text-[14pt]" : "text-[20pt]"}`}>{Number(quantity).toLocaleString("th-TH", { maximumFractionDigits: 0 })}</p>
           <p className="mt-[0.5mm] text-[7pt] font-medium">ชิ้น</p>
         </div>
       </header>

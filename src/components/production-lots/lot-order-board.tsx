@@ -45,6 +45,7 @@ import { TransferDialog } from "./transfer-dialog";
 import { TransferTagsDialog } from "./transfer-tags-dialog";
 import { TransferTagSheet, type TagLabelContext } from "./transfer-tag-sheet";
 import { CONNECTION_ERROR_MESSAGE } from "@/lib/user-error";
+import { HoldList } from "./hold-list";
 
 type Pending =
   | { kind: "produce"; lineId: string; step: BoardStep; session: number }
@@ -71,7 +72,7 @@ type Pending =
       session: number;
     };
 
-const fmt = (n: number) => n.toLocaleString("th-TH");
+const fmt = (n: number) => Number(n).toLocaleString("th-TH", { maximumFractionDigits: 0 });
 
 /**
  * Lot-model production order (plan Phase 8): one Process Board per order
@@ -103,6 +104,7 @@ export function LotOrderBoard({
 }) {
   const router = useRouter();
   const [boards, setBoards] = useState(initialBoards);
+  const [holdRefreshKey, setHoldRefreshKey] = useState(0);
   const [pending, setPending] = useState<Pending | null>(null);
   const [session, setSession] = useState(0);
   const [labels, setLabels] = useState<{
@@ -128,6 +130,7 @@ export function LotOrderBoard({
     setPending({ ...p, session: session + 1 } as Pending);
   };
   const applyBoard = (board: LineBoard) => {
+    setHoldRefreshKey((key) => key + 1);
     // The header badge ("เสร็จสิ้น") is server-rendered: refresh when the order
     // completes or reopens.
     const before = boards.find((b) => b.line.id === board.line.id);
@@ -237,6 +240,7 @@ export function LotOrderBoard({
                   </span>{" "}
                   {line.product?.name}
                 </h2>
+                {!!line.openHoldCount && <Badge variant="warning">งานพัก {line.openHoldCount}</Badge>}{!!line.overdueHoldCount && <Badge variant="danger">เลยกำหนด {line.overdueHoldCount}</Badge>}
               </div>
               <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
                 <Kpi label="แผน" value={line.plannedQty} />
@@ -407,6 +411,7 @@ export function LotOrderBoard({
                         </div>
                       </dl>
                       <p className="px-4 pb-3 pt-2 text-xs leading-relaxed text-fg-secondary">
+                        {!!step.heldReplacementQty && <Badge variant="warning">รออะไหล่ {fmt(step.heldReplacementQty)}</Badge>}{!!step.heldRepairQty && <Badge variant="info">รอซ่อม {fmt(step.heldRepairQty)}</Badge>}{" "}
                         รับมา {fmt(step.inputQty)} · ผลิตได้{" "}
                         {fmt(step.producedQty)}
                         {step.transferredQty
@@ -500,7 +505,7 @@ export function LotOrderBoard({
                               <ClipboardPen className="size-4 shrink-0" />
                             )}
                             <span className="truncate">
-                              {isReceiving ? "รับเข้า" : "บันทึกผลิต"}
+                              {isReceiving ? (line.targetType === "material" ? "รับเข้า" : "Receive FG") : "บันทึกผลิต"}
                             </span>
                           </Button>
                           )}
@@ -562,6 +567,7 @@ export function LotOrderBoard({
                 );
               })}
             </ol>
+            <HoldList lineId={line.id} canRelease={act} refreshKey={holdRefreshKey} visibleStepCode={visibleStepCode} onBoard={applyBoard} />
           </section>
         );
       })}
@@ -579,6 +585,7 @@ export function LotOrderBoard({
           key={pending.session}
           lineId={pending.lineId}
           step={pending.step}
+          isFinishedProduct={boards.find((board) => board.line.id === pending.lineId)?.line.targetType !== "material"}
           rejectReasons={rejectReasons}
           showBoxList
           onClose={() => setPending(null)}

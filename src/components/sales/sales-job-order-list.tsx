@@ -71,7 +71,7 @@ export function SalesJobOrderList({
                     {job.pickedCount}/{job.boxCount} กล่อง
                   </td>
                   <td className="px-3 py-3 text-right tabular-nums font-semibold">
-                    {job.issuedQty.toLocaleString("th-TH")} / {job.reservedQty.toLocaleString("th-TH")}
+                    {Number(job.issuedQty).toLocaleString("th-TH", { maximumFractionDigits: 0 })} / {Number(job.reservedQty).toLocaleString("th-TH", { maximumFractionDigits: 0 })}
                   </td>
                   <td className="px-3 py-3">
                     <SalesJobOrderStatusBadge status={job.status} />

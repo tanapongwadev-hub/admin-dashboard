@@ -21,6 +21,10 @@ No password, token, secret, cookie, session credential, raw file, unrestricted r
 
 ## Audit event families
 
+### Production defect holds — work in progress
+
+`production.hold.created`, `production.hold.released`, and `production.hold.cancelled` are written by cps-api in the same transaction as the hold change. Version 1, SUCCESS only, actor and PRODUCTION_HOLD target required; allowed properties are order/step identifiers, hold type, quantity, status and released WIP identifiers. Cancellation records the supplied reversal reason. Producer, permission and reconciliation tests have not been run; this feature is incomplete.
+
 ### Material permanent deletion
 
 `material.permanently_deleted`: produced by cps-api MaterialsService, schema version 1, `critical_atomic` Audit delivery with existing Audit retention. SUCCESS only; actor and MATERIAL target id required. Before properties: id/code/name/locationType (plain business master data); no unrestricted request payload, confirmation text or credentials. Exact-code confirmation is required by the endpoint; an additional free-text reason is not required. Deletion and Audit insertion share one transaction; referenced Materials are rejected. Producer guards are covered by `materials-delete.spec.ts`; execution and broader authorization/reconciliation verification remain pending under R0.

@@ -44,6 +44,7 @@ export async function MaterialJobOrdersPageContent({
     page: Math.max(1, Number(params.page) || 1),
     limit: PAGE_SIZE,
     targetType,
+    kind: params.kind === "PLAN" || params.kind === "REPLACEMENT" ? params.kind : undefined,
     search: params.search?.trim() || undefined,
     status,
     approvedDateFrom:

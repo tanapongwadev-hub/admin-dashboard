@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { ApiError } from "@/lib/api/client";
-import { createMaterialProcessing, getProcessingHistory, getProcessingOutput, type ProcessingPayload } from "@/lib/api/material-processing";
+import { createMaterialProcessing, getProcessingHistory, getProcessingOutput, uploadProcessingManufacturerTag, type ProcessingPayload } from "@/lib/api/material-processing";
 import { getCurrentSession } from "@/lib/session";
 import { redirectIfSessionExpired, redirectMissingSession } from "@/lib/session-expiry";
 import { apiErrorMessage, CONNECTION_ERROR_MESSAGE } from "@/lib/user-error";
@@ -28,6 +28,23 @@ export async function processMaterialAction(payload: ProcessingPayload) {
     const processing = await createMaterialProcessing(token, payload);
     for (const path of ["/material-processing", "/materials/receiving", "/materials/catalog", "/reports/materials", "/materials"]) revalidatePath(path);
     return { status: "success" as const, processing };
+  } catch (error) { return failure(error); }
+}
+const TAG_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const TAG_MAX_BYTES = 5 * 1024 * 1024;
+
+/** Attaches the supplier's manufacturer tag photo to the source lot before processing it. */
+export async function uploadProcessingTagAction(receivingId: string, formData: FormData) {
+  const token = await accessToken("MATERIAL_PROCESSING_CREATE");
+  if (!token) return { status: "error" as const, message: "คุณไม่มีสิทธิ์แปรรูปวัตถุดิบ" };
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return { status: "error" as const, message: "กรุณาเลือกรูปแท็กผู้ผลิต" };
+  if (!TAG_TYPES.includes(file.type)) return { status: "error" as const, message: "รองรับเฉพาะไฟล์ JPEG, PNG หรือ WebP" };
+  if (file.size > TAG_MAX_BYTES) return { status: "error" as const, message: "ไฟล์ต้องมีขนาดไม่เกิน 5 MB" };
+  try {
+    const result = await uploadProcessingManufacturerTag(token, receivingId, formData);
+    revalidatePath("/materials/receiving");
+    return { status: "success" as const, imagePath: result.imagePath };
   } catch (error) { return failure(error); }
 }
 export async function processingHistoryAction(id: string) {

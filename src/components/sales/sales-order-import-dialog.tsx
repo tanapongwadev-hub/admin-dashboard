@@ -204,8 +204,8 @@ function SalesOrderImportDialog({
               <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {[
                   ["วันที่สั่ง", formatThaiDate(preview.orderDate)],
-                  ["รายการ", `${preview.lineCount.toLocaleString("th-TH")} แถว`],
-                  ["จำนวนรวม", `${preview.totalQuantity.toLocaleString("th-TH")} ชิ้น`],
+                  ["รายการ", `${Number(preview.lineCount).toLocaleString("th-TH", { maximumFractionDigits: 0 })} แถว`],
+                  ["จำนวนรวม", `${Number(preview.totalQuantity).toLocaleString("th-TH", { maximumFractionDigits: 0 })} ชิ้น`],
                   ["LOT", preview.lot ?? "—"],
                 ].map(([label, value]) => (
                   <div key={label} className="rounded-lg border border-border bg-surface px-3 py-2">
@@ -219,7 +219,7 @@ function SalesOrderImportDialog({
                 <div role="alert" className="rounded-md bg-danger-soft px-4 py-3 text-sm text-danger-fg">
                   <p className="flex items-center gap-2 font-semibold">
                     <AlertTriangle className="size-4" aria-hidden />
-                    หา PartNo ไม่พบในรหัสสินค้า {unmatched.length.toLocaleString("th-TH")} แถว —
+                    หา PartNo ไม่พบในรหัสสินค้า {Number(unmatched.length).toLocaleString("th-TH", { maximumFractionDigits: 0 })} แถว —
                     ยังสร้างออเดอร์ไม่ได้
                   </p>
                   <p className="mt-1">
@@ -268,7 +268,7 @@ function SalesOrderImportDialog({
                           </span>
                         </td>
                         <td className="px-3 py-1.5 text-right tabular-nums">
-                          {line.quantity.toLocaleString("th-TH")}
+                          {Number(line.quantity).toLocaleString("th-TH", { maximumFractionDigits: 0 })}
                         </td>
                         <td className="px-3 py-1.5 font-mono text-[13px]">{line.customerPo ?? "—"}</td>
                         <td className="px-3 py-1.5">{line.deliveryPoint ?? "—"}</td>
@@ -281,7 +281,7 @@ function SalesOrderImportDialog({
               </div>
               {preview.lines.length > PREVIEW_ROWS && (
                 <p className="text-xs text-fg-muted">
-                  แสดง {PREVIEW_ROWS} แถวแรกจาก {preview.lines.length.toLocaleString("th-TH")} แถว
+                  แสดง {PREVIEW_ROWS} แถวแรกจาก {Number(preview.lines.length).toLocaleString("th-TH", { maximumFractionDigits: 0 })} แถว
                 </p>
               )}
             </section>

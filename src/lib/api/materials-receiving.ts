@@ -80,6 +80,7 @@ export interface MaterialReceiving {
   piecesQuantity: string | null;
   attachmentUrl: string | null;
   attachmentName: string | null;
+  manufacturerTagImagePath?: string | null;
   remark: string | null;
   confirmedBy: string | null;
   confirmedAt: string | null;
@@ -87,6 +88,8 @@ export interface MaterialReceiving {
   cancelledAt: string | null;
   cancelReason: string | null;
   createdBy: string | null;
+  /** Who received it (confirmer, else creator). */
+  receivedBy?: { id: string; name: string; employeeCode: string | null } | null;
   updatedBy: string | null;
   createdAt: string;
   updatedAt: string;

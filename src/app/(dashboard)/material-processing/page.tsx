@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { ShieldAlert, Scissors } from "lucide-react";
 import { getCurrentSession } from "@/lib/session";
-import { getProcessingLookups, listMaterialProcessing } from "@/lib/api/material-processing";
+import { getProcessingHistory, getProcessingLookups, listMaterialProcessing } from "@/lib/api/material-processing";
 import { readProcessingFilters } from "@/lib/filters/material-processing-filters";
 import { MaterialProcessingClient } from "@/components/material-processing/material-processing-client";
 
@@ -25,8 +25,17 @@ export default async function MaterialProcessingPage({ searchParams }: { searchP
     listMaterialProcessing(token, { page, search: filters.search || undefined, status: filters.status || undefined }),
     getProcessingLookups(token),
   ]);
+  const processed = list.items.filter((item) => Number(item.processedQuantity) > 0);
+  const histories = await Promise.allSettled(processed.map((item) => getProcessingHistory(token, item.id)));
+  const latestProcessingDates: Record<string, string | null> = {};
+  processed.forEach((item, index) => {
+    const result = histories[index];
+    latestProcessingDates[item.id] = result.status === "fulfilled"
+      ? result.value.reduce<string | null>((latest, entry) => !latest || entry.createdAt > latest ? entry.createdAt : latest, null)
+      : null;
+  });
   return <div className="flex flex-col gap-6">
     <div className="flex items-start gap-3"><div className="rounded-xl bg-primary-soft p-3 text-primary"><Scissors className="size-6" /></div><div><PageTitle>แปรรูปวัตถุดิบ</PageTitle><p className="mt-1 text-sm text-fg-secondary">รับเข้าต้นทาง → ตัดชิ้นงาน → บรรจุและรับเข้า Material ปลายทางแยก</p></div></div>
-    <MaterialProcessingClient list={list} lookups={lookups} canProcess={session.user.isSuperAdmin || session.permissions.includes("MATERIAL_PROCESSING_CREATE")} />
+    <MaterialProcessingClient list={list} lookups={lookups} latestProcessingDates={latestProcessingDates} canProcess={session.user.isSuperAdmin || session.permissions.includes("MATERIAL_PROCESSING_CREATE")} />
   </div>;
 }

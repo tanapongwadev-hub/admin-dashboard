@@ -3,9 +3,10 @@
 import { FieldError } from "@/components/ui/field-error";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ENABLED_PRODUCE_MODES, type ProduceMode } from "@/lib/production-flags";
 import { toast } from "sonner";
-import { checkStepBoxAction, getAllocationPreviewAction, listStepBoxesAction, nextStepBoxAction, produceLotAction } from "@/app/(dashboard)/production/products/orders/actions";
+import { checkStepBoxAction, getAllocationPreviewAction, getReplacementPartsAction, listStepBoxesAction, nextStepBoxAction, produceLotAction } from "@/app/(dashboard)/production/products/orders/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -18,9 +19,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { ScanInput, type ScanResult } from "@/components/ui/scan-input";
-import type { AllocationPreview, BoardStep, BoxCheck, LineBoard, StepBoxRow, StepTag } from "@/lib/api/production-lots";
+import type { AllocationPreview, BoardStep, BoxCheck, LineBoard, ReplacementPart, StepBoxRow, StepTag, StockShortfall } from "@/lib/api/production-lots";
+import { defaultPartQuantity, HOLD_TYPE_LABELS, validateDefectRows, type DefectType } from "@/lib/production-holds";
 import { currentProductionDay, formatThaiDate, type Shift } from "@/lib/production-day";
 import { cn } from "@/lib/utils";
 import { DayShiftFields } from "./day-shift-fields";
@@ -71,6 +74,7 @@ const BOX_STATUS: Record<StepBoxRow["status"], { label: string; variant: "info" 
 export function ProduceDialog({
   lineId,
   step,
+  isFinishedProduct,
   rejectReasons,
   onClose,
   onDone,
@@ -79,6 +83,7 @@ export function ProduceDialog({
 }: {
   lineId: string;
   step: BoardStep;
+  isFinishedProduct: boolean;
   rejectReasons: RejectReasonOption[];
   onClose: () => void;
   /** `splits`: boxes this record split — their new QR labels to print. */
@@ -91,6 +96,7 @@ export function ProduceDialog({
    */
   showBoxList?: boolean;
 }) {
+  const router = useRouter();
   const [requestId] = useState(() => crypto.randomUUID());
   const initialDay = currentProductionDay();
   const canPick = step.stepIndex > 0;
@@ -157,7 +163,12 @@ export function ProduceDialog({
   const [good, setGood] = useState("");
   const [date, setDate] = useState(initialDay.productionDate);
   const [shift, setShift] = useState<Shift>(initialDay.shift);
-  const [rejects, setRejects] = useState<Array<{ key: number; reasonId: string; qty: string }>>([]);
+  const [rejects, setRejects] = useState<Array<{ key: number; reasonId: string; qty: string; type: DefectType; repairerName: string; dueDate: string }>>([]);
+  const [parts, setParts] = useState<ReplacementPart[] | null>(null);
+  const [partError, setPartError] = useState<string | null>(null);
+  const [selectedParts, setSelectedParts] = useState<Record<string, { checked: boolean; quantity: string; edited: boolean }>>({});
+  const [attempted, setAttempted] = useState(false);
+  const [shortfalls, setShortfalls] = useState<StockShortfall[]>([]);
   const [remark, setRemark] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -177,7 +188,26 @@ export function ProduceDialog({
   // FIFO split of the good pieces across source lots, for display only — the
   // server draws the real split (rejects come after good pieces).
   const fifoSplit = splitFifo(sources, goodQty);
-  const rejectRows = rejects.map((r) => ({ reasonId: r.reasonId, qty: Number(r.qty) || 0 }));
+  const rejectRows = rejects.map((r) => ({ reasonId: r.reasonId, qty: Number(r.qty) || 0, type: r.type, ...(r.type === "REPAIR" ? { repairerName: r.repairerName.trim(), dueDate: r.dueDate } : {}) }));
+  const replacementCount = rejects.filter((r) => r.type === "REPLACEMENT").reduce((sum, r) => sum + (Number(r.qty) || 0), 0);
+  const hasReplacement = rejects.some((r) => r.type === "REPLACEMENT");
+  useEffect(() => {
+    if (!hasReplacement || parts !== null || partError) return;
+    let active = true;
+    getReplacementPartsAction(lineId).then((result) => {
+      if (!active) return;
+      if (result.status === "success") setParts(result.parts);
+      else setPartError(result.message);
+    });
+    return () => { active = false; };
+  }, [hasReplacement, lineId, parts, partError]);
+  const todayParts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const today = ["year", "month", "day"].map((key) => todayParts.find((part) => part.type === key)?.value ?? "").join("-");
+  const defectErrors = validateDefectRows(rejects, today);
+  const selected = (parts ?? []).filter((part) => selectedParts[part.materialId]?.checked).map((part) => ({
+    materialId: part.materialId,
+    quantity: selectedParts[part.materialId]?.edited ? selectedParts[part.materialId].quantity : defaultPartQuantity(part.qtyPerPiece, replacementCount),
+  }));
   const rejectTotal = rejectRows.reduce((sum, r) => sum + r.qty, 0);
   const total = goodQty + rejectTotal;
   const over = total > (byBoxes ? boxesLeft : step.waitingQty);
@@ -192,6 +222,7 @@ export function ProduceDialog({
     (!byBoxes || (scanned.length > 0 && (partial || total === boxesLeft)));
   const isFirst = step.stepIndex === 0;
   const isReceiving = step.receivingType !== "NONE";
+  const actionLabel = isReceiving ? (isFinishedProduct ? "Receive FG" : "รับเข้า") : "บันทึกผลิต";
 
   function focusScan() {
     // After React re-rendered, so the field is ready for the next scan.
@@ -262,12 +293,15 @@ export function ProduceDialog({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    setAttempted(true);
+    if (Object.keys(defectErrors).length || (hasReplacement && (!selected.length || selected.some((part) => !/^\d+(?:\.\d{1,4})?$/.test(part.quantity) || Number(part.quantity) <= 0)))) return;
     if (!valid || saving) return;
     setSaving(true);
     const result = await produceLotAction(lineId, step.stepIndex, {
       requestId,
       goodQty,
       rejects: rejectRows.length ? rejectRows : undefined,
+      ...(hasReplacement ? { replacementParts: selected } : {}),
       ...(byBoxes ? { boxes: scanned.map((b) => b.qrCode) } : {}),
       ...(manual
         ? {
@@ -281,16 +315,22 @@ export function ProduceDialog({
     });
     setSaving(false);
     if (result.status === "error") {
+      setShortfalls(result.shortfalls ?? []);
       toast.error(result.message);
       return;
     }
     const lot = result.result.lot;
+    const scrapQty = rejects.filter((row) => row.type === "SCRAP").reduce((sum, row) => sum + (Number(row.qty) || 0), 0);
+    const heldQty = result.result.holds.reduce((sum, hold) => sum + hold.qty, 0);
     const message = lot
-      ? `${isReceiving ? "รับเข้า" : "บันทึกผลิต"} ${goodQty} ชิ้น → ${lot.lotNo}${lot.isNew ? " (Lot ใหม่)" : ""}${rejectTotal ? ` · ของเสีย ${rejectTotal}` : ""}`
-      : `บันทึกของเสีย ${rejectTotal} ชิ้น`;
+      ? `${actionLabel} ${goodQty} ชิ้น → ${lot.lotNo}${lot.isNew ? " (Lot ใหม่)" : ""}${scrapQty ? ` · เสียทิ้ง ${scrapQty}` : ""}${heldQty ? ` · พักงาน ${heldQty}` : ""}`
+      : `บันทึก${scrapQty ? `เสียทิ้ง ${scrapQty} ชิ้น` : ""}${scrapQty && heldQty ? " · " : ""}${heldQty ? `พักงาน ${heldQty} ชิ้น` : ""}`;
     toast.success(message, {
       duration: 10000,
-      action: onUndo
+      description: result.result.jobOrder ? `ออกใบเบิกอะไหล่ ${result.result.jobOrder.code}` : undefined,
+      action: result.result.jobOrder
+        ? { label: "ไปที่ใบจัดงาน", onClick: () => router.push(`/job-orders/${result.result.jobOrder!.id}`) }
+        : onUndo
         ? { label: "กลับรายการ", onClick: () => onUndo({ lineId, requestId, label: message }) }
         : undefined,
     });
@@ -300,13 +340,13 @@ export function ProduceDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
       <DialogContent className="max-w-lg">
-        <form onSubmit={submit} className="flex flex-col gap-4">
+        <form noValidate onSubmit={submit} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>
-              {isReceiving ? "รับเข้า" : "บันทึกผลิต"} · {step.code} {step.name}
+              {actionLabel} · {step.code} {step.name}
             </DialogTitle>
             <DialogDescription>
-              รอ{isReceiving ? "รับเข้า" : "ผลิต"} {step.waitingQty.toLocaleString("th-TH")} ชิ้น · ดึงงานที่รอนานสุดก่อน (FIFO) ·
+              รอ{isReceiving ? "รับเข้า" : "ผลิต"} {Number(step.waitingQty).toLocaleString("th-TH", { maximumFractionDigits: 0 })} ชิ้น · ดึงงานที่รอนานสุดก่อน (FIFO) ·
               บันทึกหลายครั้งในกะเดียวรวมเข้า Lot เดียวกัน
             </DialogDescription>
           </DialogHeader>
@@ -349,8 +389,8 @@ export function ProduceDialog({
                         QR ทั้งหมดในขั้นตอนนี้
                         {boxList && (
                           <span className="ml-1 text-xs font-normal text-fg-secondary">
-                            {boxList.length.toLocaleString("th-TH")} กล่อง · รอผลิต{" "}
-                            {pendingBoxes.length.toLocaleString("th-TH")} กล่อง ({pendingLeft.toLocaleString("th-TH")} ชิ้น)
+                            {Number(boxList.length).toLocaleString("th-TH", { maximumFractionDigits: 0 })} กล่อง · รอผลิต{" "}
+                            {Number(pendingBoxes.length).toLocaleString("th-TH", { maximumFractionDigits: 0 })} กล่อง ({Number(pendingLeft).toLocaleString("th-TH", { maximumFractionDigits: 0 })} ชิ้น)
                           </span>
                         )}
                       </p>
@@ -575,7 +615,7 @@ export function ProduceDialog({
                   variant="ghost"
                   disabled={!rejectReasons.length}
                   onClick={() =>
-                    setRejects((rows) => [...rows, { key: Date.now(), reasonId: rejectReasons[0]?.id ?? "", qty: "" }])
+                    setRejects((rows) => [...rows, { key: Date.now(), reasonId: rejectReasons[0]?.id ?? "", qty: "", type: "SCRAP", repairerName: "", dueDate: "" }])
                   }
                 >
                   <Plus className="size-4" /> เพิ่มของเสีย
@@ -585,7 +625,8 @@ export function ProduceDialog({
                 <p className="text-xs text-fg-muted">ยังไม่มีเหตุผลของเสียในข้อมูลหลัก — เพิ่มได้ที่ ข้อมูลหลัก › เหตุผลการปฏิเสธ</p>
               )}
               {rejects.map((row, i) => (
-                <div key={row.key} className="flex items-end gap-2">
+                <div key={row.key} className="flex flex-col gap-2 rounded-md border border-border p-2">
+                <div className="flex items-end gap-2">
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <Label htmlFor={`pd-rr-${row.key}`} className="sr-only">
                       เหตุผลของเสีย {i + 1}
@@ -624,8 +665,31 @@ export function ProduceDialog({
                     <Trash2 className="size-4" />
                   </Button>
                 </div>
+                <div role="radiogroup" aria-label={`ประเภทของเสีย ${i + 1}`} className="flex flex-wrap gap-3 text-sm">
+                  {(["SCRAP", "REPLACEMENT", "REPAIR"] as const).map((type) => <label key={type} className="flex items-center gap-1"><input type="radio" name={`defect-${row.key}`} checked={row.type === type} onChange={() => setRejects((rows) => rows.map((r) => r.key === row.key ? { ...r, type } : r))} />{HOLD_TYPE_LABELS[type]}</label>)}
+                </div>
+                {row.type === "REPAIR" && <div className="grid gap-2 sm:grid-cols-2">
+                  <div><Label htmlFor={`repairer-${row.key}`}>ผู้รับไปซ่อม</Label><Input id={`repairer-${row.key}`} value={row.repairerName} maxLength={120} aria-invalid={!!(attempted && defectErrors[`${i}.repairerName`])} aria-describedby={attempted && defectErrors[`${i}.repairerName`] ? `repairer-error-${row.key}` : undefined} onChange={(e) => setRejects((rows) => rows.map((r) => r.key === row.key ? { ...r, repairerName: e.target.value } : r))} /><FieldError id={`repairer-error-${row.key}`} message={attempted ? defectErrors[`${i}.repairerName`] : undefined} /></div>
+                  <div><Label htmlFor={`due-${row.key}`}>กำหนดเสร็จ</Label><Input id={`due-${row.key}`} type="date" min={today} value={row.dueDate} aria-invalid={!!(attempted && defectErrors[`${i}.dueDate`])} aria-describedby={attempted && defectErrors[`${i}.dueDate`] ? `due-error-${row.key}` : undefined} onChange={(e) => setRejects((rows) => rows.map((r) => r.key === row.key ? { ...r, dueDate: e.target.value } : r))} /><FieldError id={`due-error-${row.key}`} message={attempted ? defectErrors[`${i}.dueDate`] : undefined} /></div>
+                </div>}
+                </div>
               ))}
             </div>
+
+            {hasReplacement && <div className="flex flex-col gap-2 rounded-md border border-border p-3">
+              <p className="text-sm font-medium">อะไหล่ที่ต้องเบิก</p>
+              {parts === null && !partError && <p className="text-sm text-fg-muted">กำลังโหลดรายการอะไหล่…</p>}
+              {partError && <FieldError message={partError} />}
+              {parts?.length === 0 && <p className="text-sm text-fg-muted">รายการนี้ไม่มี BOM จึงเบิกอะไหล่ไม่ได้ เลือกเสียทิ้งหรือรอซ่อมแทน</p>}
+              {parts?.map((part) => {
+                const selection = selectedParts[part.materialId];
+                const quantity = selection?.edited ? selection.quantity : defaultPartQuantity(part.qtyPerPiece, replacementCount);
+                return <div key={part.materialId} className="flex items-center gap-2"><Checkbox id={`part-${part.materialId}`} checked={!!selection?.checked} onCheckedChange={(checked) => setSelectedParts((old) => ({ ...old, [part.materialId]: { checked: checked === true, quantity, edited: !!selection?.edited } }))} /><Label htmlFor={`part-${part.materialId}`} className="flex-1">{part.code} · {part.name}</Label><Input aria-label={`จำนวน ${part.name}`} inputMode="decimal" className="w-24" disabled={!selection?.checked} value={quantity} onChange={(e) => setSelectedParts((old) => ({ ...old, [part.materialId]: { checked: true, quantity: e.target.value, edited: true } }))} /><span className="text-sm">{part.unitName}</span></div>;
+              })}
+              {attempted && !selected.length && <FieldError message="กรุณาเลือกอะไหล่ที่ต้องเบิก" />}
+              {attempted && selected.some((part) => !/^\d+(?:\.\d{1,4})?$/.test(part.quantity) || Number(part.quantity) <= 0) && <FieldError message="จำนวนอะไหล่ต้องมากกว่า 0 และมีทศนิยมไม่เกิน 4 ตำแหน่ง" />}
+            </div>}
+            {shortfalls.length > 0 && <div role="alert" className="rounded-md border border-danger p-3 text-sm text-danger">สต็อกไม่เพียงพอ{shortfalls.map((row) => <p key={row.materialId}>{row.materialCode} ต้องการ {row.required} มี {row.available} ขาด {row.shortage}</p>)}</div>}
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="pd-remark">หมายเหตุ (ไม่บังคับ)</Label>
@@ -643,10 +707,10 @@ export function ProduceDialog({
             <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>
               ยกเลิก
             </Button>
-            <Button type="submit" disabled={!valid || saving}>
+            <Button type="submit" disabled={!valid || saving || (hasReplacement && (parts === null || parts.length === 0))}>
               {saving && <Loader2 className="size-4 animate-spin" />}
               {byBoxes && !partial && scanned.length > 0
-                ? `ยืนยันปิดงาน ${scanned.length.toLocaleString("th-TH")} กล่อง`
+                ? `ยืนยันปิดงาน ${Number(scanned.length).toLocaleString("th-TH", { maximumFractionDigits: 0 })} กล่อง`
                 : "ยืนยันบันทึก"}
             </Button>
           </DialogFooter>

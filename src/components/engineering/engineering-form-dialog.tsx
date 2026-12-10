@@ -3,10 +3,10 @@
 
 import { FieldError } from "@/components/ui/field-error";
 import { useState, useTransition } from 'react';
-import { Controller, useFieldArray, useForm } from 'react-hook-form';
+import { Controller, useFieldArray, useForm, type UseFieldArrayReturn, type UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowDown, ArrowUp, Plus, Trash2, Layers3, Package, Save, CheckCircle2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, Trash2, Layers3, Package, Save, CheckCircle2, Workflow, ChevronRight, ListPlus, Flag } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -90,7 +90,7 @@ export function EngineeringFormDialog({ scope, kind, owner, materials, processSt
   }
   return <Dialog open onOpenChange={(open) => { if (!open && !pending) onClose(); }}><DialogContent fullScreenOnMobile size="xl" className="overflow-hidden sm:h-[90dvh] sm:max-h-[90dvh]">
     <DialogHeader className="shrink-0 bg-surface-2/50">
-      <div className="flex items-center gap-3 pr-6"><span className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-primary"><Layers3 className="size-5" aria-hidden="true" /></span><div className="min-w-0"><DialogTitle>{editing ? 'แก้ไข' : base ? 'แก้ไข (บันทึกเป็นเวอร์ชันใหม่)' : 'เพิ่ม'} {kind === 'bom' ? 'BOM' : 'Workflow'}</DialogTitle><DialogDescription className="mt-1">{kind === 'bom' ? 'กำหนดส่วนประกอบที่ใช้ต่อปลายทาง 1 หน่วย' : 'กำหนดลำดับขั้นตอนกระบวนการ'}</DialogDescription></div></div>
+      <div className="flex items-center gap-3 pr-6"><span className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-primary">{kind === 'bom' ? <Layers3 className="size-5" aria-hidden="true" /> : <Workflow className="size-5" aria-hidden="true" />}</span><div className="min-w-0"><DialogTitle>{editing ? 'แก้ไข' : base ? 'แก้ไข (บันทึกเป็นเวอร์ชันใหม่)' : 'เพิ่ม'} {kind === 'bom' ? 'BOM' : 'Workflow'}</DialogTitle><DialogDescription className="mt-1">{kind === 'bom' ? 'กำหนดส่วนประกอบที่ใช้ต่อปลายทาง 1 หน่วย' : 'เรียงขั้นตอนการผลิตตั้งแต่ขั้นแรกจนจบ งานจะเดินตามลำดับนี้'}</DialogDescription></div></div>
     </DialogHeader>
     {/* Wrapped, not passed directly: handleSubmit calls its handler as (data, event), and a truthy event would land in `activate`. */}
     <form noValidate onSubmit={form.handleSubmit((values) => submit(values, false), () => setError('กรุณาตรวจสอบข้อมูลที่ยังไม่ครบหรือเกินกำหนดในแบบฟอร์ม'))} className="flex min-h-0 flex-1 flex-col">
@@ -98,9 +98,9 @@ export function EngineeringFormDialog({ scope, kind, owner, materials, processSt
       <fieldset disabled={pending} className="min-w-0 space-y-6 p-4 sm:p-6">
         <legend className="sr-only">ข้อมูล{kind === 'bom' ? ' BOM' : ' Workflow'}</legend>
         {error && <p role="alert" className="rounded-md bg-danger-soft p-3 text-sm text-danger-fg">{error}</p>}
-        <div className="flex items-start gap-3 rounded-lg border border-border bg-surface-2/40 p-4"><Package className="mt-1 size-5 shrink-0 text-fg-muted" aria-hidden="true" /><div className="min-w-0 flex-1"><p className="text-xs text-fg-muted">{scope === 'materials' ? 'วัสดุปลายทาง' : 'สินค้าปลายทาง'}</p><p className="mt-1 break-words text-sm font-semibold text-fg">{owner.name}</p><p className="mt-1 break-all text-xs text-fg-secondary">{owner.code}</p></div><span className="shrink-0 rounded-md border border-border bg-surface px-2 py-1 text-xs text-fg-secondary">ฉบับร่าง</span></div>
+        <div className="flex items-start gap-3 rounded-lg border border-border bg-surface-2/40 p-4"><Package className="mt-1 size-5 shrink-0 text-fg-muted" aria-hidden="true" /><div className="min-w-0 flex-1"><p className="text-xs text-fg-muted">{scope === 'materials' ? 'วัสดุปลายทาง' : 'สินค้าปลายทาง'}</p><p className="mt-1 break-words text-sm font-semibold text-fg">{owner.name}</p><p className="mt-1 break-all text-xs text-fg-secondary">{owner.code}</p></div><span className="shrink-0 rounded-md border border-border bg-surface px-2 py-1 text-xs text-fg-secondary">{editing && base ? `${base.version} · ฉบับร่าง` : base ? `ต่อจาก ${base.version}` : 'ฉบับร่าง'}</span></div>
         {kind === 'bom' && <div className="space-y-1.5"><Label htmlFor="engineering-spec">ข้อมูลจำเพาะ <span className="font-normal text-fg-muted">(ไม่บังคับ)</span></Label><Input id="engineering-spec" placeholder="เช่น สูตรประกอบสำหรับชิ้นงานมาตรฐาน" maxLength={500} {...form.register('specification')} /></div>}
-        <div className="space-y-3">
+        {kind === 'workflow' ? <WorkflowStepsEditor form={form} rows={rows} selected={selected} processSteps={processSteps} pending={pending} /> : <div className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-2"><div><h3 className="text-sm font-semibold text-fg">{kind === 'bom' ? 'รายการส่วนประกอบ' : 'ขั้นตอนกระบวนการ'}</h3><p className="mt-1 text-xs text-fg-muted">{kind === 'bom' ? 'เลือกวัสดุไม่ซ้ำกัน และระบุจำนวนตามหน่วยของวัสดุ' : 'เรียงขั้นตอนตามลำดับการทำงาน'}</p></div><span className="text-xs tabular-nums text-fg-secondary">{rows.fields.length} / {kind === 'bom' ? 200 : 100} รายการ</span></div>
         {rows.fields.map((row, index) => <section key={row.id} className="space-y-4 rounded-lg border border-border bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3"><h3 className="text-sm font-semibold text-fg"><span className="mr-2 inline-flex size-7 items-center justify-center rounded-md bg-surface-2 text-xs tabular-nums text-fg-secondary">{index + 1}</span>{kind === 'bom' ? (materials.find((material) => material.id === selected[index]?.materialId)?.name || 'เลือกส่วนประกอบ') : 'ขั้นตอน'}</h3><div className="flex gap-1"><Button type="button" variant="ghost" size="sm" aria-label="เลื่อนขึ้น" disabled={pending || index === 0} onClick={() => rows.move(index, index - 1)}><ArrowUp className="size-4" /></Button><Button type="button" variant="ghost" size="sm" aria-label="เลื่อนลง" disabled={pending || index === rows.fields.length - 1} onClick={() => rows.move(index, index + 1)}><ArrowDown className="size-4" /></Button><Button type="button" variant="ghost" size="sm" aria-label="นำรายการออก" disabled={pending || rows.fields.length === 1} onClick={() => rows.remove(index)}><Trash2 className="size-4" /></Button></div></div>
@@ -112,11 +112,111 @@ export function EngineeringFormDialog({ scope, kind, owner, materials, processSt
           <div className="space-y-1.5"><Label htmlFor={`description-${index}`}>{kind === 'bom' ? 'หมายเหตุส่วนประกอบ' : 'รายละเอียดขั้นตอน'}</Label><Input id={`description-${index}`} maxLength={255} {...form.register(`entries.${index}.description`)} /></div>
         </section>)}
         <Button type="button" variant="secondary" className="min-h-11 w-full border-dashed" disabled={pending || rows.fields.length >= (kind === 'bom' ? 200 : 100)} onClick={() => rows.append(emptyEntry())}><Plus className="mr-1 size-4" />เพิ่ม{kind === 'bom' ? 'ส่วนประกอบ' : 'ขั้นตอน'}</Button>
-        </div>
+        </div>}
         <div className="space-y-1.5"><Label htmlFor="engineering-remark">หมายเหตุเพิ่มเติม (ไม่บังคับ)</Label><Input id="engineering-remark" maxLength={1000} {...form.register('remark')} /></div>
       </fieldset>
       </div>
       <DialogFooter className="shrink-0 flex-wrap"><p className="text-xs text-fg-muted sm:mr-auto">บันทึกเป็นร่างก่อนตรวจสอบและเปิดใช้งาน</p><Button type="button" variant="secondary" disabled={pending} onClick={onClose}>ยกเลิก</Button><Button type="submit" variant={canActivate ? 'outline' : 'primary'} disabled={pending}><Save className="mr-2 size-4" aria-hidden="true" />{pending ? 'กำลังบันทึก…' : 'บันทึกร่าง'}</Button>{canActivate && <Button type="button" disabled={pending} onClick={form.handleSubmit((values) => submit(values, true))}><CheckCircle2 className="mr-2 size-4" aria-hidden="true" />{pending ? 'กำลังบันทึก…' : 'บันทึกและเปิดใช้งาน'}</Button>}</DialogFooter>
     </form>
   </DialogContent></Dialog>;
+}
+
+const MAX_WORKFLOW_STEPS = 100;
+
+/**
+ * Workflow mode of the dialog: the steps as a numbered timeline (rail + one card per step),
+ * with a one-line overview of the whole sequence above it. Steps may repeat (e.g. QC after
+ * each operation), so a repeat is only pointed out, never blocked.
+ */
+function WorkflowStepsEditor({ form, rows, selected, processSteps, pending }: {
+  form: UseFormReturn<Values>; rows: UseFieldArrayReturn<Values, 'entries'>; selected: Values['entries']; processSteps: ProcessStep[]; pending: boolean;
+}) {
+  "use no memo"; // Reads RHF state live, like the parent.
+
+  const stepById = new Map(processSteps.map((step) => [step.id, step]));
+  const errors = form.formState.errors.entries;
+  // Array-level zod issues (e.g. more than 100 steps) land on `entries.message`.
+  const listError = errors?.message;
+  const atLimit = rows.fields.length >= MAX_WORKFLOW_STEPS;
+  const chosenCount = selected.filter((entry) => entry.processStepId).length;
+  const firstIndexOf = (id: string) => selected.findIndex((entry) => entry.processStepId === id);
+
+  return <div className="space-y-4">
+    <div className="flex flex-wrap items-end justify-between gap-2">
+      <div>
+        <h3 className="text-sm font-semibold text-fg">ลำดับขั้นตอนการผลิต</h3>
+        <p className="mt-1 text-xs text-fg-muted">ขั้นแรกอยู่บนสุด ใช้ลูกศรเพื่อสลับลำดับ หรือเพิ่มขั้นตอนแทรกถัดจากขั้นที่ต้องการ</p>
+      </div>
+      <span className="text-xs tabular-nums text-fg-secondary">เลือกแล้ว {chosenCount} / {rows.fields.length} ขั้นตอน</span>
+    </div>
+
+    {processSteps.length === 0 ? <MasterDataEmptyLink href="/master-data/process-steps" resourceLabel="ขั้นตอนกระบวนการ" /> : (
+      <ol aria-label="ภาพรวมลำดับขั้นตอน" className="flex flex-wrap items-center gap-x-1 gap-y-1.5 rounded-lg border border-border bg-surface-2/40 p-3 text-xs">
+        {selected.map((entry, index) => {
+          const step = stepById.get(entry.processStepId);
+          return <li key={rows.fields[index]?.id ?? index} className="flex min-w-0 items-center gap-1">
+            {index > 0 && <ChevronRight className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />}
+            <span className={step ? 'max-w-[12rem] truncate rounded-md border border-border bg-surface px-2 py-1 font-medium text-fg' : 'rounded-md border border-dashed border-border-strong px-2 py-1 text-fg-muted'} title={step ? `${step.code} · ${step.nameTh}` : undefined}>
+              <span className="tabular-nums text-fg-muted">{index + 1}.</span> {step ? step.nameTh : 'ยังไม่เลือก'}
+            </span>
+          </li>;
+        })}
+        <li className="flex items-center gap-1 text-fg-muted"><ChevronRight className="size-3.5" aria-hidden="true" /><Flag className="size-3.5" aria-hidden="true" /><span>จบ</span></li>
+      </ol>
+    )}
+
+    {listError && <FieldError message={listError} />}
+
+    <ol className="space-y-0" aria-label="ขั้นตอนการผลิต">
+      {rows.fields.map((row, index) => {
+        const stepNo = index + 1;
+        const error = errors?.[index]?.processStepId;
+        const chosenId = selected[index]?.processStepId ?? '';
+        const firstAt = chosenId ? firstIndexOf(chosenId) : -1;
+        const repeatsStep = firstAt >= 0 && firstAt < index ? firstAt + 1 : null;
+        const marker = error ? 'border-danger bg-danger-soft text-danger-fg' : chosenId ? 'border-primary bg-primary-soft text-primary' : 'border-border-strong bg-surface text-fg-secondary';
+        return <li key={row.id} className="flex gap-3">
+          <div className="flex w-8 shrink-0 flex-col items-center" aria-hidden="true">
+            <span className={`flex size-8 items-center justify-center rounded-full border text-sm font-semibold tabular-nums ${marker}`}>{stepNo}</span>
+            <span className="w-px flex-1 bg-border" />
+          </div>
+          <div className={`mb-3 min-w-0 flex-1 space-y-3 rounded-lg border bg-surface p-3 ${error ? 'border-danger' : 'border-border'}`}>
+            <div className="flex flex-wrap items-start gap-2">
+              <div className="min-w-0 flex-1 basis-56 space-y-1.5">
+                <Label htmlFor={`process-${index}`}>ขั้นตอนที่ {stepNo} <span className="text-danger">*</span></Label>
+                {processSteps.length > 0 && <Controller control={form.control} name={`entries.${index}.processStepId`} render={({ field }) => (
+                  <Select value={field.value} onValueChange={field.onChange} disabled={pending}>
+                    <SelectTrigger id={`process-${index}`} ref={field.ref} onBlur={field.onBlur} aria-invalid={!!error} aria-describedby={error ? `process-${index}-error` : undefined}>
+                      <SelectValue placeholder="เลือกขั้นตอนกระบวนการ" />
+                    </SelectTrigger>
+                    <SelectContent searchPlaceholder="ค้นหารหัสหรือชื่อขั้นตอน...">
+                      {processSteps.map((step) => <SelectItem key={step.id} value={step.id} textValue={`${step.code} ${step.nameTh} ${step.nameEn ?? ''}`}>{step.code} · {step.nameTh}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                )} />}
+              </div>
+              <div className="flex shrink-0 items-center gap-1 pt-6" role="group" aria-label={`จัดการขั้นตอนที่ ${stepNo}`}>
+                <Button type="button" variant="ghost" size="icon" aria-label={`เลื่อนขั้นตอนที่ ${stepNo} ขึ้น`} title="เลื่อนขึ้น" disabled={pending || index === 0} onClick={() => rows.move(index, index - 1)}><ArrowUp className="size-4" /></Button>
+                <Button type="button" variant="ghost" size="icon" aria-label={`เลื่อนขั้นตอนที่ ${stepNo} ลง`} title="เลื่อนลง" disabled={pending || index === rows.fields.length - 1} onClick={() => rows.move(index, index + 1)}><ArrowDown className="size-4" /></Button>
+                <Button type="button" variant="ghost" size="icon" aria-label={`แทรกขั้นตอนใหม่ถัดจากขั้นตอนที่ ${stepNo}`} title="แทรกขั้นตอนถัดจากนี้" disabled={pending || atLimit} onClick={() => rows.insert(index + 1, emptyEntry())}><ListPlus className="size-4" /></Button>
+                <Button type="button" variant="ghost" size="icon" className="text-danger hover:text-danger" aria-label={`นำขั้นตอนที่ ${stepNo} ออก`} title="นำออก" disabled={pending || rows.fields.length === 1} onClick={() => rows.remove(index)}><Trash2 className="size-4" /></Button>
+              </div>
+            </div>
+            {error && <FieldError id={`process-${index}-error`} message={error.message} />}
+            {repeatsStep && <p className="text-xs text-fg-muted">ขั้นตอนนี้ซ้ำกับขั้นตอนที่ {repeatsStep} — ตรวจว่าตั้งใจให้ทำซ้ำ</p>}
+            <div className="space-y-1.5">
+              <Label htmlFor={`description-${index}`} className="text-xs font-normal text-fg-secondary">รายละเอียด / วิธีทำ <span className="text-fg-muted">(ไม่บังคับ)</span></Label>
+              <Input id={`description-${index}`} maxLength={255} placeholder="เช่น ตัดตามแบบ, ตรวจขนาดทุกชิ้น" {...form.register(`entries.${index}.description`)} />
+            </div>
+          </div>
+        </li>;
+      })}
+      <li className="flex gap-3">
+        <div className="flex w-8 shrink-0 justify-center" aria-hidden="true"><span className="flex size-8 items-center justify-center rounded-full border border-dashed border-border-strong text-fg-muted"><Plus className="size-4" /></span></div>
+        <Button type="button" variant="secondary" className="min-h-11 flex-1 justify-start border-dashed" disabled={pending || atLimit} onClick={() => rows.append(emptyEntry())}>
+          <Plus className="mr-1 size-4" aria-hidden="true" />{atLimit ? `ครบ ${MAX_WORKFLOW_STEPS} ขั้นตอนแล้ว` : 'เพิ่มขั้นตอนต่อท้าย'}
+        </Button>
+      </li>
+    </ol>
+  </div>;
 }

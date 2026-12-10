@@ -24,7 +24,7 @@ export interface ScanStatus {
 }
 
 const num = (value: number | string | null | undefined) =>
-  Number(value ?? 0).toLocaleString("th-TH", { maximumFractionDigits: 2 });
+  Number(value ?? 0).toLocaleString("th-TH", { maximumFractionDigits: 0 });
 
 export function thaiDate(value: string | null | undefined): string {
   if (!value) return "—";
@@ -115,9 +115,13 @@ function transfer(trace: TransferTagTrace, code: string): ScanStatus {
   const step = `${trace.toStep.code} ${trace.toStep.name}`.trim();
   const box = trace.box;
   const status = box
-    ? (TRANSFER_BOX_STATUS[box.status]?.(step) ?? { label: box.status, tone: "neutral" as ScanTone })
+    ? (box.heldQty && box.left === 0
+      ? { label: `มีงานพักที่ ${step}`, tone: "warning" as ScanTone }
+      : (TRANSFER_BOX_STATUS[box.status]?.(step) ?? { label: box.status, tone: "neutral" as ScanTone }))
     : trace.waitingQty > 0
       ? { label: `รอผลิตที่ ${step}`, tone: "warning" as ScanTone }
+      : trace.heldQty
+        ? { label: `มีงานพักที่ ${step}`, tone: "warning" as ScanTone }
       : { label: `ผ่าน ${step} แล้ว`, tone: "success" as ScanTone };
   return {
     domain: "product",
@@ -133,6 +137,7 @@ function transfer(trace: TransferTagTrace, code: string): ScanStatus {
       { label: "ไปขั้นตอน", value: step },
       { label: "ใบสั่งผลิต", value: trace.productionOrder.code },
       { label: "Lot ต้นทาง", value: trace.sourceLotNo },
+      ...((box ? box.heldQty : trace.heldQty) ? [{ label: "งานพัก", value: `${num((box ? box.heldQty : trace.heldQty) ?? 0)} ชิ้น` }] : []),
       ...(box ? [{ label: "กล่องที่", value: `${box.boxNo} / ${box.boxCount}` }] : []),
       { label: "ส่งต่อเมื่อ", value: thaiDate(trace.sentAt) },
     ],

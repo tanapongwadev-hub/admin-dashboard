@@ -115,10 +115,10 @@ export function SalesShortfallDialog({
                 {s.productCode} · {s.productName}
               </span>
               <span className="text-fg-secondary">
-                ต้องการ {s.required.toLocaleString("th-TH")} · พร้อมขาย{" "}
-                {s.available.toLocaleString("th-TH")} ·{" "}
+                ต้องการ {Number(s.required).toLocaleString("th-TH", { maximumFractionDigits: 0 })} · พร้อมขาย{" "}
+                {Number(s.available).toLocaleString("th-TH", { maximumFractionDigits: 0 })} ·{" "}
                 <span className="font-semibold text-danger">
-                  ขาด {s.shortfall.toLocaleString("th-TH")}
+                  ขาด {Number(s.shortfall).toLocaleString("th-TH", { maximumFractionDigits: 0 })}
                 </span>
               </span>
             </li>
@@ -214,13 +214,13 @@ export function SalesOrderDetailsDialog({
                         )}
                       </td>
                       <td className="py-2 pr-2 text-right tabular-nums">
-                        {line.quantity.toLocaleString("th-TH")}
+                        {Number(line.quantity).toLocaleString("th-TH", { maximumFractionDigits: 0 })}
                       </td>
                       <td className="py-2 pr-2 text-right tabular-nums text-success-fg">
-                        {line.shippedQuantity.toLocaleString("th-TH")}
+                        {Number(line.shippedQuantity).toLocaleString("th-TH", { maximumFractionDigits: 0 })}
                       </td>
                       <td className="py-2 text-right font-semibold tabular-nums">
-                        {(line.quantity - line.shippedQuantity).toLocaleString("th-TH")}
+                        {Number(line.quantity - line.shippedQuantity).toLocaleString("th-TH", { maximumFractionDigits: 0 })}
                       </td>
                     </tr>
                   ))}
