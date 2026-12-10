@@ -1,58 +1,23 @@
-# Panel — Admin Dashboard Template
+# Admin Dashboard
 
-A full-featured admin dashboard template built with **Next.js 16**, **React 19**, **TypeScript**, and **Tailwind CSS v4**.
+ระบบ Admin Dashboard สำหรับจัดการวัสดุ การผลิต การขาย และข้อมูลระบบ ใช้ Next.js App Router, React, TypeScript และ Tailwind CSS. โครงการเชื่อมต่อ cps-api และมี authentication อยู่แล้ว; รายละเอียดปัจจุบันอยู่ใน [AGENTS.md](AGENTS.md).
 
-## Features
+## เริ่มต้น
 
-- **Dashboard overview** — KPI cards, revenue/expense area chart, traffic donut chart, weekly bar chart, recent orders, recent activity feed, top products
-- **Users** — searchable/sortable/paginated data table, role & status filters, bulk select + delete, add/edit dialog with validated form (react-hook-form + zod)
-- **Products** — table and grid views, category/status filters, full CRUD with validated forms, auto stock-status
-- **Orders** — table with status & payment filters, order details dialog with fulfillment timeline, mark as shipped / cancel actions
-- **Analytics** — additional KPIs, category performance chart, conversion funnel
-- **Settings** — tabbed profile, account preferences, notifications, security (password, 2FA, sessions), billing/invoices
-- **Auth flow** — login, register, forgot password, split-screen branded layout
-- **Command palette** (⌘K / Ctrl+K) for quick navigation and actions
-- Light/dark mode (`next-themes`), collapsible sidebar, responsive mobile nav (sheet drawer), notifications dropdown, user menu
-- Toast notifications (`sonner`), accessible Radix UI primitives throughout
-
-## Getting started
+ต้องมี Node.js และ pnpm ที่รองรับ Next.js รุ่นใน `package.json` และ backend cps-api สำหรับข้อมูลจริง
 
 ```bash
-npm install
-npm run dev
+pnpm install
+# คัดลอก .env.local.example เป็น .env.local แล้วกำหนดค่าตาม environment
+pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) — it redirects to `/dashboard`.
+เปิด http://localhost:3000 ซึ่ง redirect ไป dashboard; หน้าที่ป้องกันต้องมี session
 
-## Project structure
+## คำสั่ง
 
-```
-src/
-  app/
-    (auth)/            # login, register, forgot-password + split layout
-    (dashboard)/        # dashboard shell + all app pages
-      dashboard/
-        page.tsx         # overview
-        users/
-        products/
-        orders/
-        analytics/
-        settings/
-  components/
-    ui/                # design-system primitives (button, card, table, dialog, ...)
-    layout/            # sidebar, topbar, command palette, notifications, user menu
-    dashboard/         # charts and widgets for the overview + analytics pages
-    users/ products/ orders/ settings/   # feature-specific components
-  lib/
-    data.ts            # deterministic mock data (users, products, orders, charts)
-    types.ts           # shared TypeScript types
-    utils.ts           # cn(), formatters
-    nav.ts             # sidebar navigation config
-```
+`pnpm build` สร้าง production build และ `pnpm start` เริ่ม production server. `pnpm lint`, `pnpm format:check`, `pnpm typecheck` และ `pnpm test` ตรวจคุณภาพ; `pnpm check` รวม lint, format และ typecheck. `pnpm lint:fix` และ `pnpm format` แก้ไฟล์โดยอัตโนมัติ
 
-## Notes
+## โครงสร้างและคู่มือ
 
-- All data is generated in-memory (`src/lib/data.ts`) with a seeded random generator, so it's stable across reloads. Swap it for real API calls / a database of your choice.
-- Auth pages simulate sign-in/sign-up (no real backend) — wire up your auth provider of choice.
-- Fonts are self-hosted via the `geist` package (no external font requests at build time).
-- Built with Tailwind v4's CSS-based theme config — see `src/app/globals.css` for all design tokens (colors, radii) in both light and dark mode.
+`src/app` เก็บ routes; `src/components` เก็บ UI; `src/lib` เก็บ integrations และ utilities; `docs` เก็บคู่มือ. อ่าน [Foundation ใน vault](vault/Foundation%20reference.md) และ [ดัชนีความรู้](vault/Welcome.md).

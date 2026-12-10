@@ -49,3 +49,8 @@ next-env.d.ts
 vault/.obsidian/workspace.json
 vault/.obsidian/workspaces.json
 vault/.obsidian/cache
+
+# Environment files may contain secrets
+.env*
+!.env.example
+!.env.local.example

@@ -1,0 +1,14 @@
+node_modules
+.next
+out
+build
+coverage
+pnpm-lock.yaml
+.agents
+.claude
+.codex
+.ua
+.worktrees
+.superpowers
+vault
+data
