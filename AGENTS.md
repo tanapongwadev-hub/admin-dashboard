@@ -425,6 +425,10 @@ Activity-event design documents (2026-09-26): `docs/activity-logging/architectur
 
 ### Sales (orders → job orders → cut stock → report) — 2026-10-14
 
+- 2026-12-10: Sales order form hides the line count and disables adding lines when product lookups are empty; existing draft state and validation are unchanged.
+
+- 2026-12-10: Shared sales filters expose customer/product controls at all viewport sizes when available; visible field labels clarify status and date ranges.
+
 - Read `docs/plans/2026-10-14-sales-module-plan.md` before changing sales, FG packing, or finished-product stock. Backend: cps-api `src/modules/sales` (raw-SQL service, three controllers), migration `1790600000032-CreateSalesModule`. Frontend: `lib/api/sales.ts`, `lib/filters/sales-filters.ts`, `app/(dashboard)/sales/actions.ts`, `components/sales/*`, routes `/sales/orders`, `/sales/job-orders[/id]`, `/reports/sales`.
 - Stock source is packed LOT-model FG boxes (`production_packages` PACKED), sold by scanning box QR. Confirming a DRAFT order creates the sales job order and hard-reserves boxes FIFO, all-or-nothing (409 `shortfalls[]`). Issue consumes only reserved, picked boxes, writes append-only `sales_shipments` under one `DO-` number and is idempotent on a client `requestId` (kept across retries in the detail view).
 - FG packing now posts a `product_stock_movements` receive per box; packing void posts an issue and is refused while a box has an active sales reservation; sales issue posts an issue per product. All go through `cps-api/src/common/product-stock-ledger.ts` (locks the product row). The migration backfilled existing PACKED product boxes.
@@ -588,6 +592,10 @@ Activity-event design documents (2026-09-26): `docs/activity-logging/architectur
 
 ### Dashboard home (`/dashboard`) — BI/Analytics redesign, 2026-09-09
 
+- 2026-12-10 responsive: KPI cards switch to two columns when the content container reaches 20rem; cards wrap comparison text and use smaller mobile padding. Refresh and trend controls have larger coarse-pointer targets. Chromium viewport layouts checked at 320, 390 and 768px; actual touch devices not tested.
+
+- 2026-12-10: The live dashboard places the stock watchlist before charts; the trend range selector sits in the chart header and changes the chart only. KPI document totals remain fixed at seven days. The loading skeleton reflects this order.
+
 - Dashboard mock dates are deterministic fixtures anchored to `MOCK_REFERENCE_DATE` in `dashboard-data.ts`, with UTC setters representing Bangkok wall-clock hours; never regenerate dates independently from current time during server/client module evaluation. Trend labels and shared `utils.formatDate` explicitly use Asia/Bangkok. If live relative dates are needed, generate a server snapshot and pass it as props rather than using a separate browser clock. Do not hide hydration mismatches with suppression flags.
 
 - User asked for a "modern Analytics/BI Dashboard" redesign of the existing `/dashboard` home — card-based grid, KPI row, a real filter sidebar with a mobile drawer, chart cards with header/body/footer, clear visual hierarchy — **without changing business logic, API contracts, or removing any existing data/functionality**. Since the page's content was (and remains) 100% static mock data with **no filter system at all** to reuse (see Conventions § API for why this page still renders mock content), the redesign built a real, working, entirely **client-side** filter/date-range layer over the existing exported mock arrays in `src/lib/dashboard-data.ts` — nothing was invented as a fake/decorative control, and no backend contract was touched.
@@ -609,6 +617,8 @@ Activity-event design documents (2026-09-26): `docs/activity-logging/architectur
 - **Rule for future "redesign an existing data page without changing its data" requests**: (1) check whether the page already has a real filter/data-fetching layer to reuse — if it genuinely doesn't (as here), build a real client-side filter over the data already loaded rather than either inventing a fake backend contract or shipping decorative, non-functional filter UI; (2) extend existing chart/list components with _optional_, defaulted props rather than rewriting their internals — every call site that doesn't pass the new prop must render exactly as before; (3) measure real container widths in the live browser before choosing container-query breakpoints — a sidebar (and, here, a new filter rail) can eat enough width that viewport-based Tailwind breakpoints silently create a cramped layout that looks fine in isolation but breaks once the app shell is accounted for.
 
 ### Materials PC (CRUD) — `/materials/pc` — first real (non-mock) CRUD page, see ADR-006
+
+- 2026-12-10: Material category tabs display a mobile scroll hint and use the shared horizontal scroll cue; the stored table/card view preference remains unchanged.
 
 - Material details use a scrollable two-panel source/output view for PIPE/SHEET/COIL, a single panel for PCS, a source-stock summary and a cutting/packing strip. Show the seven source fields, independent images, destination identity/unit/specification/packing/status and timestamps; operational metadata remains under native details/summary. Resolve destination units from page lookups; missing destinations have an explicit empty state. Both images use the shared preview with a minimal code/name/imagePath record. Keep Radix title/description in the dialog wrapper so the exported view remains independently renderable. Footer stays visible while content scrolls.
 
@@ -686,6 +696,8 @@ Activity-event design documents (2026-09-26): `docs/activity-logging/architectur
 - **Superseded 2026-09-23 — see § Material Job Orders below**: `POST /production-plans/:id/issue` and the "ออกใบเบิก" row action are gone. Approving a plan now creates a Job Order in the same transaction; the Plan page's row actions are "ดูใบจัดงาน"/"พิมพ์ใบจัดงาน" once one exists, and issuing happens only from that Job Order. `getProductionPlanRowActions()`'s `permissions`/`handlers` shapes both dropped `issue` and gained `viewJobOrder`/`printJobOrder`.
 
 ### Material Job Orders (ใบจัดงาน) — `/materials/job-orders`, added 2026-09-23 — see `docs/plans/2026-09-23-production-job-order-material-issue-plan.md` and ADR-0002
+
+- 2026-12-10: Job-order filters display type, status and approval-date labels; date filters are available on phones. Shared FilterDropdown associates its label with its trigger and enlarges the coarse-pointer target.
 
 - Implements the plan's Phases 1–6 (data model, approval integration, backend module, list/detail UI, print, issue). Phase 7 (deeper Material Traceability drill-down showing the Job Order/pick lines) was **not** done this pass — flagged as a follow-up, not silently skipped.
 - **No new reservation ledger** — a Job Order's pick lines *are* `production_plan_reservations` rows (cps-api added `issued_quantity`/`picked_at`/`picked_by` columns to that same table, see migration `1790400000000-CreateMaterialJobOrders.ts`). `inventory.material_job_orders` is a thin header table: `code` (`JO-YYYYMMDD-NNNN`), `production_plan_id` (UNIQUE — exactly one Job Order per Plan), `status`, `version` (optimistic concurrency for pick/issue idempotency), print/complete/cancel audit columns.
@@ -802,6 +814,10 @@ Activity-event design documents (2026-09-26): `docs/activity-logging/architectur
 
 ### Material Receiving — `/materials/materials-receiving`, added 2026-09-07
 
+- 2026-12-10: Material and supplier select triggers in the receiving form have explicitly associated labels.
+
+- 2026-12-10: The receiving table retains a 52rem minimum width so lot identifiers and dates remain legible; the shared keyboard-scrollable table region handles horizontal overflow.
+
 - Receiving's future-date guard and processing output dates use the shared cps-api `src/common/business-date.ts#getBangkokDate`: Gregorian `YYYY-MM-DD` in Asia/Bangkok assembled from Intl formatToParts. Keep this business-date basis consistent; UTC today rejects valid Thai receipts during 00:00–06:59. Future business dates remain forbidden.
 
 - Whole-unit PIPE/SHEET/COIL receipts use one package before processing. cps-api migration `1790600000019-FixRawReceivingPackageCount` updates `chk_material_receivings_package_count_fit` to allow this only when `source_receiving_id IS NULL`; the original packing rule remains for processed outputs and other receipts. Do not restore the old constraint while whole-unit raw receipts exist. See `docs/material-processing.md` § Raw receiving package-count constraint.
@@ -825,6 +841,8 @@ Activity-event design documents (2026-09-26): `docs/activity-logging/architectur
 - Verified end-to-end: an initial pass was checked live in the browser (real material, real 3-box breakdown for qty 45/packing 20, real create+confirm producing a real server-allocated lot, real per-box QR images, a live scan-a-box `curl` check, and a cancel that correctly reversed the stock balance to `0.0000`) using a disposable temporary SUPER_ADMIN account (deleted afterward). After the material-code revert, the corrected generator was re-verified directly against the real backend via `curl` (create → `internalLotNo: "CCI-26J07-003"`, `supplierLotNo: "26J07"` — sequence `003` because the shared date counter had already been incremented twice by the earlier browser pass's test receipts) and the test receiving deleted (still a draft, so a real hard delete, not just a cancel) afterward. `tsc --noEmit`, `eslint` (0 errors on all new/changed files), `pnpm test` (148/148), cps-api's own `nest build` + full `jest` suite (377/377, `materials-receiving.service.spec.ts` back to its original mock shape since the internal-lot generator returned to the original shared-table pattern — only the format-assertion regex changed, from a literal `CCI-` match to the same but re-confirmed after the revert) all pass. **Note**: `next build`'s separate TypeScript-checking phase fails on an unrelated, concurrently-edited file (`materials/pc/materials-pc-actions.test.ts`) from a parallel session mid-edit at the same time — confirmed via `tsc --noEmit` that this file is the _only_ source of that failure and none of it touches Material Receiving code.
 
 ### Products (CRUD) — `/products` and `/products/list`, second real CRUD page after Materials PC
+
+- 2026-12-10: Product wizard focuses the first invalid field on Next; code/name errors are associated with their inputs for assistive technology. Post-save BOM material, quantity, wastage and remark labels are linked to their respective row controls.
 
 - **Finished-product stock (2026-10-08)**: `lib/api/product-stock.ts`, `products/stock-actions.ts`, `components/products/product-stock-{balance,dialog}.tsx` integrate real receiving-minus-issue balances into card/table/list. Page fetches sparse `/products/stock-balances` alongside products and passes `stockByProductId`; absent entries mean zero only after successful fetch. Read permission is PRODUCTS_VIEW; mutation requires PRODUCTS_UPDATE (separate `canManageStock`, never the broader create-or-update flag). cps-api `ProductStockService` owns append-only `inventory.product_stock_movements`, migration `1790600000020` (applied locally), product row locking, exact NUMERIC arithmetic, insufficient-stock rejection, request UUID idempotency and 50-entry history snapshots. Product updates lock the same row and reject unit changes after history exists. No automatic production receipts or historical backfill. See `docs/product-stock.md` for UI/API/rollout; safeguard specs exist but have not been run (R0).
 
@@ -1139,6 +1157,26 @@ Before writing any new route, component, data-layer file, or Server Action, chec
 ---
 
 ## Recent Changes
+
+- 2026-12-10: Product wizard workflow step select and description fields now have label/id association; BOM save checked on mobile in the isolated test environment.
+
+- 2026-12-10: Shared MasterDataSelect exposes its resource name to assistive technology; product wizard classification checked without saving.
+
+- 2026-12-10: Product wizard moves focus to the first invalid field and associates basic-field errors with inputs.
+
+- 2026-12-10: Receiving form selects have accessible labels; the sales form avoids showing a misleading line count when no products are available.
+
+- 2026-12-10: Sales filters remain available on small screens; permission matrices have horizontal-scroll hints and keyboard-focusable regions.
+
+- 2026-12-10: Job-order filters have visible labels and mobile approval-date controls; shared filter selects expose associated labels and larger touch targets.
+
+- 2026-12-10: Material catalog tabs show a mobile scroll hint; receiving tables preserve readable lot and date columns on tablets.
+
+- 2026-12-10: Dashboard KPI cards use a compact responsive grid and touch-friendly refresh and trend controls on small screens.
+
+- 2026-12-10: Dashboard prioritizes the stock watchlist and places the trend range selector with its chart; desktop range selection was checked in the browser.
+
+- 2026-12-10: Restored the existing `scripts/` tools from Git after their removal broke `predev`; the legacy-color generator ran successfully.
 
 Historical entries are preserved in `vault/การพัฒนาและสถานะการตรวจสอบ.md` under “ประวัติ Recent Changes จาก AGENTS.md”. Add new user-visible changes here as required by R2.
 

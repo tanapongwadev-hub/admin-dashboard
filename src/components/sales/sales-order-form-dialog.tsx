@@ -261,9 +261,11 @@ export function SalesOrderFormDialog({
             <section className="flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-fg">รายการสินค้า</h3>
-                <Badge variant="primary">
-                  {fields.length} รายการ · รวม {Number(totalQty).toLocaleString("th-TH", { maximumFractionDigits: 0 })} ชิ้น
-                </Badge>
+                {lookups.products.length > 0 && (
+                  <Badge variant="primary">
+                    {fields.length} รายการ · รวม {Number(totalQty).toLocaleString("th-TH", { maximumFractionDigits: 0 })} ชิ้น
+                  </Badge>
+                )}
               </div>
               {lookups.products.length === 0 ? (
                 <MasterDataEmptyLink href="/engineering/products" resourceLabel="สินค้า" />
@@ -387,7 +389,7 @@ export function SalesOrderFormDialog({
                 type="button"
                 variant="outline"
                 onClick={() => append({ productId: "", quantity: 1, remark: "" })}
-                disabled={lines.length >= MAX_LINES}
+                disabled={lookups.products.length === 0 || lines.length >= MAX_LINES}
               >
                 <Plus className="size-4" />
                 เพิ่มรายการสินค้า

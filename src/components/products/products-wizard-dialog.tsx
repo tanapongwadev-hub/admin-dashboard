@@ -372,7 +372,7 @@ export function ProductsWizardView({
   const values = watch();
 
   async function goNext() {
-    const valid = step.fields.length === 0 || (await trigger(step.fields));
+    const valid = step.fields.length === 0 || (await trigger(step.fields, { shouldFocus: true }));
     if (valid) setStepIndex((i) => Math.min(i + 1, STEPS.length - 1));
   }
 
@@ -989,7 +989,7 @@ export function ProductsWizardView({
                   </div>
                   <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2">
                     <div className="flex flex-col gap-1.5">
-                      <Label>ขั้นตอน</Label>
+                      <Label htmlFor={`wizard-workflow-step-${item.key}`}>ขั้นตอน</Label>
                       {processSteps.length === 0 ? (
                         <MasterDataEmptyLink href="/master-data" resourceLabel="ขั้นตอนกระบวนการผลิต" />
                       ) : (
@@ -997,7 +997,7 @@ export function ProductsWizardView({
                           value={item.processStepId}
                           onValueChange={(v) => updateWorkflowStep(item.key, { processStepId: v })}
                         >
-                          <SelectTrigger><SelectValue placeholder="เลือกขั้นตอน" /></SelectTrigger>
+                          <SelectTrigger id={`wizard-workflow-step-${item.key}`}><SelectValue placeholder="เลือกขั้นตอน" /></SelectTrigger>
                           <SelectContent>
                             {processStepOptionsFor(item.key).map((processStep) => (
                               <SelectItem key={processStep.id} value={processStep.id}>
@@ -1012,8 +1012,9 @@ export function ProductsWizardView({
                       )}
                     </div>
                     <div className="flex flex-col gap-1.5">
-                      <Label>คำอธิบายเพิ่มเติม (ไม่บังคับ)</Label>
+                      <Label htmlFor={`wizard-workflow-description-${item.key}`}>คำอธิบายเพิ่มเติม (ไม่บังคับ)</Label>
                       <Input
+                        id={`wizard-workflow-description-${item.key}`}
                         value={item.description}
                         onChange={(e) => updateWorkflowStep(item.key, { description: e.target.value })}
                       />
@@ -1128,12 +1129,12 @@ export function ProductsWizardView({
                 </div>
                 <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-4">
                   <div className="flex flex-col gap-1.5 sm:col-span-2">
-                    <Label>วัตถุดิบ</Label>
+                    <Label htmlFor={`wizard-bom-material-${item.key}`}>วัตถุดิบ</Label>
                     {materials.length === 0 ? (
                       <MasterDataEmptyLink href="/materials/catalog" resourceLabel="วัตถุดิบ" />
                     ) : (
                       <Select value={item.materialId} onValueChange={(v) => handleBomMaterialChange(item.key, v)}>
-                        <SelectTrigger><SelectValue placeholder="เลือกวัตถุดิบ" /></SelectTrigger>
+                        <SelectTrigger id={`wizard-bom-material-${item.key}`}><SelectValue placeholder="เลือกวัตถุดิบ" /></SelectTrigger>
                         <SelectContent>
                           {materialOptionsFor(item.key).map((material) => (
                             <SelectItem key={material.id} value={material.id}>
@@ -1146,8 +1147,9 @@ export function ProductsWizardView({
                     <p className="text-xs text-fg-muted">วัตถุดิบที่เลือกในรายการอื่นแล้วจะไม่แสดงซ้ำที่นี่</p>
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <Label>จำนวน</Label>
+                    <Label htmlFor={`wizard-bom-quantity-${item.key}`}>จำนวน</Label>
                     <Input
+                      id={`wizard-bom-quantity-${item.key}`}
                       type="number"
                       min="0.0001"
                       step="0.0001"
@@ -1167,8 +1169,9 @@ export function ProductsWizardView({
                     />
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <Label>เปอร์เซ็นต์สูญเสีย (ไม่บังคับ)</Label>
+                    <Label htmlFor={`wizard-bom-wastage-${item.key}`}>เปอร์เซ็นต์สูญเสีย (ไม่บังคับ)</Label>
                     <Input
+                      id={`wizard-bom-wastage-${item.key}`}
                       type="number"
                       min="0"
                       max="100"
@@ -1178,8 +1181,9 @@ export function ProductsWizardView({
                     />
                   </div>
                   <div className="flex flex-col gap-1.5 sm:col-span-3">
-                    <Label>หมายเหตุ (ไม่บังคับ)</Label>
+                    <Label htmlFor={`wizard-bom-remark-${item.key}`}>หมายเหตุ (ไม่บังคับ)</Label>
                     <Input
+                      id={`wizard-bom-remark-${item.key}`}
                       value={item.remark}
                       onChange={(e) => updateBomItem(item.key, { remark: e.target.value })}
                     />
@@ -1275,13 +1279,13 @@ export function ProductsWizardView({
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="flex flex-col gap-1.5">
                     <Label htmlFor="wizard-code">รหัส</Label>
-                    <Input id="wizard-code" placeholder="PRD-0231" {...register("code")} />
-                    {errors.code && <p className="text-xs text-danger">{errors.code.message}</p>}
+                    <Input id="wizard-code" placeholder="PRD-0231" aria-invalid={!!errors.code} aria-describedby={errors.code ? "wizard-code-error" : undefined} {...register("code")} />
+                    {errors.code && <p id="wizard-code-error" className="text-xs text-danger">{errors.code.message}</p>}
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <Label htmlFor="wizard-name">ชื่อสินค้า</Label>
-                    <Input id="wizard-name" placeholder="Rear Seat Frame Assembly" {...register("name")} />
-                    {errors.name && <p className="text-xs text-danger">{errors.name.message}</p>}
+                    <Input id="wizard-name" placeholder="Rear Seat Frame Assembly" aria-invalid={!!errors.name} aria-describedby={errors.name ? "wizard-name-error" : undefined} {...register("name")} />
+                    {errors.name && <p id="wizard-name-error" className="text-xs text-danger">{errors.name.message}</p>}
                   </div>
                 </div>
               </div>

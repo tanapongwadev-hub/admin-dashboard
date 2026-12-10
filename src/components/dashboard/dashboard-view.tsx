@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ArrowDownToLine, ArrowUpFromLine, Boxes, ClipboardList, Factory, TriangleAlert } from "lucide-react";
 import { ChartCard, ChartLegendItem } from "@/components/dashboard/chart-card";
 import { KpiCard } from "@/components/dashboard/kpi-card";
-import { DashboardHeader, type TrendRange } from "@/components/dashboard/dashboard-header";
+import { DashboardHeader, TrendRangeControl, type TrendRange } from "@/components/dashboard/dashboard-header";
 import { StockMovementChart } from "@/components/dashboard/stock-movement-chart";
 import { CategoryBreakdownChart } from "@/components/dashboard/category-breakdown-chart";
 import { RecentDocuments, RecentDocumentsFooter } from "@/components/dashboard/recent-documents";
@@ -62,15 +62,13 @@ export function DashboardView({ greeting, data }: { greeting: string; data: Dash
         greeting={greeting}
         needsAttention={needsAttention}
         lowStockCount={alertCount}
-        range={range}
-        onRangeChange={setRange}
         healthAvailable={inventory !== null}
         loadedAt={data.loadedAt}
         failedSources={data.failedSources}
       />
 
       <section aria-label="สรุปตัวชี้วัดหลัก" className="@container">
-        <div className={`grid grid-cols-1 gap-4 @min-[30rem]:grid-cols-2 ${hasProduction ? "@min-[54rem]:grid-cols-3" : "@min-[54rem]:grid-cols-4"}`}>
+        <div className={`grid grid-cols-1 gap-3 @min-[20rem]:grid-cols-2 @min-[30rem]:gap-4 ${hasProduction ? "@min-[54rem]:grid-cols-3" : "@min-[54rem]:grid-cols-4"}`}>
           {inventory && (
             <KpiCard
               label="วัสดุที่ใช้งาน"
@@ -135,6 +133,23 @@ export function DashboardView({ greeting, data }: { greeting: string; data: Dash
 
       <div className="@container min-w-0">
         <div className="grid min-w-0 grid-cols-1 gap-5 @min-[38rem]:grid-cols-2 @min-[62rem]:grid-cols-3">
+          {data.canViewStock && (
+            <ChartCard
+              title="รายการเฝ้าระวังสต็อก"
+              description="วัสดุที่หมดหรือต่ำกว่าสต็อกขั้นต่ำ"
+              className="@min-[38rem]:col-span-2 @min-[62rem]:col-span-3"
+              actions={
+                watchlist.length > 0 && !watchlistUnavailable ? (
+                  <span className="rounded-md bg-warning-soft px-1.5 py-0.5 text-xs font-semibold tabular-nums text-warning-fg">
+                    {watchlist.length} รายการ
+                  </span>
+                ) : undefined
+              }
+            >
+              {watchlistUnavailable ? <DashboardEmptyState icon={TriangleAlert} title="โหลดรายการเฝ้าระวังไม่สำเร็จ" description="กดรีเฟรชด้านบนเพื่อลองใหม่" /> : <LowStockWatchlist items={watchlist} canViewCatalog={data.canViewCatalog} canViewReceiving={data.canViewReceiving} />}
+            </ChartCard>
+          )}
+
           {(
             <ChartCard
               title="เอกสารรับเข้าและเบิกจ่าย"
@@ -142,6 +157,7 @@ export function DashboardView({ greeting, data }: { greeting: string; data: Dash
               className={inventory ? "@min-[38rem]:col-span-2" : "@min-[38rem]:col-span-2 @min-[62rem]:col-span-3"}
               actions={
                 <>
+                  <TrendRangeControl range={range} onRangeChange={setRange} />
                   <ChartLegendItem color="var(--chart-2)" label="รับเข้า" />
                   <ChartLegendItem color="var(--chart-3)" label="เบิกจ่าย" />
                 </>
@@ -160,23 +176,6 @@ export function DashboardView({ greeting, data }: { greeting: string; data: Dash
           {inventory && (
             <ChartCard title="สุขภาพสต็อก" description="สัดส่วนวัสดุที่ใช้งานตามสถานะสต็อก">
               <CategoryBreakdownChart data={healthSlices} format={formatNumber} totalLabel="รายการวัสดุ" />
-            </ChartCard>
-          )}
-
-          {data.canViewStock && (
-            <ChartCard
-              title="รายการเฝ้าระวังสต็อก"
-              description="วัสดุที่หมดหรือต่ำกว่าสต็อกขั้นต่ำ"
-              className="@min-[38rem]:col-span-2"
-              actions={
-                watchlist.length > 0 && !watchlistUnavailable ? (
-                  <span className="rounded-md bg-warning-soft px-1.5 py-0.5 text-xs font-semibold tabular-nums text-warning-fg">
-                    {watchlist.length} รายการ
-                  </span>
-                ) : undefined
-              }
-            >
-              {watchlistUnavailable ? <DashboardEmptyState icon={TriangleAlert} title="โหลดรายการเฝ้าระวังไม่สำเร็จ" description="กดรีเฟรชด้านบนเพื่อลองใหม่" /> : <LowStockWatchlist items={watchlist} canViewCatalog={data.canViewCatalog} canViewReceiving={data.canViewReceiving} />}
             </ChartCard>
           )}
 

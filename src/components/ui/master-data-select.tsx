@@ -37,7 +37,7 @@ export function MasterDataSelect({
 
   return (
     <Select value={value} onValueChange={onValueChange}>
-      <SelectTrigger aria-invalid={invalid || undefined}>
+      <SelectTrigger aria-label={resourceLabel} aria-invalid={invalid || undefined}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>

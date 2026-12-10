@@ -268,7 +268,8 @@ export function DepartmentPermissionMatrix({ initialMatrix }: { initialMatrix: P
         </span>
       </div>
 
-      <div className="max-h-[68vh] scroll-cue-x overflow-auto rounded-lg border border-border bg-surface">
+      <p className="text-xs text-fg-muted lg:hidden">เลื่อนตารางในแนวนอนเพื่อดูสิทธิ์เพิ่มเติม</p>
+      <div role="region" aria-label="ตารางสิทธิ์ เลื่อนแนวนอนเพื่อดูคอลัมน์เพิ่มเติม" tabIndex={0} className="max-h-[68vh] scroll-cue-x overflow-auto rounded-lg border border-border bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
         <table className="w-full min-w-[56rem] border-separate border-spacing-0 text-sm">
           <thead>
             <tr>

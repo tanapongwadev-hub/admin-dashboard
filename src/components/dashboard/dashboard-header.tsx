@@ -21,8 +21,6 @@ export function DashboardHeader({
   greeting,
   needsAttention,
   lowStockCount,
-  range,
-  onRangeChange,
   healthAvailable,
   loadedAt,
   failedSources,
@@ -30,8 +28,6 @@ export function DashboardHeader({
   greeting: string;
   needsAttention: boolean;
   lowStockCount: number;
-  range: TrendRange;
-  onRangeChange: (range: TrendRange) => void;
   healthAvailable: boolean;
   loadedAt: string;
   failedSources: string[];
@@ -52,7 +48,7 @@ export function DashboardHeader({
       <div className="flex flex-wrap items-center gap-2">
         <span
           className={cn(
-            "inline-flex h-9 shrink-0 items-center gap-2 rounded-md border px-3 text-xs font-medium",
+            "inline-flex min-h-9 items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-medium",
             !healthAvailable ? "border-border bg-surface-2 text-fg-muted" : needsAttention
               ? "border-warning/30 bg-warning-soft text-warning-fg"
               : "border-success/30 bg-success-soft text-success-fg"
@@ -61,29 +57,10 @@ export function DashboardHeader({
           {!healthAvailable ? "ยังประเมินสต็อกไม่ได้" : needsAttention ? `วัสดุ ${lowStockCount} รายการต้องการความสนใจ` : "สต็อกวัสดุไม่พบรายการต่ำกว่าขั้นต่ำ"}
         </span>
 
-        <div className="w-[150px]">
-          <label htmlFor="dashboard-range" className="sr-only">
-            ช่วงเวลาของกราฟแนวโน้ม
-          </label>
-          <Select value={range} onValueChange={(next) => onRangeChange(next as TrendRange)}>
-            <SelectTrigger id="dashboard-range" className="text-sm">
-              {/* Explicit label so SSR (before Radix mounts the items) is not blank. */}
-              <SelectValue>{TREND_RANGE_OPTIONS.find((o) => o.value === range)?.label}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {TREND_RANGE_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
         <Button
           variant="outline"
           size="sm"
-          className="h-9"
+          className="h-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           onClick={() => startRefresh(() => router.refresh())}
           disabled={isRefreshing}
           aria-label="รีเฟรชข้อมูล"
@@ -96,5 +73,23 @@ export function DashboardHeader({
       </div>
       {failedSources.length > 0 && <p role="alert" className="w-full rounded-md border border-warning/30 bg-warning-soft p-3 text-sm text-warning-fg">โหลด{failedSources.join(" / ")}ไม่สำเร็จ ข้อมูลบางส่วนยังไม่พร้อมใช้งาน กดรีเฟรชเพื่อลองใหม่</p>}
     </header>
+  );
+}
+
+export function TrendRangeControl({ range, onRangeChange }: { range: TrendRange; onRangeChange: (range: TrendRange) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <label htmlFor="dashboard-range" className="text-sm text-fg-secondary">ช่วงเวลาของกราฟ</label>
+      <div className="w-[150px]">
+        <Select value={range} onValueChange={(next) => { if (next === "7" || next === "14") onRangeChange(next); }}>
+          <SelectTrigger id="dashboard-range" className="text-sm pointer-coarse:min-h-11">
+            <SelectValue>{TREND_RANGE_OPTIONS.find((option) => option.value === range)?.label}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {TREND_RANGE_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+    </div>
   );
 }

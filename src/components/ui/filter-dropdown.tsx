@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
@@ -38,11 +39,13 @@ export function FilterDropdown({
   labelVariant?: "visible" | "sr-only";
   className?: string;
 }) {
+  const id = useId();
+
   return (
     <div className={cn("space-y-1.5", className)}>
-      <Label className={labelVariant === "sr-only" ? "sr-only" : undefined}>{label}</Label>
+      <Label htmlFor={id} className={labelVariant === "sr-only" ? "sr-only" : undefined}>{label}</Label>
       <Select value={value || ALL_VALUE} onValueChange={(next) => onChange(next === ALL_VALUE ? "" : next)}>
-        <SelectTrigger className="h-9">
+        <SelectTrigger id={id} className="h-9 pointer-coarse:min-h-11">
           <SelectValue placeholder={placeholder ?? label} />
         </SelectTrigger>
         <SelectContent>

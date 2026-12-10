@@ -102,11 +102,10 @@ export function SalesFilterBar({
             พบ {totalItems.toLocaleString("th-TH")} รายการ
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-end gap-2">
           {statusLabels && (
             <FilterDropdown
               label="สถานะ"
-              labelVariant="sr-only"
               value={filters.status}
               onChange={(value) => update({ status: value || null })}
               options={Object.entries(statusLabels).map(([value, label]) => ({ value, label }))}
@@ -117,27 +116,25 @@ export function SalesFilterBar({
           {customers && customers.length > 0 && (
             <FilterDropdown
               label="ลูกค้า"
-              labelVariant="sr-only"
               value={filters.customerId}
               onChange={(value) => update({ customerId: value || null })}
               options={customers.map((c) => ({ value: c.id, label: `${c.code} · ${c.nameTh}` }))}
               placeholder="ลูกค้า"
-              className="hidden w-52 md:block"
+              className="w-full sm:w-52"
             />
           )}
           {products && products.length > 0 && (
             <FilterDropdown
               label="สินค้า"
-              labelVariant="sr-only"
               value={filters.productId}
               onChange={(value) => update({ productId: value || null })}
               options={products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))}
               placeholder="สินค้า"
-              className="hidden w-52 lg:block"
+              className="w-full sm:w-52"
             />
           )}
-          <div className="grid w-full min-w-0 gap-1.5 sm:flex sm:w-auto sm:items-center">
-            <label htmlFor={`${idPrefix}-date-from`} className="text-xs text-fg-muted sm:sr-only">
+          <div className="grid w-full min-w-0 gap-1.5 sm:w-auto">
+            <label htmlFor={`${idPrefix}-date-from`} className="text-xs text-fg-muted">
               {dateLabel} ตั้งแต่
             </label>
             <input
@@ -148,8 +145,7 @@ export function SalesFilterBar({
               onChange={(e) => update({ dateFrom: e.target.value || null })}
               className={cn(dateInput, "min-w-0 w-full sm:w-auto")}
             />
-            <span className="hidden text-xs text-fg-muted sm:inline" aria-hidden="true">–</span>
-            <label htmlFor={`${idPrefix}-date-to`} className="text-xs text-fg-muted sm:sr-only">
+            <label htmlFor={`${idPrefix}-date-to`} className="text-xs text-fg-muted">
               {dateLabel} ถึง
             </label>
             <input

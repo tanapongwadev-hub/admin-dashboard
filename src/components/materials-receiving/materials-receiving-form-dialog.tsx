@@ -238,12 +238,12 @@ export function MaterialsReceivingFormDialog({
           {/* Left: form */}
           <div className="flex flex-col gap-4 px-6 py-5 md:overflow-y-auto md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden">
             <div className="flex flex-col gap-1.5">
-              <Label>วัสดุ</Label>
+              <Label htmlFor="mr-material">วัสดุ</Label>
               {receivableMaterials.length === 0 ? (
                 <MasterDataEmptyLink href="/materials/catalog" resourceLabel="วัสดุ" />
               ) : (
                 <Select value={materialId} onValueChange={handleMaterialChange}>
-                  <SelectTrigger><SelectValue placeholder="เลือกวัสดุ" /></SelectTrigger>
+                  <SelectTrigger id="mr-material"><SelectValue placeholder="เลือกวัสดุ" /></SelectTrigger>
                   <SelectContent>
                     {receivableMaterials.map((material) => (
                       <SelectItem key={material.id} value={material.id}>
@@ -274,9 +274,9 @@ export function MaterialsReceivingFormDialog({
 
             {suppliers.length > 1 && (
               <div className="flex flex-col gap-1.5">
-                <Label>ซัพพลายเออร์</Label>
+                <Label htmlFor="mr-supplier">ซัพพลายเออร์</Label>
                 <Select value={supplierSelectValue} onValueChange={setSupplierId}>
-                  <SelectTrigger><SelectValue placeholder="เลือกซัพพลายเออร์" /></SelectTrigger>
+                  <SelectTrigger id="mr-supplier"><SelectValue placeholder="เลือกซัพพลายเออร์" /></SelectTrigger>
                   <SelectContent>
                     {suppliers.map((supplier) => (
                       <SelectItem key={supplier.id} value={supplier.id}>

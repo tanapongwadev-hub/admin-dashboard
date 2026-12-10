@@ -210,7 +210,7 @@ export function MaterialPcClient({
 
   const collectionHeader = (
     <div className="min-w-0 border-b border-border bg-surface-2">
-        <TabsList ref={tabsListRef} aria-label="ประเภทรายการวัสดุ" className="flex min-h-0 w-full flex-nowrap justify-start gap-0 overflow-x-auto rounded-none p-0">
+        <TabsList ref={tabsListRef} aria-label="ประเภทรายการวัสดุ" className="scroll-cue-x flex min-h-0 w-full flex-nowrap justify-start gap-0 overflow-x-auto rounded-none p-0">
           {([
             { value: "all", label: "รายการปกติ", icon: Boxes, count: tabCounts.all },
             { value: "raw", label: "Pipe / Sheet / Coil", icon: Layers3, count: tabCounts.raw },
@@ -229,6 +229,7 @@ export function MaterialPcClient({
             </TabsTrigger>
           ))}
         </TabsList>
+        <p className="px-5 pb-2 text-xs text-fg-muted sm:hidden">เลื่อนแถบเมนูเพื่อดูประเภทวัสดุเพิ่มเติม</p>
       {!canViewBom && <p className="px-5 pb-2 text-xs text-fg-muted">แท็บวัสดุภายในต้องมีสิทธิ์ดู Material BOM</p>}
     </div>
   );

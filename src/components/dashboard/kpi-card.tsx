@@ -102,10 +102,10 @@ export function KpiCard({
 
   return (
     <article
-      className={cn(cardStyles, "group flex min-w-0 flex-col p-5")}
+      className={cn(cardStyles, "group flex min-w-0 flex-col p-3 sm:p-5")}
       aria-label={label}
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-2">
         <p className="min-w-0 text-sm font-medium leading-tight text-fg-secondary">{label}</p>
         <span
           className={cn(
@@ -118,7 +118,7 @@ export function KpiCard({
         </span>
       </div>
 
-      <p className="mt-3 flex items-baseline gap-1.5">
+      <p className="mt-3 flex flex-wrap items-baseline gap-1.5">
         <span className="text-3xl font-bold leading-none tracking-[-0.025em] tabular-nums text-fg">{value}</span>
         {unit && <span className="text-sm font-medium text-fg-muted">{unit}</span>}
       </p>
@@ -136,7 +136,7 @@ export function KpiCard({
               {delta.value}
             </span>
           )}
-          {comparison && <span className="truncate text-xs text-fg-muted">{comparison}</span>}
+          {comparison && <span className="text-xs text-fg-muted">{comparison}</span>}
         </div>
         {sparkline && sparkline.length > 1 && (
           <Sparkline values={sparkline} className={cn("text-fg-muted", sparklineClassName)} />

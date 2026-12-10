@@ -86,19 +86,19 @@ export function MaterialJobOrderFilters({ totalItems }: { totalItems: number }) 
             พบ {totalItems.toLocaleString("th-TH")} รายการ
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <FilterDropdown label="ประเภทใบจัดงาน" labelVariant="sr-only" value={filters.kind} onChange={(value) => update({ kind: value || null })} options={[{ value: "PLAN", label: "ใบจัดงานแผน" }, { value: "REPLACEMENT", label: "เบิกทดแทน" }]} placeholder="ประเภทใบจัดงาน" className="w-44" />
+        <div className="flex flex-wrap items-end gap-3">
+          <FilterDropdown label="ประเภทใบจัดงาน" value={filters.kind} onChange={(value) => update({ kind: value || null })} options={[{ value: "PLAN", label: "ใบจัดงานแผน" }, { value: "REPLACEMENT", label: "เบิกทดแทน" }]} placeholder="ประเภทใบจัดงาน" className="w-44" />
           <FilterDropdown
             label="สถานะ"
-            labelVariant="sr-only"
             value={filters.status === "all" ? "" : filters.status}
             onChange={(value) => update({ status: value || null })}
             options={STATUS_OPTIONS}
             placeholder="สถานะ"
             className="w-44"
           />
-          <div className="hidden items-center gap-1.5 md:flex">
-            <label htmlFor="jo-approved-from" className="sr-only">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="space-y-1.5">
+            <label htmlFor="jo-approved-from" className="block text-xs font-medium text-fg-secondary">
               อนุมัติตั้งแต่
             </label>
             <input
@@ -107,10 +107,11 @@ export function MaterialJobOrderFilters({ totalItems }: { totalItems: number }) 
               value={filters.approvedDateFrom}
               max={filters.approvedDateTo || undefined}
               onChange={(e) => update({ approvedDateFrom: e.target.value || null })}
-              className="h-9 rounded-md border border-border-strong bg-surface px-2 text-sm text-fg"
+              className="h-9 max-w-full rounded-md border border-border-strong bg-surface px-2 text-sm text-fg pointer-coarse:min-h-11"
             />
-            <span className="text-xs text-fg-muted">–</span>
-            <label htmlFor="jo-approved-to" className="sr-only">
+            </div>
+            <div className="space-y-1.5">
+            <label htmlFor="jo-approved-to" className="block text-xs font-medium text-fg-secondary">
               อนุมัติถึง
             </label>
             <input
@@ -119,8 +120,9 @@ export function MaterialJobOrderFilters({ totalItems }: { totalItems: number }) 
               value={filters.approvedDateTo}
               min={filters.approvedDateFrom || undefined}
               onChange={(e) => update({ approvedDateTo: e.target.value || null })}
-              className="h-9 rounded-md border border-border-strong bg-surface px-2 text-sm text-fg"
+              className="h-9 max-w-full rounded-md border border-border-strong bg-surface px-2 text-sm text-fg pointer-coarse:min-h-11"
             />
+            </div>
           </div>
         </div>
       </div>

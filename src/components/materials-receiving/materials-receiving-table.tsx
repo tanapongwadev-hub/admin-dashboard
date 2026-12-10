@@ -379,7 +379,7 @@ export function MaterialsReceivingCollection({
   if (view === "table") {
     return (
       <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-        <Table>
+        <Table className="min-w-[52rem]">
           <TableHeader>
             <TableRow>
               <TableHead>วัสดุ</TableHead>
@@ -428,11 +428,11 @@ export function MaterialsReceivingCollection({
                       never depends on remembering the column header. */}
                   <TableCell>
                     <div className="flex flex-col gap-1">
-                      <div>
+                      <div className="whitespace-nowrap">
                         <span className="mr-1.5 text-xs uppercase tracking-wide text-fg-muted">Lot ภายใน</span>
                         <span className="font-mono text-xs font-semibold text-fg">{receiving.internalLotNo}</span>
                       </div>
-                      <div>
+                      <div className="whitespace-nowrap">
                         <span className="mr-1.5 text-xs uppercase tracking-wide text-fg-muted">Lot ผู้ผลิต</span>
                         <span className="font-mono text-xs text-fg-secondary">{receiving.supplierLotNo ?? "—"}</span>
                       </div>
@@ -442,7 +442,7 @@ export function MaterialsReceivingCollection({
                     <div className="tabular-nums font-medium text-fg">{formatNumber(Number(receiving.receiveQuantity))}</div>
                     <div className="text-xs text-fg-muted">{receiving.packageCount} กล่อง</div>
                   </TableCell>
-                  <TableCell>{receiving.receiveDate}</TableCell>
+                  <TableCell className="whitespace-nowrap">{receiving.receiveDate}</TableCell>
                   <TableCell>
                     <Badge variant={statusDisplay.variant}>{statusDisplay.label}</Badge>
                   </TableCell>
