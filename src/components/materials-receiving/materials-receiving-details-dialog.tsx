@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ReceivingMaterialPhoto } from "@/components/materials-receiving/materials-receiving-table";
 import type { MaterialReceiving, MaterialReceivingPackageStatus } from "@/lib/api/materials-receiving";
 import { formatNumber } from "@/lib/utils";
@@ -74,12 +75,15 @@ export function MaterialsReceivingDetailsDialog({
   onPrint,
   canUploadTag = false,
   onTagSaved,
+  qrLoading = false,
 }: {
   receiving: MaterialReceiving | null;
   onOpenChange: (open: boolean) => void;
   onPrint: (receiving: MaterialReceiving) => void;
   canUploadTag?: boolean;
   onTagSaved?: (path: string) => void;
+  /** True while the box QR images are still being fetched. */
+  qrLoading?: boolean;
 }) {
   const packages = receiving?.packages ?? [];
   const totalInitial = packages.reduce((sum, pkg) => sum + Number(pkg.quantity), 0);
@@ -201,6 +205,10 @@ export function MaterialsReceivingDetailsDialog({
                           // Backend returns a full data:image/png;base64,... string.
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={pkg.qrCode} alt={`QR ${pkg.lotDetailNo ?? pkg.packageNo}`} className="h-28 w-28" />
+                        ) : qrLoading ? (
+                          <div role="status" aria-label="กำลังโหลด QR">
+                            <Skeleton className="h-28 w-28" />
+                          </div>
                         ) : (
                           <div className="flex h-28 w-28 items-center justify-center text-fg-muted">
                             <ImageOff className="h-6 w-6" />

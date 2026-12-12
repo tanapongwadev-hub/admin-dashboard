@@ -38,6 +38,7 @@ export const MATERIALS_DISBURSEMENT_FILTER_KEYS: (keyof MaterialsDisbursementFil
 // dropdown) — drives the drawer trigger's active-filter-count badge, same
 // role as MATERIALS_RECEIVING_ADVANCED_ONLY_KEYS.
 export const MATERIALS_DISBURSEMENT_ADVANCED_ONLY_KEYS: (keyof MaterialsDisbursementFilterState)[] = [
+  "disbursementType",
   "materialId",
   "disbursementDateFrom",
   "disbursementDateTo",

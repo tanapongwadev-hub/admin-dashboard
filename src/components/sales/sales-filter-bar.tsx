@@ -1,15 +1,12 @@
 "use client";
 
-import { DataTableFooter } from "@/components/ui/data-table";
+import { DataTableFilterDrawer, DataTableFooter, DataTableStatusFilter, DataTableToolbar, type DataTableFilterField } from "@/components/ui/data-table";
 import * as React from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FilterChip } from "@/components/ui/filter-chip";
-import { FilterDropdown } from "@/components/ui/filter-dropdown";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { SearchInput } from "@/components/ui/search-input";
 import type { PageMeta } from "@/lib/api/sales";
 import {
@@ -18,10 +15,8 @@ import {
   type SalesFilterState,
 } from "@/lib/filters/sales-filters";
 
-// Quick filter bar shared by the sales pages (canonical R4 shape: search +
-// dropdowns that push to the URL + removable chips + clear-all + count).
-// Only a handful of fields exist per page, so — like Job Orders — the date
-// range lives in the bar instead of an Advanced Filters drawer.
+// Filter toolbar shared by the sales pages (R6): search + status button, with
+// customer / product / date range staged in the advanced drawer.
 
 const FILTER_KEYS: (keyof SalesFilterState)[] = [
   "search",
@@ -86,116 +81,86 @@ export function SalesFilterBar({
   const chips = buildSalesChips(filters, { statusLabels, customers, products, dateLabel });
   const hasFilters = !!filters.search || chips.length > 0;
 
+  const drawerFields: DataTableFilterField[] = [
+    ...(customers?.length
+      ? [{ key: "customerId", label: "ลูกค้า", type: "select" as const, searchable: true, options: customers.map((c) => ({ value: c.id, label: `${c.code} · ${c.nameTh}` })) }]
+      : []),
+    ...(products?.length
+      ? [{ key: "productId", label: "สินค้า", type: "select" as const, searchable: true, options: products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` })) }]
+      : []),
+    { key: "dateFrom", label: `${dateLabel} ตั้งแต่`, type: "date", maxKey: "dateTo" },
+    { key: "dateTo", label: `${dateLabel} ถึง`, type: "date", minKey: "dateFrom" },
+  ];
+
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <SearchInput
-            id={`${idPrefix}-search`}
-            value={search}
-            onChange={setSearch}
-            placeholder={searchPlaceholder}
-            srLabel={searchPlaceholder}
-            className="w-full sm:max-w-md"
-          />
-          <span className="hidden shrink-0 text-xs text-fg-muted sm:inline">
-            พบ {totalItems.toLocaleString("th-TH")} รายการ
-          </span>
-        </div>
-        <div className="flex flex-wrap items-end gap-2">
-          {statusLabels && (
-            <FilterDropdown
-              label="สถานะ"
-              value={filters.status}
-              onChange={(value) => update({ status: value || null })}
-              options={Object.entries(statusLabels).map(([value, label]) => ({ value, label }))}
-              placeholder="สถานะ"
-              className="w-44"
-            />
-          )}
-          {customers && customers.length > 0 && (
-            <FilterDropdown
-              label="ลูกค้า"
-              value={filters.customerId}
-              onChange={(value) => update({ customerId: value || null })}
-              options={customers.map((c) => ({ value: c.id, label: `${c.code} · ${c.nameTh}` }))}
-              placeholder="ลูกค้า"
-              className="w-full sm:w-52"
-            />
-          )}
-          {products && products.length > 0 && (
-            <FilterDropdown
-              label="สินค้า"
-              value={filters.productId}
-              onChange={(value) => update({ productId: value || null })}
-              options={products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))}
-              placeholder="สินค้า"
-              className="w-full sm:w-52"
-            />
-          )}
-          <div className="grid w-full min-w-0 gap-1.5 sm:w-auto">
-            <Label htmlFor={`${idPrefix}-date-from`} className="text-xs font-normal text-fg-muted">
-              {dateLabel} ตั้งแต่
-            </Label>
-            <Input
-              id={`${idPrefix}-date-from`}
-              type="date"
-              value={filters.dateFrom}
-              max={filters.dateTo || undefined}
-              onChange={(e) => update({ dateFrom: e.target.value || null })}
-              className="w-full px-2 sm:w-auto"
-            />
-            <Label htmlFor={`${idPrefix}-date-to`} className="text-xs font-normal text-fg-muted">
-              {dateLabel} ถึง
-            </Label>
-            <Input
-              id={`${idPrefix}-date-to`}
-              type="date"
-              value={filters.dateTo}
-              min={filters.dateFrom || undefined}
-              onChange={(e) => update({ dateTo: e.target.value || null })}
-              className="w-full px-2 sm:w-auto"
-            />
+    <DataTableToolbar
+      borderTop={false}
+      className="px-0 py-0"
+      right={
+        <DataTableFilterDrawer
+          title="ตัวกรองรายการขาย"
+          fields={drawerFields}
+          values={{
+            customerId: filters.customerId,
+            productId: filters.productId,
+            dateFrom: filters.dateFrom,
+            dateTo: filters.dateTo,
+          }}
+          onApply={update}
+        />
+      }
+      chips={
+        hasFilters ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {filters.search && (
+              <FilterChip
+                label={`ค้นหา: "${filters.search}"`}
+                onRemove={() => {
+                  setSearch("");
+                  update({ search: null });
+                }}
+              />
+            )}
+            {chips.map((chip) => (
+              <FilterChip
+                key={chip.key}
+                label={chip.label}
+                onRemove={() =>
+                  update(
+                    Object.fromEntries(
+                      [chip.key, ...(chip.alsoClear ?? [])].map((key) => [key, null]),
+                    ),
+                  )
+                }
+              />
+            ))}
+            <Button type="button" variant="ghost" size="sm" onClick={clearAll} className="h-7 gap-1 px-2 text-xs text-fg-muted">
+              <X className="size-3.5" />
+              ล้างตัวกรองทั้งหมด
+            </Button>
           </div>
-        </div>
-      </div>
-      {hasFilters && (
-        <div className="flex flex-wrap items-center gap-2">
-          {filters.search && (
-            <FilterChip
-              label={`ค้นหา: "${filters.search}"`}
-              onRemove={() => {
-                setSearch("");
-                update({ search: null });
-              }}
-            />
-          )}
-          {chips.map((chip) => (
-            <FilterChip
-              key={chip.key}
-              label={chip.label}
-              onRemove={() =>
-                update(
-                  Object.fromEntries(
-                    [chip.key, ...(chip.alsoClear ?? [])].map((key) => [key, null]),
-                  ),
-                )
-              }
-            />
-          ))}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={clearAll}
-            className="h-7 gap-1 px-2 text-xs text-fg-muted"
-          >
-            <X className="size-3.5" />
-            ล้างตัวกรองทั้งหมด
-          </Button>
-        </div>
+        ) : null
+      }
+    >
+      <SearchInput
+        id={`${idPrefix}-search`}
+        value={search}
+        onChange={setSearch}
+        placeholder={searchPlaceholder}
+        srLabel={searchPlaceholder}
+        className="w-full sm:w-80"
+      />
+      {statusLabels && (
+        <DataTableStatusFilter
+          value={filters.status}
+          onChange={(value) => update({ status: value || null })}
+          options={Object.entries(statusLabels).map(([value, label]) => ({ value, label }))}
+        />
       )}
-    </div>
+      <span className="hidden shrink-0 text-xs text-fg-muted sm:inline">
+        พบ {totalItems.toLocaleString("th-TH")} รายการ
+      </span>
+    </DataTableToolbar>
   );
 }
 

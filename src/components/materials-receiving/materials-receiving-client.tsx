@@ -20,6 +20,7 @@ import {
   confirmMaterialsReceivingAction,
   cancelMaterialsReceivingAction,
   deleteMaterialsReceivingAction,
+  getMaterialsReceivingAction,
 } from "@/app/(dashboard)/materials/receiving/actions";
 import type { MaterialReceiving, MaterialReceivingLookups } from "@/lib/api/materials-receiving";
 
@@ -89,6 +90,8 @@ export function MaterialsReceivingClient({
   // RowActionsMenu stuck open / appeared to hang the page).
   const [printTarget, setPrintTarget] = React.useState<MaterialReceiving | null>(null);
   const handlePrintDone = React.useCallback(() => setPrintTarget(null), []);
+  const [qrLoadingId, setQrLoadingId] = React.useState<string | null>(null);
+  const preparingPrint = React.useRef(false);
 
   // Once the initial material has served its purpose (dialog opened), drop
   // ?materialCode= from the URL so a later refresh/revalidate doesn't carry
@@ -103,6 +106,47 @@ export function MaterialsReceivingClient({
 
   function handleSaved() {
     router.refresh();
+  }
+
+  // The list carries no QR images, so fetch a record's boxes when they are shown.
+  const needsQr = (receiving: MaterialReceiving) => receiving.packages?.some((pkg) => !pkg.qrCode) ?? false;
+
+  async function fetchBoxes(receiving: MaterialReceiving) {
+    const result = await getMaterialsReceivingAction(receiving.id);
+    if (result.status === "success") return result.receiving.packages;
+    toast.error(result.message);
+    return null;
+  }
+
+  async function handleViewDetails(receiving: MaterialReceiving) {
+    setDetailsTarget(receiving);
+    if (!needsQr(receiving)) return;
+    setQrLoadingId(receiving.id);
+    try {
+      const packages = await fetchBoxes(receiving);
+      if (packages) {
+        setDetailsTarget((current) => (current?.id === receiving.id ? { ...current, packages } : current));
+      }
+    } finally {
+      setQrLoadingId((current) => (current === receiving.id ? null : current));
+    }
+  }
+
+  async function handlePrint(receiving: MaterialReceiving) {
+    if (!needsQr(receiving)) {
+      setPrintTarget(receiving);
+      return;
+    }
+    if (preparingPrint.current) return;
+    preparingPrint.current = true;
+    const loading = toast.loading("กำลังเตรียม QR สำหรับพิมพ์...");
+    try {
+      const packages = await fetchBoxes(receiving);
+      if (packages) setPrintTarget({ ...receiving, packages });
+    } finally {
+      toast.dismiss(loading);
+      preparingPrint.current = false;
+    }
   }
 
   async function handleConfirm(receiving: MaterialReceiving) {
@@ -195,11 +239,11 @@ export function MaterialsReceivingClient({
         canConfirm={canConfirm}
         canCancel={canCancel}
         canDelete={canDelete}
-        onViewDetails={(receiving) => setDetailsTarget(receiving)}
+        onViewDetails={(receiving) => void handleViewDetails(receiving)}
         onConfirm={(receiving) => setConfirmTarget(receiving)}
         onCancel={(receiving) => setCancelTarget(receiving)}
         onDelete={(receiving) => setDeleteTarget(receiving)}
-        onPrint={setPrintTarget}
+        onPrint={(receiving) => void handlePrint(receiving)}
         onProcess={canViewProcessing ? (receiving) => {
           router.push(`/material-processing?search=${encodeURIComponent(receiving.internalLotNo)}`);
         } : undefined}
@@ -210,7 +254,8 @@ export function MaterialsReceivingClient({
         canUploadTag={canUpdate}
         onTagSaved={(imagePath) => { setDetailsTarget((current) => current ? { ...current, manufacturerTagImagePath: imagePath } : current); router.refresh(); }}
         onOpenChange={(open) => !open && setDetailsTarget(null)}
-        onPrint={setPrintTarget}
+        onPrint={(receiving) => void handlePrint(receiving)}
+        qrLoading={!!detailsTarget && qrLoadingId === detailsTarget.id}
       />
 
       <MaterialsReceivingQrPrintSheet receiving={printTarget} onDone={handlePrintDone} />

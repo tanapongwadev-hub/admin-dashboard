@@ -12,7 +12,6 @@ import {
   Clock3,
   Eye,
   Factory,
-  GripVertical,
   ImageOff,
   Network,
   PackagePlus,
@@ -1110,21 +1109,16 @@ function MaterialPcSelectableTable({
   onPrintQr,
   onPreview,
   footerProps,
-  columnOrder = DEFAULT_MATERIAL_COLUMNS,
-  onColumnOrderChange,
 }: Omit<MaterialCollectionProps, "view"> & {
   onPreview: (material: Material) => void;
   footerProps?: CatalogFooterProps;
-  columnOrder?: MaterialColumnKey[];
-  onColumnOrderChange?: (next: MaterialColumnKey[]) => void;
 }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
-  const draggedColumn = React.useRef<MaterialColumnKey | null>(null);
   const router = useRouter();
   const allSelected = materials.length > 0 && selected.size === materials.length;
   const someSelected = selected.size > 0 && !allSelected;
-  const columns = columnOrder.filter(
+  const columns = DEFAULT_MATERIAL_COLUMNS.filter(
     (key) => stockByMaterialId || !STOCK_ONLY_COLUMNS.includes(key),
   );
 
@@ -1138,28 +1132,6 @@ function MaterialPcSelectableTable({
       else next.delete(id);
       return next;
     });
-  }
-
-  function moveColumn(from: MaterialColumnKey, to: MaterialColumnKey) {
-    if (from === to || !onColumnOrderChange) return;
-    const target = columnOrder.indexOf(to);
-    const next = columnOrder.filter((key) => key !== from);
-    next.splice(target, 0, from);
-    onColumnOrderChange(next);
-  }
-
-  function handleGripKey(
-    event: React.KeyboardEvent<HTMLButtonElement>,
-    key: MaterialColumnKey,
-  ) {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    event.preventDefault();
-    const neighbour = columns[columns.indexOf(key) + (event.key === "ArrowLeft" ? -1 : 1)];
-    if (!neighbour) return;
-    const grip = event.currentTarget;
-    moveColumn(key, neighbour);
-    // Reordering moves the header in the DOM, which can drop keyboard focus.
-    requestAnimationFrame(() => grip.focus());
   }
 
   const columnLabel: Record<MaterialColumnKey, string> = {
@@ -1430,7 +1402,7 @@ function MaterialPcSelectableTable({
           embedded ? "border-t border-border" : "rounded-lg border border-border",
         )}
       >
-        <Table className="min-w-[960px] [&_td]:px-2 [&_th]:px-2">
+        <Table reorderable className="min-w-[960px] [&_td]:px-2 [&_th]:px-2">
           <TableHeader className="sticky top-0 z-20 bg-surface shadow-[0_1px_0_0_var(--border)] [&_th]:h-11">
             <TableRow>
               <TableHead className="w-11 min-w-11 pl-4">
@@ -1441,43 +1413,11 @@ function MaterialPcSelectableTable({
                 />
               </TableHead>
               {columns.map((key) => (
-                <TableHead
-                  key={key}
-                  className={COLUMN_CLASS[key]}
-                  onDragOver={(event) => {
-                    if (draggedColumn.current) event.preventDefault();
-                  }}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    if (draggedColumn.current) moveColumn(draggedColumn.current, key);
-                    draggedColumn.current = null;
-                  }}
-                >
-                  <div className="flex items-center gap-1.5">
-                    {onColumnOrderChange && (
-                      <button
-                        type="button"
-                        draggable
-                        onDragStart={(event) => {
-                          draggedColumn.current = key;
-                          event.dataTransfer.effectAllowed = "move";
-                          event.dataTransfer.setData("text/plain", key);
-                        }}
-                        onDragEnd={() => {
-                          draggedColumn.current = null;
-                        }}
-                        onKeyDown={(event) => handleGripKey(event, key)}
-                        aria-label={`ย้ายคอลัมน์ ${columnLabel[key]} ลากหรือกดลูกศรซ้ายขวา`}
-                        className="cursor-grab rounded-sm text-fg-muted hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <GripVertical className="size-3.5" aria-hidden="true" />
-                      </button>
-                    )}
-                    {headerContent(key)}
-                  </div>
+                <TableHead key={key} className={COLUMN_CLASS[key]}>
+                  {headerContent(key)}
                 </TableHead>
               ))}
-              <TableHead className="sticky right-0 w-12 bg-surface text-right">
+              <TableHead pinned className="w-12 text-right">
                 <span className="sr-only">ตัวเลือก</span>
               </TableHead>
             </TableRow>
@@ -1501,7 +1441,7 @@ function MaterialPcSelectableTable({
                     {cellContent(key, material)}
                   </TableCell>
                 ))}
-                <TableCell className="sticky right-0 bg-surface text-right shadow-[inset_0_-1px_0_var(--border)] group-hover:bg-surface-2 group-data-[state=selected]:bg-primary-soft">
+                <TableCell pinned className="text-right">
                   <MaterialActions
                     material={material}
                     flowMeta={flowById?.get(material.id)}
@@ -1556,8 +1496,6 @@ export function MaterialPcCollection({
   groupRelated = true,
   embedded = false,
   footerProps,
-  columnOrder,
-  onColumnOrderChange,
   collectionHeader,
   view,
   canEdit,
@@ -1577,8 +1515,6 @@ export function MaterialPcCollection({
   onPrintQr,
 }: MaterialCollectionProps & {
   footerProps?: CatalogFooterProps;
-  columnOrder?: MaterialColumnKey[];
-  onColumnOrderChange?: (next: MaterialColumnKey[]) => void;
 }) {
   const [previewTarget, setPreviewTarget] = useState<Material | null>(null);
   const groups = groupRelated
@@ -1614,8 +1550,6 @@ export function MaterialPcCollection({
           flowById={flowById}
           embedded={embedded}
           footerProps={footerProps}
-          columnOrder={columnOrder}
-          onColumnOrderChange={onColumnOrderChange}
           collectionHeader={collectionHeader}
           stockByMaterialId={stockByMaterialId}
           canEdit={canEdit}
@@ -1843,12 +1777,8 @@ export function MaterialPcTable({
   onPageChange,
   onPageSizeChange,
   embedded = false,
-  columnOrder,
-  onColumnOrderChange,
   footerNote,
 }: {
-  columnOrder?: MaterialColumnKey[];
-  onColumnOrderChange?: (next: MaterialColumnKey[]) => void;
   footerNote?: ReactNode;
   embedded?: boolean;
   materials: Material[];
@@ -1933,8 +1863,6 @@ export function MaterialPcTable({
           groupRelated={groupRelated}
           embedded={embedded}
           footerProps={view === "table" ? footerProps : undefined}
-          columnOrder={columnOrder}
-          onColumnOrderChange={onColumnOrderChange}
           collectionHeader={collectionHeader}
           view={view}
           canEdit={canEdit}

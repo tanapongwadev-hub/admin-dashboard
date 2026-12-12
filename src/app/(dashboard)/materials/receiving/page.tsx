@@ -120,7 +120,12 @@ export default async function MaterialsReceivingPage({
       </div>
 
       <MaterialsReceivingClient
-        receivings={list.items}
+        // Each box's QR image is a data URL; the client fetches them when a
+        // record is opened or printed, so the list does not carry them.
+        receivings={list.items.map((receiving) => ({
+          ...receiving,
+          packages: receiving.packages?.map((pkg) => ({ ...pkg, qrCode: null })) ?? null,
+        }))}
         totalItems={list.meta.totalItems}
         page={list.meta.page}
         totalPages={list.meta.totalPages}

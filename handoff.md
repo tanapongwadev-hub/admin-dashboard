@@ -1,4 +1,65 @@
-# Handoff: ปรับทั้งโปรเจกต์ใช้ shadcn/ui, UX โมดูลคลังวัสดุ และ DataTable กลาง
+# Handoff: มาตรฐานตาราง/ตัวกรอง, คลังคอมโพเนนต์ และช่องกรอกข้อมูล
+
+วันที่ 12 ธันวาคม 2026 — จาก Claude ถึง Codex
+
+## สถานะ
+
+- งานทั้งหมดในหัวข้อนี้ **ยังไม่ได้ commit** อยู่ใน working tree ของ `D:\project-cps\New\admin-dashboard` สาขา `development` ต่อจาก `fd04ff9` (commit นั้น push แล้ว) ห้าม reset, clean หรือ checkout ทับ
+- ผลตรวจล่าสุดกับ working tree ปัจจุบัน: `npx tsc --noEmit -p tsconfig.json` ผ่าน, `pnpm lint` ผ่าน, `pnpm test` 469/469 และ pretest 2/2 ผ่าน
+- **ยังไม่ได้รัน** `pnpm build` และ test ของ `cps-api`
+- ผลตรวจข้างต้นรันซ้ำหลังเพิ่มและแยกตัวเลือกวันที่ (ข้อ 5) แล้ว ผ่านเหมือนเดิม
+- ผู้ใช้สั่ง "commit + push all" ครั้งเดียวสำหรับงานก่อนหน้า (`fd04ff9`) คำสั่งนั้นไม่ครอบคลุมงานในหัวข้อนี้ ให้ถามก่อน commit หรือ push
+
+## กฎที่ต้องทำตาม
+
+อ่าน `AGENTS.md` ก่อนเริ่ม โดยเฉพาะ R0 (ห้ามรัน lint/test/build/typecheck ถ้าผู้ใช้ไม่สั่ง), R2 (อัปเดต AGENTS.md และ `vault/`), R5 (ห้ามเปลี่ยนโครงสร้าง), R6 (ตารางและตัวกรองแบบเดียวกันทั้งระบบ พร้อมหัวข้อคลังคอมโพเนนต์และช่องกรอกข้อมูลที่อยู่ท้าย R6) **ตอบผู้ใช้เป็นภาษาไทยทุกข้อความ**
+
+## ที่ทำ (ยังไม่ commit)
+
+1. **ตัวกรองและ performance:** แถบตัวกรองตารางทุกหน้าเป็นรูปแบบเดียวกันตาม R6 (ค้นหา + ปุ่มสถานะ, ตัวกรองอื่นในลิ้นชัก) และตัด QR data URL ออกจาก payload ของหน้า `/materials` และ `/materials/receiving` รายละเอียดอยู่ใน Recent Changes ของ `AGENTS.md`
+2. **คลังคอมโพเนนต์** `/developer/components` (เฉพาะ SUPER_ADMIN): โค้ดอยู่ใน `src/app/(dashboard)/developer/`, `src/components/component-library/`, `src/lib/component-library/` และไอคอนใน `src/lib/menu-icons.ts`
+3. **ช่องกรอกข้อมูล:** `src/components/ui/form-field.tsx` (ใหม่), `Input suffix` ใน `ui/input.tsx`, prop `icon` ของ `ui/field-error.tsx`, ตัวอย่าง 10 ไฟล์ในคลังหมวด "ช่องกรอกข้อมูล", เพิ่ม variant `focus-within` ใน `scripts/gen-legacy-color-fallbacks.mjs` แล้วสร้าง `src/app/legacy-color-fallbacks.css` ใหม่
+4. **ฐานข้อมูล:** `D:\project-cps\New\cps-api\src\database\migrations\1790600000069-AddComponentLibraryMenu.ts` เพิ่มเมนู "สำหรับนักพัฒนา › คลังคอมโพเนนต์" **รันกับ `cps_db` แล้วเท่านั้น** ยังไม่ได้รันกับ `cps_db_test` หรือที่อื่น
+
+5. **ตัวเลือกวันที่:** `ui/date-picker.tsx`, `ui/date-range-picker.tsx`, `ui/date-time-picker.tsx` (ส่วนร่วม `ui/date-picker-base.tsx`), `ui/calendar.tsx`, `lib/calendar-date.ts`, ตัวอย่างในคลัง และเปลี่ยน `@radix-ui/react-popover` เป็น `^1.1.23` (`package.json`, `pnpm-lock.yaml`) อ่านเหตุผลใน `AGENTS.md` ห้ามอัปเกรด popover ตัวเดียว ช่องวันที่เดิมยังเป็น `input type=date` ยังไม่ได้เปิดตัวเลือกไอคอนเมนู (`menu-icon-picker.tsx` ใช้ Popover เหมือนกัน)
+
+## ตรวจในเบราว์เซอร์แล้ว (localhost:3000, บัญชี SUPER_ADMIN)
+
+- คลังคอมโพเนนต์: ทุกรายการชุดแรก 13 รายการแสดงได้ คัดลอกโค้ด เมนูสถานะ หน้าต่างยืนยัน และช่องสแกนทำงาน
+- ช่องกรอก: ฟอร์มตัวอย่างขึ้นข้อความผิดพลาดและโฟกัสช่องแรกที่ผิด, รายการเลือก ช่องติ๊ก ตัวเลือก สวิตช์ ใช้ได้, จอ 375px หน้าไม่ล้น
+
+## ค้าง / ยังไม่ได้ตรวจ
+
+ไม่มีข้อไหนที่ผู้ใช้สั่งให้ทำต่อแล้ว ให้ถามก่อนเริ่มงานใหม่
+
+- **date range แบบใหม่ ลงโค้ดแล้ว:** `ui/date-range-picker.tsx`, `ui/calendar.tsx`, `hooks/use-media-query.ts`, `lib/calendar-date.test.ts` ตรวจในเบราว์เซอร์แล้ว typecheck, lint, test ผ่าน (473 + pretest 2) **ยังไม่ได้รัน build**
+- **ตัวกรองขั้นสูงแบบกางลง และเลือก/ล็อกคอลัมน์ตาราง:** ลงโค้ดแล้ว (`ui/filter-panel.tsx`, `ui/column-settings.tsx`, `ui/table.tsx`) tsc, eslint, test (473 + 2) และ build ผ่าน ยังไม่ได้ดูหน้าจริงหลังเข้าระบบ
+- ฟอร์มเดิมยังประกอบ Label, ดอกจัน และ FieldError เอง ยังไม่ได้ย้ายมาใช้ `FormField`
+- ยังไม่ได้ลองคลังคอมโพเนนต์ด้วยบัญชีที่ไม่ใช่ SUPER_ADMIN และยังไม่ได้ลองปุ่มคัดลอกโค้ดของรายการหมวดช่องกรอก
+- ตาราง "ทุกสถานะของช่อง" กว้างกว่ากรอบแสดง ต้องเลื่อนแนวนอน
+- เส้นขอบช่องกรอก (#CBD5E1 บนพื้นขาว ราว 1.5:1) ต่ำกว่าเกณฑ์ 3:1 ยังไม่ได้แก้เพราะมีผลทุกช่องในระบบ
+- performance: `/material-processing` ดึงประวัติทีละแถว (N+1), `/materials/catalog` โหลดวัสดุทั้งหมดมาฝั่ง client
+- `cps-api`: `tsc --noEmit -p tsconfig.json` มี error 140 รายการ ทั้งหมดอยู่ในไฟล์ test (ไม่ได้ตรวจว่ามีมาก่อนหรือไม่) ส่วน `tsc -p tsconfig.build.json` ผ่าน
+- รายการค้างจาก handoff ก่อนหน้าด้านล่างยังไม่ได้ทำเพิ่ม
+
+## ระวังใน `cps-api`
+
+- สาขา `develoment` นำ origin อยู่ 2 commit และมีไฟล์แก้ค้างจำนวนมากจากงานก่อน (production defect holds และอื่น ๆ) ที่ไม่ใช่ของรอบนี้ ไฟล์เดียวที่รอบนี้เพิ่มคือ migration 069
+- มีโฟลเดอร์ `D/project-cps/New/image/` (รูปที่อัปโหลด) และ `uploads/materials-disbursement/` เป็น untracked อยู่ใน repo **ห้ามใช้ `git add .` หรือ `git add -A`** และห้ามลบโดยไม่ถามผู้ใช้
+- API รันใน container `cps-api-api-1` พอร์ต 3001 การแก้ไฟล์ใน `cps-api` ทำให้ watcher รีสตาร์ต หน้าเว็บอาจขึ้น "fetch failed" ชั่วคราว
+
+## สภาพแวดล้อม
+
+- เซสชัน Claude เปิด Next dev ไว้ที่พอร์ต 3000 ตรวจก่อนว่ายังรันอยู่ไหมก่อนเปิดใหม่ (`pnpm dev`)
+- แบบบนแคนวาส Claude (ส่วนตัวของผู้ใช้) ถูกลงโค้ดครบแล้ว ไม่จำเป็นต้องเปิดเพื่อทำต่อ
+
+## Skills ที่แนะนำ
+
+`modern-web-guidance` และ `impeccable` สำหรับงาน frontend, `verification-before-completion` ก่อนรายงานว่าเสร็จ
+
+---
+
+# Handoff ก่อนหน้า: ปรับทั้งโปรเจกต์ใช้ shadcn/ui, UX โมดูลคลังวัสดุ และ DataTable กลาง
 
 วันที่ 12 ธันวาคม 2026 — สำหรับ Antigravity และ Claude
 

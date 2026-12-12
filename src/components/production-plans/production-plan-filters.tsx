@@ -6,7 +6,7 @@ import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FilterChip } from "@/components/ui/filter-chip";
-import { FilterDropdown } from "@/components/ui/filter-dropdown";
+import { DataTableStatusFilter, DataTableToolbar } from "@/components/ui/data-table";
 import { SearchInput } from "@/components/ui/search-input";
 import { ProductionPlanAdvancedFilters } from "./production-plan-advanced-filters";
 import {
@@ -72,37 +72,12 @@ export function ProductionPlanFilters({ totalItems }: { totalItems: number }) {
   const chips = buildProductionPlansChips(filters);
   const hasFilters = filters.search || chips.length > 0;
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <SearchInput
-            id="production-plan-search"
-            value={search}
-            onChange={setSearch}
-            placeholder="ค้นหาเลขแผน ชื่อ หรือรหัสสินค้า/วัสดุ..."
-            srLabel="ค้นหาแผนการผลิต"
-            className="w-full sm:max-w-md"
-          />
-          <span className="hidden shrink-0 text-xs text-fg-muted sm:inline">
-            พบ {totalItems.toLocaleString("th-TH")} รายการ
-          </span>
-        </div>
-        <div className="flex gap-2">
-          <div className="hidden md:block">
-            <FilterDropdown
-              label="สถานะ"
-              labelVariant="sr-only"
-              value={filters.status === "all" ? "" : filters.status}
-              onChange={(value) => update({ status: value || null })}
-              options={STATUS_OPTIONS}
-              placeholder="สถานะ"
-              className="w-40"
-            />
-          </div>
-          <ProductionPlanAdvancedFilters filters={filters} onApply={apply} />
-        </div>
-      </div>
-      {hasFilters && (
+    <DataTableToolbar
+      borderTop={false}
+      className="px-0 py-0"
+      right={<ProductionPlanAdvancedFilters filters={filters} onApply={apply} />}
+      chips={
+        hasFilters ? (
         <div className="flex flex-wrap items-center gap-2">
           {filters.search && (
             <FilterChip
@@ -135,8 +110,26 @@ export function ProductionPlanFilters({ totalItems }: { totalItems: number }) {
             ล้างตัวกรองทั้งหมด
           </Button>
         </div>
-      )}
-    </div>
+        ) : null
+      }
+    >
+      <SearchInput
+        id="production-plan-search"
+        value={search}
+        onChange={setSearch}
+        placeholder="ค้นหาเลขแผน ชื่อ หรือรหัสสินค้า/วัสดุ..."
+        srLabel="ค้นหาแผนการผลิต"
+        className="w-full sm:w-80"
+      />
+      <DataTableStatusFilter
+        value={filters.status === "all" ? "" : filters.status}
+        onChange={(value) => update({ status: value || null })}
+        options={STATUS_OPTIONS}
+      />
+      <span className="hidden shrink-0 text-xs text-fg-muted sm:inline">
+        พบ {totalItems.toLocaleString("th-TH")} รายการ
+      </span>
+    </DataTableToolbar>
   );
 }
 

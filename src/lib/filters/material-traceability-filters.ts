@@ -79,7 +79,7 @@ export const MATERIAL_TRACEABILITY_ADVANCED_ONLY_KEYS: (keyof MaterialTraceabili
   "productionOrder",
   "referenceNo",
   "operator",
-  "status",
+  "transactionType",
 ];
 
 export const MATERIAL_TRACEABILITY_ALL_FILTER_KEYS: (keyof MaterialTraceabilityFilterState)[] = [

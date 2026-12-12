@@ -11,6 +11,7 @@
     --legacy-rgb-info-soft: 227 244 252;
     --legacy-rgb-navy: 15 39 71;
     --legacy-rgb-primary: 23 105 209;
+    --legacy-rgb-primary-fg: 255 255 255;
     --legacy-rgb-primary-soft: 231 241 252;
     --legacy-a-primary-soft: 1;
     --legacy-rgb-ring: 23 105 209;
@@ -74,6 +75,7 @@
     .border-danger\/30 { border-color: rgb(var(--legacy-rgb-danger) / 0.3); }
     .border-danger\/40 { border-color: rgb(var(--legacy-rgb-danger) / 0.4); }
     .border-info\/30 { border-color: rgb(var(--legacy-rgb-info) / 0.3); }
+    .border-primary-fg\/15 { border-color: rgb(var(--legacy-rgb-primary-fg) / 0.15); }
     .border-primary\/15 { border-color: rgb(var(--legacy-rgb-primary) / 0.15); }
     .border-primary\/20 { border-color: rgb(var(--legacy-rgb-primary) / 0.2); }
     .border-primary\/25 { border-color: rgb(var(--legacy-rgb-primary) / 0.25); }
@@ -88,6 +90,8 @@
     .border-warning\/60 { border-color: rgb(var(--legacy-rgb-warning) / 0.6); }
     .border-white\/10 { border-color: rgb(255 255 255 / 0.1); }
     .focus-visible\:ring-ring\/40:focus-visible { --tw-ring-color: rgb(var(--legacy-rgb-ring) / 0.4); }
+    .focus-within\:ring-destructive\/40:focus-within { --tw-ring-color: rgb(var(--legacy-rgb-destructive) / 0.4); }
+    .focus-within\:ring-ring\/40:focus-within { --tw-ring-color: rgb(var(--legacy-rgb-ring) / 0.4); }
     .from-navy\/95 { --tw-gradient-from: rgb(var(--legacy-rgb-navy) / 0.95); }
     .from-primary-soft\/60 { --tw-gradient-from: rgb(var(--legacy-rgb-primary-soft) / calc(var(--legacy-a-primary-soft) * 0.6)); }
     .from-success-soft\/60 { --tw-gradient-from: rgb(var(--legacy-rgb-success-soft) / 0.6); }
@@ -111,11 +115,13 @@
     .peer:focus-visible ~ .peer-focus-visible\:ring-ring\/40 { --tw-ring-color: rgb(var(--legacy-rgb-ring) / 0.4); }
     .ring-black\/5 { --tw-ring-color: rgb(0 0 0 / 0.05); }
     .ring-primary\/15 { --tw-ring-color: rgb(var(--legacy-rgb-primary) / 0.15); }
+    .ring-ring\/40 { --tw-ring-color: rgb(var(--legacy-rgb-ring) / 0.4); }
     .ring-warning\/20 { --tw-ring-color: rgb(var(--legacy-rgb-warning) / 0.2); }
     .ring-white\/20 { --tw-ring-color: rgb(255 255 255 / 0.2); }
     .shadow-black\/10 { --tw-shadow-color: rgb(0 0 0 / 0.1); }
     .shadow-black\/40 { --tw-shadow-color: rgb(0 0 0 / 0.4); }
     .text-fg-muted\/70 { color: rgb(var(--legacy-rgb-fg-muted) / calc(var(--legacy-a-fg-muted) * 0.7)); }
+    .text-primary-fg\/70 { color: rgb(var(--legacy-rgb-primary-fg) / 0.7); }
     .text-primary\/70 { color: rgb(var(--legacy-rgb-primary) / 0.7); }
     .text-white\/30 { color: rgb(255 255 255 / 0.3); }
     .text-white\/40 { color: rgb(255 255 255 / 0.4); }

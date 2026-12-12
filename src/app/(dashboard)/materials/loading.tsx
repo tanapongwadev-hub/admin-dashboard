@@ -2,7 +2,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Loading() {
   return (
-    <div className="@container mx-auto flex w-full max-w-[1120px] flex-col gap-4">
+    <div className="@container flex w-full min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <Skeleton className="h-8 w-52" />

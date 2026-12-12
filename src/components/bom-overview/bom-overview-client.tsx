@@ -9,9 +9,12 @@ import {
   DataTableFooter,
   DataTableLineTabs,
   DataTableShell,
+  DataTableStatusFilter,
   DataTableToolbar,
 } from "@/components/ui/data-table";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { FilterChip } from "@/components/ui/filter-chip";
+import { SearchInput } from "@/components/ui/search-input";
 import {
   Table,
   TableBody,
@@ -175,11 +178,16 @@ export function BomOverviewClient({ overview }: { overview: BomOverview }) {
     return only === "all" || (only === "both" ? both : !both);
   });
 
-  const filters: Array<{ id: typeof only; label: string }> = [
-    { id: "all", label: "ทั้งหมด" },
-    { id: "both", label: "มีครบทั้งคู่" },
-    { id: "missing", label: "ยังไม่ครบ" },
+  const bothCount = overview[scope].filter((o) => o.boms.length > 0 && o.workflows.length > 0).length;
+  const statusOptions = [
+    { value: "both", label: "มีครบทั้งคู่", count: bothCount },
+    { value: "missing", label: "ยังไม่ครบ", count: overview[scope].length - bothCount },
   ];
+  const statusLabel = statusOptions.find((option) => option.value === only)?.label;
+  const clearFilters = () => {
+    setQuery("");
+    setOnly("all");
+  };
 
   return (
     <DataTableShell aria-label="รายการ BOM และ Workflow">
@@ -198,33 +206,31 @@ export function BomOverviewClient({ overview }: { overview: BomOverview }) {
       />
 
       <DataTableToolbar
-        right={
-          <div className="flex items-center gap-1" role="group" aria-label="กรองตามความครบถ้วน">
-            {filters.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                aria-pressed={only === f.id}
-                onClick={() => setOnly(f.id)}
-                className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-medium",
-                  only === f.id
-                    ? "border-primary bg-primary-soft text-primary"
-                    : "border-border text-fg-secondary hover:bg-surface-2",
-                )}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
+        chips={
+          q || statusLabel ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {q && <FilterChip label={`ค้นหา: "${query.trim()}"`} onRemove={() => setQuery("")} />}
+              {statusLabel && <FilterChip label={`สถานะ: ${statusLabel}`} onRemove={() => setOnly("all")} />}
+              <Button type="button" variant="ghost" size="sm" onClick={clearFilters} className="h-7 px-2 text-xs text-fg-muted">
+                ล้างตัวกรองทั้งหมด
+              </Button>
+            </div>
+          ) : null
         }
       >
-        <Input
-          aria-label="ค้นหารายการ"
+        <SearchInput
+          id="bom-overview-search"
+          srLabel="ค้นหารายการ"
           placeholder="ค้นหารหัสหรือชื่อ"
-          className="h-8 w-full sm:w-64"
+          className="w-full sm:w-64"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={setQuery}
+        />
+        <DataTableStatusFilter
+          value={only === "all" ? "" : only}
+          onChange={(value) => setOnly((value || "all") as typeof only)}
+          options={statusOptions}
+          allCount={overview[scope].length}
         />
       </DataTableToolbar>
 

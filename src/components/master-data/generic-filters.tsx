@@ -3,23 +3,23 @@
 import * as React from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useUrlNavigation } from "@/hooks/use-url-navigation";
-import { Search } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { DataTableStatusFilter, DataTableToolbar } from "@/components/ui/data-table";
+import { FilterChip } from "@/components/ui/filter-chip";
+import { SearchInput } from "@/components/ui/search-input";
 import type { MasterDataResourceConfig, BaseMasterEntity } from "@/lib/master-data/types";
 
-// Generic search + active/inactive/all filter bar, shared by every
+// Generic search + status filter bar (R6), shared by every
 // simple-master resource — see AGENTS.md § Master-data generic CRUD page.
 // Byte-identical in behavior to the per-resource `*-filters.tsx` files it
 // replaces (debounced search, URL-driven state); only the search input's
 // `id`/label text are resource-specific, derived from `resource.entityLabel`.
 
 const statusOptions = [
-  { value: "all", label: "ทั้งหมด" },
   { value: "active", label: "ใช้งาน" },
   { value: "inactive", label: "ไม่ใช้งาน" },
-] as const;
+];
 
 export function GenericMasterDataFilters<TEntity extends BaseMasterEntity>({
   resource,
@@ -52,45 +52,51 @@ export function GenericMasterDataFilters<TEntity extends BaseMasterEntity>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
-  const searchId = `${resource.key}-search`;
+  const chips: Array<{ key: string; label: string }> = [];
+  if (searchParams.get("search")) chips.push({ key: "search", label: `ค้นหา: "${searchParams.get("search")}"` });
+  const statusLabel = statusOptions.find((option) => option.value === status)?.label;
+  if (statusLabel) chips.push({ key: "status", label: `สถานะ: ${statusLabel}` });
 
   return (
-    <div className="flex min-w-0 flex-col gap-3 sm:flex-1 sm:flex-row sm:flex-wrap sm:items-center">
-      <div className="relative w-full min-w-0 sm:w-48 sm:max-w-xs sm:flex-1">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted" />
-        <label htmlFor={searchId} className="sr-only">
-          ค้นหา{resource.entityLabel}ด้วยรหัสหรือชื่อ
-        </label>
-        <Input
-          id={searchId}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="ค้นหารหัสหรือชื่อ..."
-          className="pl-9"
-        />
-      </div>
-      <div
-        role="group"
-        aria-label="กรองตามสถานะ"
-        className="flex flex-wrap items-center gap-1 self-start rounded-lg border border-border bg-surface p-1"
-      >
-        {statusOptions.map((option) => (
-          <Button
-            key={option.value}
-            type="button"
-            size="sm"
-            variant="ghost"
-            aria-pressed={status === option.value}
-            onClick={() => updateParams({ status: option.value === "all" ? null : option.value })}
-            className={cn(
-              "px-3",
-              status === option.value && "bg-primary-soft text-primary hover:bg-primary-soft hover:text-primary"
-            )}
-          >
-            {option.label}
-          </Button>
-        ))}
-      </div>
-    </div>
+    <DataTableToolbar
+      borderTop={false}
+      className="min-w-0 px-0 py-0 sm:flex-1"
+      chips={
+        chips.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {chips.map((chip) => (
+              <FilterChip
+                key={chip.key}
+                label={chip.label}
+                onRemove={() => {
+                  if (chip.key === "search") setSearch("");
+                  updateParams({ [chip.key]: null });
+                }}
+              />
+            ))}
+            <Button type="button" variant="ghost" size="sm" onClick={() => {
+                setSearch("");
+                updateParams({ search: null, status: null });
+              }} className="h-7 gap-1 px-2 text-xs text-fg-muted">
+              <X className="size-3.5" aria-hidden="true" /> ล้างตัวกรองทั้งหมด
+            </Button>
+          </div>
+        ) : null
+      }
+    >
+      <SearchInput
+        id={`${resource.key}-search`}
+        value={search}
+        onChange={setSearch}
+        placeholder="ค้นหารหัสหรือชื่อ..."
+        srLabel={`ค้นหา${resource.entityLabel}ด้วยรหัสหรือชื่อ`}
+        className="w-full sm:w-64"
+      />
+      <DataTableStatusFilter
+        value={status === "all" ? "" : status}
+        onChange={(value) => updateParams({ status: value || null })}
+        options={statusOptions}
+      />
+    </DataTableToolbar>
   );
 }

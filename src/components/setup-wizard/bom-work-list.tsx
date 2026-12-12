@@ -1,12 +1,12 @@
 "use client";
 
-import { DataTableFooter } from "@/components/ui/data-table";
+import { DataTableFooter, DataTableStatusFilter } from "@/components/ui/data-table";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Boxes, Check, CheckCircle2, Loader2, Package, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -109,10 +109,9 @@ export function BomWorkList({
     { id: "products", label: "สินค้า", incomplete: rowsByScope.products.filter((r) => !isComplete(r)).length },
     { id: "materials", label: "วัตถุดิบภายใน", incomplete: rowsByScope.materials.filter((r) => !isComplete(r)).length },
   ];
-  const filters: Array<{ id: typeof filter; label: string; count: number }> = [
-    { id: "incomplete", label: "ยังไม่ครบ", count: counts.incomplete },
-    { id: "complete", label: "พร้อมผลิต", count: counts.complete },
-    { id: "all", label: "ทั้งหมด", count: counts.all },
+  const statusOptions = [
+    { value: "incomplete", label: "ยังไม่ครบ", count: counts.incomplete },
+    { value: "complete", label: "พร้อมผลิต", count: counts.complete },
   ];
 
   // Coverage of the current scope, in three buckets that add up to the total.
@@ -176,35 +175,27 @@ export function BomWorkList({
             </ul>
           </div>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="group" aria-label="กรองตามความครบถ้วน" className="flex flex-wrap gap-2">
-            {filters.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                aria-pressed={filter === f.id}
-                onClick={() => {
-                  setFilter(f.id);
-                  setPage(1);
-                }}
-                className={cn(
-                  "rounded-full border px-3 py-1 text-sm transition-colors",
-                  filter === f.id ? "border-primary bg-primary-soft font-medium text-primary" : "border-border text-fg-secondary hover:bg-surface-2"
-                )}
-              >
-                {f.label} <span className="tabular-nums">{f.count}</span>
-              </button>
-            ))}
-          </div>
-          <Input
-            aria-label="ค้นหารายการ"
+        <div className="flex flex-wrap items-center gap-2.5">
+          <SearchInput
+            id="bom-work-search"
+            srLabel="ค้นหารายการ"
             placeholder="ค้นหารหัสหรือชื่อ"
-            className="h-9 w-full sm:w-64"
+            className="w-full sm:w-64"
             value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
+            onChange={(value) => {
+              setQuery(value);
               setPage(1);
             }}
+          />
+          <DataTableStatusFilter
+            value={filter === "all" ? "" : filter}
+            onChange={(value) => {
+              setFilter((value || "all") as typeof filter);
+              setPage(1);
+            }}
+            options={statusOptions}
+            allLabel="ทั้งหมด"
+            allCount={counts.all}
           />
         </div>
       </div>

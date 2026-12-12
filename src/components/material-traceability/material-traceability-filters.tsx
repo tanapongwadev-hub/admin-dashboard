@@ -5,13 +5,12 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { FilterDropdown, type FilterDropdownOption } from "@/components/ui/filter-dropdown";
+import { type FilterDropdownOption } from "@/components/ui/filter-dropdown";
+import { DataTableStatusFilter, DataTableToolbar } from "@/components/ui/data-table";
 import { FilterChip } from "@/components/ui/filter-chip";
 import { MaterialTraceabilityAdvancedFilters } from "@/components/material-traceability/material-traceability-advanced-filters";
 import {
-  MATERIAL_TRACEABILITY_ADVANCED_ONLY_KEYS,
   MATERIAL_TRACEABILITY_ALL_FILTER_KEYS,
-  TRANSACTION_TYPE_LABELS,
   buildMaterialTraceabilityChips,
   readMaterialTraceabilityFilters,
   type MaterialTraceabilityFilterState,
@@ -68,41 +67,21 @@ export function MaterialTraceabilityFilters({
   }
 
   const chips = buildMaterialTraceabilityChips(filters);
-  const advancedActiveCount = MATERIAL_TRACEABILITY_ADVANCED_ONLY_KEYS.filter((key) => !!filters[key]).length;
   const hasAnyFilter = chips.length > 0;
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <span className="shrink-0 whitespace-nowrap text-xs text-fg-muted">
-            พบ {totalItems.toLocaleString("th-TH")} รายการ
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="hidden items-center gap-2 md:flex">
-            <FilterDropdown
-              label="ประเภทรายการ"
-              labelVariant="sr-only"
-              value={filters.transactionType}
-              onChange={(value) => updateParams({ transactionType: value || null })}
-              options={Object.entries(TRANSACTION_TYPE_LABELS).map(([value, label]) => ({ value, label }))}
-              placeholder="ประเภทรายการ"
-              className="w-40"
-            />
-          </div>
-
-          <MaterialTraceabilityAdvancedFilters
-            filters={filters}
-            advancedActiveCount={advancedActiveCount}
-            materialOptions={materialOptions}
-            onApply={applyAdvanced}
-          />
-        </div>
-      </div>
-
-      {hasAnyFilter && (
+    <DataTableToolbar
+      borderTop={false}
+      className="px-0 py-0"
+      right={
+        <MaterialTraceabilityAdvancedFilters
+          filters={filters}
+          materialOptions={materialOptions}
+          onApply={applyAdvanced}
+        />
+      }
+      chips={
+        hasAnyFilter ? (
         <div className="flex flex-wrap items-center gap-2">
           {chips.map((chip) => (
             <FilterChip key={chip.key} label={chip.label} onRemove={() => removeChip(chip.key)} />
@@ -111,7 +90,21 @@ export function MaterialTraceabilityFilters({
             <X className="size-3.5" /> ล้างตัวกรองทั้งหมด
           </Button>
         </div>
-      )}
-    </div>
+        ) : null
+      }
+    >
+      <DataTableStatusFilter
+        value={filters.status}
+        onChange={(value) => updateParams({ status: value || null })}
+        options={[
+          { value: "draft", label: "ร่าง" },
+          { value: "confirmed", label: "ยืนยันแล้ว" },
+          { value: "cancelled", label: "ยกเลิก" },
+        ]}
+      />
+      <span className="shrink-0 whitespace-nowrap text-xs text-fg-muted">
+        พบ {totalItems.toLocaleString("th-TH")} รายการ
+      </span>
+    </DataTableToolbar>
   );
 }

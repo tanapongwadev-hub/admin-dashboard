@@ -44,6 +44,8 @@ import {
   Receipt,
   PackageCheck,
   ChartColumn,
+  Blocks,
+  Code,
   Circle,
   type LucideIcon,
 } from "lucide-react";
@@ -55,6 +57,8 @@ import type { MenuNode } from "./api/auth";
 // unmapped names fall back to a plain dot rather than bundling every Lucide
 // icon just to cover names we haven't seen yet.
 const MENU_ICONS: Record<string, LucideIcon> = {
+  blocks: Blocks,
+  code: Code,
   "layout-dashboard": LayoutDashboard,
   "layers": Layers,
   "factory": Factory,

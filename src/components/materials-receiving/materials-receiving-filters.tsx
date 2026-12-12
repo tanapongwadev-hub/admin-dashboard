@@ -6,12 +6,11 @@ import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
-import { FilterDropdown } from "@/components/ui/filter-dropdown";
+import { DataTableStatusFilter, DataTableToolbar } from "@/components/ui/data-table";
 import { FilterChip } from "@/components/ui/filter-chip";
 import { MaterialsReceivingAdvancedFilters } from "@/components/materials-receiving/materials-receiving-advanced-filters";
 import type { MaterialReceivingLookups } from "@/lib/api/materials-receiving";
 import {
-  MATERIALS_RECEIVING_ADVANCED_ONLY_KEYS,
   MATERIALS_RECEIVING_ALL_FILTER_KEYS,
   buildMaterialsReceivingChips,
   readMaterialsReceivingFilters,
@@ -83,67 +82,21 @@ export function MaterialsReceivingFilters({
   }
 
   const chips = buildMaterialsReceivingChips(filters, lookups);
-  const advancedActiveCount = MATERIALS_RECEIVING_ADVANCED_ONLY_KEYS.filter((key) => !!filters[key]).length;
   const hasAnyFilter = chips.length > 0 || !!filters.search;
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <SearchInput
-            id="materials-receiving-search"
-            value={search}
-            onChange={setSearch}
-            placeholder="ค้นหา Lot หรือรหัสวัสดุ..."
-            srLabel="ค้นหาด้วย Internal Lot, Supplier Lot หรือรหัสวัสดุ"
-            className="w-full sm:max-w-sm"
-          />
-          <span className="hidden shrink-0 whitespace-nowrap text-xs text-fg-muted sm:inline">
-            พบ {totalItems.toLocaleString("th-TH")} รายการ
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Quick filters — hidden below md (mobile: search + Advanced
-              Filters button only). Every field here is also reachable from
-              the drawer, so nothing is viewport-exclusive. */}
-          <div className="hidden items-center gap-2 md:flex">
-            <FilterDropdown
-              label="สถานะ"
-              labelVariant="sr-only"
-              value={filters.status === "all" ? "" : filters.status}
-              onChange={(value) => updateParams({ status: value || null })}
-              options={[
-                { value: "draft", label: "ร่าง" },
-                { value: "confirmed", label: "ยืนยันแล้ว" },
-                { value: "cancelled", label: "ยกเลิก" },
-              ]}
-              placeholder="สถานะ"
-              className="w-36"
-            />
-            <div className="hidden items-center gap-2 lg:flex">
-              <FilterDropdown
-                label="ซัพพลายเออร์"
-                labelVariant="sr-only"
-                value={filters.supplierId}
-                onChange={(value) => updateParams({ supplierId: value || null })}
-                options={lookups.suppliers.map((item) => ({ value: item.id, label: item.nameEn ?? item.nameTh ?? item.code }))}
-                placeholder="ซัพพลายเออร์"
-                className="w-40"
-              />
-            </div>
-          </div>
-
-          <MaterialsReceivingAdvancedFilters
-            filters={filters}
-            lookups={lookups}
-            advancedActiveCount={advancedActiveCount}
-            onApply={applyAdvanced}
-          />
-        </div>
-      </div>
-
-      {hasAnyFilter && (
+    <DataTableToolbar
+      borderTop={false}
+      className="px-0 py-0"
+      right={
+        <MaterialsReceivingAdvancedFilters
+          filters={filters}
+          lookups={lookups}
+          onApply={applyAdvanced}
+        />
+      }
+      chips={
+        hasAnyFilter ? (
         <div className="flex flex-wrap items-center gap-2">
           {filters.search && (
             <FilterChip
@@ -161,7 +114,29 @@ export function MaterialsReceivingFilters({
             <X className="size-3.5" /> ล้างตัวกรองทั้งหมด
           </Button>
         </div>
-      )}
-    </div>
+        ) : null
+      }
+    >
+      <SearchInput
+        id="materials-receiving-search"
+        value={search}
+        onChange={setSearch}
+        placeholder="ค้นหา Lot หรือรหัสวัสดุ..."
+        srLabel="ค้นหาด้วย Internal Lot, Supplier Lot หรือรหัสวัสดุ"
+        className="w-full sm:w-80"
+      />
+      <DataTableStatusFilter
+        value={filters.status === "all" ? "" : filters.status}
+        onChange={(value) => updateParams({ status: value || null })}
+        options={[
+          { value: "draft", label: "ร่าง" },
+          { value: "confirmed", label: "ยืนยันแล้ว" },
+          { value: "cancelled", label: "ยกเลิก" },
+        ]}
+      />
+      <span className="hidden shrink-0 whitespace-nowrap text-xs text-fg-muted sm:inline">
+        พบ {totalItems.toLocaleString("th-TH")} รายการ
+      </span>
+    </DataTableToolbar>
   );
 }

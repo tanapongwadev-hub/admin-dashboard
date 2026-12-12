@@ -54,6 +54,7 @@ const VARIANTS = {
   hover: { suffix: ":hover" },
   "focus-visible": { suffix: ":focus-visible" },
   focus: { suffix: ":focus" },
+  "focus-within": { suffix: ":focus-within" },
   active: { suffix: ":active" },
   disabled: { suffix: ":disabled" },
   "aria-invalid": { suffix: '[aria-invalid="true"]' },

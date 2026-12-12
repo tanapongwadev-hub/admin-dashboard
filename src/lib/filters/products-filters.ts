@@ -34,6 +34,7 @@ export const PRODUCTS_FILTER_DEFAULTS: ProductsFilterState = {
 // Fields that only ever live in the Advanced Filters drawer (never a quick
 // dropdown) — drives the drawer trigger's active-filter-count badge.
 export const PRODUCTS_ADVANCED_ONLY_KEYS: (keyof ProductsFilterState)[] = [
+  "productTypeId",
   "customerId",
   "modelId",
   "locationId",

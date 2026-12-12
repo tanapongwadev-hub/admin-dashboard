@@ -1,4 +1,4 @@
-import { DataTableFooter } from "@/components/ui/data-table";
+import { DataTableFooter, DataTableSearchToolbar } from "@/components/ui/data-table";
 import { PageTitle } from "@/components/ui/page-title";
 import Link from "next/link";
 import { cookies } from "next/headers";
@@ -7,7 +7,6 @@ import { CreateOrderButton } from "@/components/production-orders/create-order-b
 import { ProcessOrderRowActions } from "@/components/production-plans/process-order-row-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -355,17 +354,12 @@ export async function ProcessOrdersPageContent({
         </Link>
       </nav>
 
-      <form className="flex gap-2" action={basePath}>
-        <input type="hidden" name="tab" value={tab} />
-        <Input
-          name="search"
-          defaultValue={search}
-          placeholder={`ค้นหารหัสแผน / ${targetLabel}`}
-          aria-label="ค้นหา"
-          className="w-full max-w-sm"
-        />
-        <Button type="submit">ค้นหา</Button>
-      </form>
+      <DataTableSearchToolbar
+        key={tab}
+        id="process-search"
+        srLabel="ค้นหา"
+        placeholder={`ค้นหารหัสแผน / ${targetLabel}`}
+      />
 
       {body}
 

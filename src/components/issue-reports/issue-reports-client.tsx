@@ -1,6 +1,5 @@
 "use client";
 
-import { DataTableFooter } from "@/components/ui/data-table";
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useUrlNavigation } from "@/hooks/use-url-navigation";
@@ -8,7 +7,7 @@ import { Pencil, Plus, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FilterChip } from "@/components/ui/filter-chip";
-import { FilterDropdown } from "@/components/ui/filter-dropdown";
+import { DataTableFilterDrawer, DataTableFooter, DataTableStatusFilter, DataTableToolbar } from "@/components/ui/data-table";
 import { SearchInput } from "@/components/ui/search-input";
 import {
   Table,
@@ -150,118 +149,69 @@ export function IssueReportsClient({
 
   return (
     <div className="flex flex-col gap-4">
-      <div
-        role="group"
-        aria-label="กรองตามสถานะ"
-        className="-mb-1 flex gap-1 overflow-x-auto border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      <DataTableToolbar
+        borderTop={false}
+        className="px-0 py-0"
+        right={
+          <>
+            <DataTableFilterDrawer
+              title="ตัวกรองรายการแจ้งปัญหา"
+              fields={[
+                { key: "documentType", label: "ประเภทเอกสาร", type: "select", options: ISSUE_DOCUMENT_TYPES.map((item) => ({ ...item })) },
+                { key: "severity", label: "ความรุนแรง", type: "select", options: ISSUE_SEVERITIES.map((item) => ({ ...item })) },
+              ]}
+              values={{ documentType: current.documentType, severity: current.severity }}
+              onApply={update}
+            />
+            {canCreate && (
+              <Button type="button" size="sm" onClick={() => setCreateSession(Date.now())}>
+                <Plus className="size-4" />
+                แจ้งปัญหา
+              </Button>
+            )}
+          </>
+        }
+        chips={
+          hasFilters ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {current.search && (
+                <FilterChip
+                  label={`ค้นหา: "${current.search}"`}
+                  onRemove={() => {
+                    setSearch("");
+                    update({ search: null });
+                  }}
+                />
+              )}
+              {chips.map((chip) => (
+                <FilterChip key={chip.key} label={chip.label} onRemove={() => update({ [chip.key]: null })} />
+              ))}
+              <Button type="button" variant="ghost" size="sm" onClick={clearAll} className="h-7 gap-1 px-2 text-xs text-fg-muted">
+                <X className="size-3.5" />
+                ล้างตัวกรองทั้งหมด
+              </Button>
+            </div>
+          ) : null
+        }
       >
-        {[{ value: "", label: "ทั้งหมด" }, ...ISSUE_STATUSES].map((tab) => {
-          const active = current.status === tab.value;
-          const count = tab.value
-            ? (summary[tab.value] ?? 0)
-            : ISSUE_STATUSES.reduce((sum, item) => sum + (summary[item.value] ?? 0), 0);
-          const needsAttention = tab.value === "OPEN" && count > 0 && !active;
-          return (
-            <button
-              key={tab.value || "all"}
-              type="button"
-              onClick={() => update({ status: tab.value || null })}
-              aria-pressed={active}
-              className={`-mb-px flex min-h-10 shrink-0 items-center gap-2 border-b-2 px-3 text-sm font-medium transition-colors ${
-                active
-                  ? "border-primary text-primary"
-                  : "border-transparent text-fg-secondary hover:text-fg"
-              }`}
-            >
-              {tab.label}
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${
-                  active
-                    ? "bg-primary-soft text-primary"
-                    : needsAttention
-                      ? "bg-warning-soft text-warning-fg"
-                      : "bg-surface-2 text-fg-secondary"
-                }`}
-              >
-                {count.toLocaleString("th-TH")}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <SearchInput
-            id="issue-search"
-            value={search}
-            onChange={setSearch}
-            placeholder="ค้นหาเลขแจ้งปัญหา เลขเอกสาร หรือหัวข้อ..."
-            srLabel="ค้นหารายการแจ้งปัญหา"
-            className="w-full sm:max-w-md"
-          />
-          <span className="hidden shrink-0 text-xs text-fg-muted sm:inline">
-            พบ {meta.totalItems.toLocaleString("th-TH")} รายการ
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <FilterDropdown
-            label="ประเภทเอกสาร"
-            labelVariant="sr-only"
-            value={current.documentType}
-            onChange={(value) => update({ documentType: value || null })}
-            options={ISSUE_DOCUMENT_TYPES.map((item) => ({ ...item }))}
-            placeholder="ประเภทเอกสาร"
-            className="w-44"
-          />
-          <FilterDropdown
-            label="ความรุนแรง"
-            labelVariant="sr-only"
-            value={current.severity}
-            onChange={(value) => update({ severity: value || null })}
-            options={ISSUE_SEVERITIES.map((item) => ({ ...item }))}
-            placeholder="ความรุนแรง"
-            className="w-40"
-          />
-          {canCreate && (
-            <Button type="button" onClick={() => setCreateSession(Date.now())}>
-              <Plus className="size-4" />
-              แจ้งปัญหา
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {hasFilters && (
-        <div className="flex flex-wrap items-center gap-2">
-          {current.search && (
-            <FilterChip
-              label={`ค้นหา: "${current.search}"`}
-              onRemove={() => {
-                setSearch("");
-                update({ search: null });
-              }}
-            />
-          )}
-          {chips.map((chip) => (
-            <FilterChip
-              key={chip.key}
-              label={chip.label}
-              onRemove={() => update({ [chip.key]: null })}
-            />
-          ))}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={clearAll}
-            className="h-7 gap-1 px-2 text-xs text-fg-muted"
-          >
-            <X className="size-3.5" />
-            ล้างตัวกรองทั้งหมด
-          </Button>
-        </div>
-      )}
+        <SearchInput
+          id="issue-search"
+          value={search}
+          onChange={setSearch}
+          placeholder="ค้นหาเลขแจ้งปัญหา เลขเอกสาร หรือหัวข้อ..."
+          srLabel="ค้นหารายการแจ้งปัญหา"
+          className="w-full sm:w-80"
+        />
+        <DataTableStatusFilter
+          value={current.status}
+          onChange={(value) => update({ status: value || null })}
+          options={ISSUE_STATUSES.map((item) => ({ value: item.value, label: item.label, count: summary[item.value] ?? 0 }))}
+          allCount={ISSUE_STATUSES.reduce((total, item) => total + (summary[item.value] ?? 0), 0)}
+        />
+        <span className="hidden shrink-0 text-xs text-fg-muted sm:inline">
+          พบ {meta.totalItems.toLocaleString("th-TH")} รายการ
+        </span>
+      </DataTableToolbar>
 
       {reports.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border py-16 text-center text-sm text-fg-muted">

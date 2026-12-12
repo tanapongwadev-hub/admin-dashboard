@@ -1,14 +1,15 @@
 "use client";
 
-import { DataTableFooter } from "@/components/ui/data-table";
-import type { FormEvent } from "react";
+import { DataTableFilterDrawer, DataTableFooter, DataTableToolbar } from "@/components/ui/data-table";
+import * as React from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useUrlNavigation } from "@/hooks/use-url-navigation";
-import { FilterX, ScrollText } from "lucide-react";
+import { ScrollText, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { FilterChip } from "@/components/ui/filter-chip";
+import { SearchInput } from "@/components/ui/search-input";
 import {
   Table,
   TableBody,
@@ -51,24 +52,25 @@ export function AuditLogsView({ auditLogs }: { auditLogs: PaginatedAuditLogs }) 
     goTo(`${pathname}${next.size ? `?${next}` : ""}`);
   }
 
-  function applyFilters(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const action = String(form.get("action") ?? "").trim();
-    const userId = String(form.get("userId") ?? "").trim();
+  const [search, setSearch] = React.useState(urlAction);
+
+  function update(patch: Record<string, string | null>) {
     const next = new URLSearchParams(params.toString());
-    if (action) next.set("action", action);
-    else next.delete("action");
-    if (userId) next.set("userId", userId);
-    else next.delete("userId");
+    Object.entries(patch).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)));
     next.delete("page");
     navigate(next);
   }
 
+  React.useEffect(() => {
+    if (search.trim() === urlAction) return;
+    const timeout = setTimeout(() => update({ action: search.trim() || null }), 300);
+    return () => clearTimeout(timeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
+
   function clearFilters() {
-    const next = new URLSearchParams(params.toString());
-    ["action", "userId", "page"].forEach((key) => next.delete(key));
-    navigate(next);
+    setSearch("");
+    update({ action: null, userId: null });
   }
 
   function goToPage(page: number) {
@@ -100,43 +102,46 @@ export function AuditLogsView({ auditLogs }: { auditLogs: PaginatedAuditLogs }) 
         </CardContent>
       </Card>
 
-      <form
-        key={`${urlAction}|${urlUserId}`}
-        onSubmit={applyFilters}
-        className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3 sm:flex-row sm:items-end"
+      <DataTableToolbar
+        borderTop={false}
+        className="px-0 py-0"
+        right={
+          <DataTableFilterDrawer
+            title="ตัวกรองบันทึกการใช้งาน"
+            fields={[{ key: "userId", label: "รหัสผู้ใช้", type: "text", placeholder: "เช่น 42" }]}
+            values={{ userId: urlUserId }}
+            onApply={update}
+          />
+        }
+        chips={
+          hasFilters ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {urlAction && (
+                <FilterChip
+                  label={`Action: ${urlAction}`}
+                  onRemove={() => {
+                    setSearch("");
+                    update({ action: null });
+                  }}
+                />
+              )}
+              {urlUserId && <FilterChip label={`รหัสผู้ใช้: ${urlUserId}`} onRemove={() => update({ userId: null })} />}
+              <Button type="button" variant="ghost" size="sm" onClick={clearFilters} className="h-7 gap-1 px-2 text-xs text-fg-muted">
+                <X className="size-3.5" aria-hidden="true" /> ล้างตัวกรองทั้งหมด
+              </Button>
+            </div>
+          ) : null
+        }
       >
-        <div className="w-full sm:max-w-sm">
-          <label htmlFor="audit-action" className="mb-1 block text-xs font-medium text-fg-muted">
-            Action
-          </label>
-          <Input
+        <SearchInput
           id="audit-action"
-          name="action"
-          defaultValue={urlAction}
+          value={search}
+          onChange={setSearch}
           placeholder="ค้นหา action เช่น AUTH_LOGIN"
-          />
-        </div>
-        <div className="w-full sm:max-w-xs">
-          <label htmlFor="audit-user-id" className="mb-1 block text-xs font-medium text-fg-muted">
-            รหัสผู้ใช้
-          </label>
-          <Input
-            id="audit-user-id"
-            name="userId"
-            defaultValue={urlUserId}
-            placeholder="เช่น 42"
-          />
-        </div>
-        <div className="flex gap-2">
-          <Button type="submit" variant="secondary">กรองรายการ</Button>
-          {hasFilters && (
-            <Button type="button" variant="ghost" onClick={clearFilters} className="gap-1.5">
-              <FilterX className="size-4" />
-              ล้าง
-            </Button>
-          )}
-        </div>
-      </form>
+          srLabel="ค้นหาด้วย Action"
+          className="w-full sm:w-80"
+        />
+      </DataTableToolbar>
 
       {auditLogs.items.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border py-16 text-center">

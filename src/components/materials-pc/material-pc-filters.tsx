@@ -3,7 +3,7 @@
 import * as React from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useUrlNavigation } from "@/hooks/use-url-navigation";
-import { Filter, RotateCcw, X } from "lucide-react";
+import { Filter, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DataTableToolbar } from "@/components/ui/data-table";
 import { SearchInput } from "@/components/ui/search-input";
@@ -40,7 +40,6 @@ export function MaterialPcFilters({
   stockCounts,
   activeStockStatus,
   onStockStatusChange,
-  onResetColumns,
 }: {
   lookups: MaterialLookups;
   canViewStock: boolean;
@@ -52,7 +51,6 @@ export function MaterialPcFilters({
   subFilterSlot?: React.ReactNode;
   viewControl?: React.ReactNode;
   /** Shown only for the table view. */
-  onResetColumns?: () => void;
 }) {
   const { navigate } = useUrlNavigation();
   const pathname = usePathname();
@@ -97,7 +95,6 @@ export function MaterialPcFilters({
   }
 
   const chips = buildMaterialPcChips(filters, lookups);
-  const advancedActiveCount = chips.filter((chip) => chip.key !== "stockStatus").length;
   const hasAnyFilter = chips.length > 0 || !!filters.search;
 
   return (
@@ -109,15 +106,8 @@ export function MaterialPcFilters({
             filters={filters}
             lookups={lookups}
             canViewStock={canViewStock}
-            advancedActiveCount={advancedActiveCount}
             onApply={applyAdvanced}
           />
-          {onResetColumns && (
-            <Button type="button" variant="outline" size="sm" onClick={onResetColumns}>
-              <RotateCcw className="size-3.5" aria-hidden="true" />
-              รีเซ็ตคอลัมน์
-            </Button>
-          )}
         </>
       }
       chips={

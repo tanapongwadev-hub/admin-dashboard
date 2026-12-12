@@ -487,7 +487,7 @@ export function MaterialsDashboardView({
   const toggle = (next: QueueFilter) => setFilter((current) => (current === next ? "all" : next));
 
   return (
-    <div className="@container mx-auto flex w-full max-w-[1120px] flex-col gap-4">
+    <div className="@container flex w-full min-w-0 flex-col gap-4">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <PageTitle>ภาพรวมวัตถุดิบ</PageTitle>

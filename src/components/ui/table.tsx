@@ -1,28 +1,38 @@
 "use client";
 
 import * as React from "react";
-import { GripVertical, RotateCcw } from "lucide-react";
+import { GripVertical } from "lucide-react";
+import { ColumnSettings, useColumnLayout } from "@/components/ui/column-settings";
 import { cn } from "@/lib/utils";
 
 export interface TableProps extends React.HTMLAttributes<HTMLTableElement> {
   containerClassName?: string;
   /**
-   * Lets the user drag columns (or move them with the arrow keys). Headers
-   * without visible text (checkbox, sr-only actions) stay where they are.
-   * Every row needs one cell per header; rows with colSpan are left as is.
+   * Lets the user drag columns (or move them with the arrow keys) and, from
+   * the "คอลัมน์" button, hide them or lock them to the left. Headers without
+   * visible text (checkbox, sr-only actions) stay where they are and always
+   * show. Every row needs one cell per header; in a row with colSpan only a
+   * cell spanning the whole table is adjusted.
    */
   reorderable?: boolean;
 }
 
 interface ColumnOrder {
-  order: number[] | null;
+  /** Number of header cells; rows of another length are left alone */
+  count: number;
+  /** Indexes of the cells to draw, in order */
+  layout: number[];
+  /** How many of the first drawn columns are locked to the left */
+  pinCount: number;
+  /** Header text per cell; empty for columns that cannot be changed */
+  labels: string[];
+  locked: Set<number>;
   dragged: React.RefObject<number | null>;
-  move: (from: number, to: number, count: number) => void;
+  move: (from: number, to: number) => void;
 }
 
 interface HeadSlot {
   index: number;
-  count: number;
   label: string;
   previous: number | null;
   next: number | null;
@@ -58,40 +68,91 @@ function rowCells(children: React.ReactNode, prefix = ""): React.ReactElement<No
   });
 }
 
-const Table = React.forwardRef<HTMLTableElement, TableProps>(
-  ({ className, containerClassName, reorderable = false, ...props }, ref) => {
-    const [order, setOrder] = React.useState<number[] | null>(null);
-    const dragged = React.useRef<number | null>(null);
-
-    const move = React.useCallback((from: number, to: number, count: number) => {
-      if (from === to) return;
-      setOrder((current) => {
-        const base =
-          current && current.length === count ? current : Array.from({ length: count }, (_, i) => i);
-        const target = base.indexOf(to);
-        const next = base.filter((i) => i !== from);
-        next.splice(target, 0, from);
-        return next.every((value, i) => value === i) ? null : next;
-      });
-    }, []);
-
-    const columnOrder = React.useMemo(
-      () => (reorderable ? { order, dragged, move } : null),
-      [reorderable, order, move],
+// The header texts, read from the elements given to <Table>.
+function headerLabels(children: React.ReactNode): string[] {
+  const elements = (node: React.ReactNode) =>
+    React.Children.toArray(node).filter((child): child is React.ReactElement<NodeProps> =>
+      React.isValidElement<NodeProps>(child),
     );
+  const head = elements(children).find((child) => child.type === TableHeader);
+  const row = head && elements(head.props.children).find((child) => child.type === TableRow);
+  if (!row) return [];
+  const seen = new Map<string, number>();
+  return rowCells(row.props.children).map((cell) => {
+    const text = headerText(cell).trim();
+    if (!text || /^(การจัดการ|การทำงาน|ตัวเลือก)$/.test(text)) return "";
+    const times = (seen.get(text) ?? 0) + 1;
+    seen.set(text, times);
+    return times > 1 ? `${text} (${times})` : text;
+  });
+}
+
+const Table = React.forwardRef<HTMLTableElement, TableProps>(
+  ({ className, containerClassName, reorderable = false, children, ...props }, ref) => {
+    const labels = reorderable ? headerLabels(children) : [];
+    const names = labels.filter(Boolean);
+    const [choice, setChoice] = useColumnLayout(names.join("|"));
+    const dragged = React.useRef<number | null>(null);
+    const tableRef = React.useRef<HTMLTableElement | null>(null);
+    React.useImperativeHandle(ref, () => tableRef.current as HTMLTableElement);
+
+    // Saved order first; columns added since keep their place among the rest.
+    const rank = (name: string) => {
+      const at = choice.order.indexOf(name);
+      return at < 0 ? choice.order.length + names.indexOf(name) : at;
+    };
+    const ordered = [...names].sort((a, b) => rank(a) - rank(b));
+    let next = 0;
+    const all = labels.map((label, i) => (label ? labels.indexOf(ordered[next++]) : i));
+    const firstNamed = labels.findIndex(Boolean);
+    const pinned = all.filter((i) => labels[i] && choice.pinned.includes(labels[i]) && !choice.hidden.includes(labels[i]));
+    // A checkbox column before the first named one stays beside the locked ones.
+    const leading = pinned.length ? all.filter((i) => i < firstNamed) : [];
+    const front = [...leading, ...pinned];
+    const layout = [...front, ...all.filter((i) => !front.includes(i))].filter(
+      (i) => !labels[i] || !choice.hidden.includes(labels[i]),
+    );
+    const pinCount = front.length;
+
+    function move(from: number, to: number) {
+      if (from === to) return;
+      const target = ordered.indexOf(labels[to]);
+      const moved = ordered.filter((name) => name !== labels[from]);
+      moved.splice(target, 0, labels[from]);
+      setChoice({ ...choice, order: moved });
+    }
+
+    const columns: ColumnOrder | null = labels.length
+      ? { count: labels.length, layout, pinCount, labels, locked: new Set(pinned), dragged, move }
+      : null;
+
+    // Each locked column starts where the ones before it end.
+    React.useLayoutEffect(() => {
+      const table = tableRef.current;
+      if (!table || !pinCount) return;
+      const measure = () => {
+        const heads = Array.from(table.tHead?.rows[0]?.cells ?? []).slice(0, pinCount);
+        const total = heads.reduce((sum, cell) => sum + cell.offsetWidth, 0);
+        // On a narrow screen locked columns would cover the rest, so they scroll.
+        const fits = total <= (table.parentElement?.clientWidth ?? 0) * 0.7;
+        let left = 0;
+        heads.forEach((cell, i) => {
+          table.style.setProperty(`--pin-${i}`, fits ? `${left}px` : "auto");
+          left += cell.offsetWidth;
+        });
+      };
+      measure();
+      const observer = new ResizeObserver(measure);
+      observer.observe(table);
+      if (table.parentElement) observer.observe(table.parentElement);
+      return () => observer.disconnect();
+    });
 
     return (
-      <ColumnOrderContext.Provider value={columnOrder}>
-        {reorderable && order && (
+      <ColumnOrderContext.Provider value={columns}>
+        {names.length > 1 && (
           <div className="flex justify-end px-3 py-1">
-            <button
-              type="button"
-              onClick={() => setOrder(null)}
-              className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium text-fg-secondary hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
-            >
-              <RotateCcw className="size-3.5" aria-hidden="true" />
-              รีเซ็ตคอลัมน์
-            </button>
+            <ColumnSettings columns={ordered} layout={choice} onChange={setChoice} />
           </div>
         )}
         <div
@@ -105,11 +166,16 @@ const Table = React.forwardRef<HTMLTableElement, TableProps>(
           )}
         >
           <table
-            ref={ref}
+            ref={tableRef}
             data-slot="table"
-            className={cn("w-full caption-bottom text-sm", className)}
+            className={cn(
+              "w-full caption-bottom text-sm [&_td[data-pin]]:bg-surface [&_th[data-pin]]:bg-surface [&_tr:hover>td[data-pin]]:bg-surface-2 [&_tr[data-state=selected]>td[data-pin]]:bg-primary-soft [&_tfoot_td[data-pin]]:bg-surface-2 [&_[data-pin=edge]]:shadow-[inset_-2px_0_0_var(--border-strong)]",
+              className,
+            )}
             {...props}
-          />
+          >
+            {children}
+          </table>
         </div>
       </ColumnOrderContext.Provider>
     );
@@ -167,27 +233,23 @@ const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTML
     if (columns) {
       let cells: React.ReactElement<NodeProps>[] = rowCells(children);
       const spans = cells.some((cell) => (cell.props.colSpan ?? 1) > 1 || (cell.props.rowSpan ?? 1) > 1);
-      if (!spans) {
+      if (spans) {
+        // A message or group row keeps covering the whole table.
+        content = cells.map((cell) =>
+          cell.props.colSpan === columns.count ? React.cloneElement(cell, { colSpan: columns.layout.length }) : cell,
+        );
+      } else if (cells.length === columns.count) {
         if (inHeader) {
-          const labels = cells.map((cell) => {
-            const text = headerText(cell).trim();
-            return /^(การจัดการ|การทำงาน|ตัวเลือก)$/.test(text) ? "" : text;
-          });
-          const movable = labels.flatMap((label, i) => (label ? [i] : []));
-          const shown = columns.order?.length === cells.length ? columns.order : cells.map((_, i) => i);
-          const visible = shown.filter((i) => movable.includes(i));
+          const visible = columns.layout.filter((i) => columns.labels[i]);
           cells = cells.map((cell, i) => {
             const at = visible.indexOf(i);
+            // A column only swaps with its own kind: locked or scrolling.
+            const neighbour = (other: number | undefined) =>
+              other !== undefined && columns.locked.has(other) === columns.locked.has(i) ? other : null;
             const slot: HeadSlot | null =
               at < 0
                 ? null
-                : {
-                    index: i,
-                    count: cells.length,
-                    label: labels[i],
-                    previous: visible[at - 1] ?? null,
-                    next: visible[at + 1] ?? null,
-                  };
+                : { index: i, label: columns.labels[i], previous: neighbour(visible[at - 1]), next: neighbour(visible[at + 1]) };
             return (
               <HeadSlotContext.Provider key={cell.key} value={slot}>
                 {cell}
@@ -195,7 +257,24 @@ const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTML
             );
           });
         }
-        content = columns.order?.length === cells.length ? columns.order.map((i) => cells[i]) : cells;
+        content = columns.layout.map((i, position) => {
+          const cell = cells[i];
+          if (position >= columns.pinCount) return cell;
+          // In the header the cell sits inside its provider, so style the cell itself.
+          const target = (inHeader && React.isValidElement<NodeProps>(cell) && cell.type === HeadSlotContext.Provider
+            ? cell.props.children
+            : cell) as React.ReactElement<React.HTMLAttributes<HTMLElement>>;
+          const locked = React.cloneElement(target, {
+            "data-pin": position === columns.pinCount - 1 ? "edge" : "",
+            style: {
+              ...target.props.style,
+              position: "sticky",
+              left: `var(--pin-${position}, auto)`,
+              zIndex: inHeader ? 11 : 5,
+            },
+          } as React.HTMLAttributes<HTMLElement>);
+          return target === cell ? locked : React.cloneElement(cell, undefined, locked);
+        });
       }
     }
 
@@ -233,7 +312,7 @@ const TableHead = React.forwardRef<HTMLTableCellElement, TableHeadProps>(
       if (target === null) return;
       event.preventDefault();
       const button = event.currentTarget;
-      columns.move(slot.index, target, slot.count);
+      columns.move(slot.index, target);
       requestAnimationFrame(() => button.focus());
     };
 
@@ -249,7 +328,7 @@ const TableHead = React.forwardRef<HTMLTableCellElement, TableHeadProps>(
           onDrop?.(event);
           if (!slot || !columns || columns.dragged.current === null) return;
           event.preventDefault();
-          columns.move(columns.dragged.current, slot.index, slot.count);
+          columns.move(columns.dragged.current, slot.index);
         }}
         className={cn(
           "h-11 whitespace-nowrap px-3 first:pl-4 last:pr-4 text-left align-middle text-xs font-medium text-fg-secondary [&:has([role=checkbox])]:pr-0",

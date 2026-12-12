@@ -1,18 +1,15 @@
 "use client";
 
-import { DataTableFooter } from "@/components/ui/data-table";
+import { DataTableFilterDrawer, DataTableFooter, DataTableStatusFilter, DataTableToolbar } from "@/components/ui/data-table";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useUrlNavigation } from "@/hooks/use-url-navigation";
-import { Download, PackageSearch } from "lucide-react";
+import { Download, PackageSearch, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FilterChip } from "@/components/ui/filter-chip";
-import { FilterDropdown } from "@/components/ui/filter-dropdown";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { SearchInput } from "@/components/ui/search-input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ProductLotReport, ProductLotRow } from "@/lib/api/production-lots";
@@ -111,43 +108,66 @@ export function ProductLotReportView({
         <Kpi label="ขายแล้ว (ชิ้น)" value={summary.soldQty === null ? "—" : fmt(summary.soldQty)} />
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <SearchInput id="product-lot-search" srLabel="ค้นหา Lot สินค้า" placeholder="ค้นหา Lot / สินค้า / ใบสั่งผลิต" value={search} onChange={setSearch} className="w-full sm:w-72" />
+      <DataTableToolbar
+        borderTop={false}
+        className="px-0 py-0"
+        right={
+          <>
+            <DataTableFilterDrawer
+              title="ตัวกรอง Lot สินค้า"
+              fields={[
+                { key: "dateFrom", label: "ผลิตตั้งแต่", type: "date", maxKey: "dateTo" },
+                { key: "dateTo", label: "ผลิตถึง", type: "date", minKey: "dateFrom" },
+              ]}
+              values={{ dateFrom: filters.dateFrom, dateTo: filters.dateTo }}
+              onApply={(next) => push({ dateFrom: next.dateFrom ?? "", dateTo: next.dateTo ?? "" })}
+            />
+            <Button variant="outline" size="sm" onClick={exportCsv} disabled={items.length === 0}>
+              <Download className="size-4" /> CSV
+            </Button>
+          </>
+        }
+        chips={
+          chips.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {chips.map((c) => (
+                <FilterChip
+                  key={c.key}
+                  label={c.label}
+                  onRemove={() => {
+                    if (c.key === "search") setSearch("");
+                    push(c.clear);
+                  }}
+                />
+              ))}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 gap-1 px-2 text-xs text-fg-muted"
+                onClick={() => {
+                  setSearch("");
+                  push({ search: "", soldStatus: "", dateFrom: "", dateTo: "" });
+                }}
+              >
+                <X className="size-3.5" aria-hidden="true" /> ล้างตัวกรองทั้งหมด
+              </Button>
+            </div>
+          ) : null
+        }
+      >
+        <SearchInput id="product-lot-search" srLabel="ค้นหา Lot สินค้า" placeholder="ค้นหา Lot / สินค้า / ใบสั่งผลิต" value={search} onChange={setSearch} className="w-full sm:w-80" />
         {access.sales && (
-          <FilterDropdown
+          <DataTableStatusFilter
             label="สถานะการขาย"
-            labelVariant="sr-only"
+            allLabel="ทุกสถานะการขาย"
             value={filters.soldStatus}
             onChange={(v) => push({ soldStatus: v })}
             options={Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }))}
-            allLabel="ทุกสถานะการขาย"
-            className="w-44"
           />
         )}
-        <Label className="flex items-center gap-1.5 text-xs font-normal text-fg-muted">
-          ผลิตตั้งแต่
-          <Input type="date" value={filters.dateFrom} max={filters.dateTo || undefined} onChange={(e) => push({ dateFrom: e.target.value })} className="w-auto px-2" />
-        </Label>
-        <Label className="flex items-center gap-1.5 text-xs font-normal text-fg-muted">
-          ถึง
-          <Input type="date" value={filters.dateTo} min={filters.dateFrom || undefined} onChange={(e) => push({ dateTo: e.target.value })} className="w-auto px-2" />
-        </Label>
-        <span className="ml-auto text-sm text-fg-muted">พบ {fmt(meta.totalItems)} รายการ</span>
-        <Button variant="outline" size="sm" onClick={exportCsv} disabled={items.length === 0}>
-          <Download className="size-4" /> CSV
-        </Button>
-      </div>
-
-      {chips.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          {chips.map((c) => (
-            <FilterChip key={c.key} label={c.label} onRemove={() => push(c.clear)} />
-          ))}
-          <Button type="button" variant="link" className="text-xs" onClick={() => push({ search: "", soldStatus: "", dateFrom: "", dateTo: "" })}>
-            ล้างตัวกรองทั้งหมด
-          </Button>
-        </div>
-      )}
+        <span className="text-xs text-fg-muted">พบ {fmt(meta.totalItems)} รายการ</span>
+      </DataTableToolbar>
 
       {items.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-md border border-dashed border-border py-16 text-center">

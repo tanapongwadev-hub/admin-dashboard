@@ -22,7 +22,6 @@ import { ViewToggle } from "@/components/ui/view-toggle";
 import { useViewMode } from "@/hooks/use-view-mode";
 import { MaterialPcFilters } from "@/components/materials-pc/material-pc-filters";
 import {
-  DEFAULT_MATERIAL_COLUMNS,
   MaterialPcTable,
 } from "@/components/materials-pc/material-pc-table";
 import { MaterialPcFormDialog } from "@/components/materials-pc/material-pc-form-dialog";
@@ -215,7 +214,6 @@ export function MaterialPcClient({
   }
 
   const [view, setView] = useViewMode("materials-pc-v2", "table", "card");
-  const [columnOrder, setColumnOrder] = React.useState(DEFAULT_MATERIAL_COLUMNS);
   const [formTarget, setFormTarget] = React.useState<Material | null | undefined>(
     initialEditMaterial ?? undefined,
   );
@@ -440,9 +438,6 @@ export function MaterialPcClient({
           stockCounts={stockCounts}
           activeStockStatus={viewParams.stockStatus}
           onStockStatusChange={(status) => setViewParams({ stockStatus: status, page: null })}
-          onResetColumns={
-            activeView === "table" ? () => setColumnOrder(DEFAULT_MATERIAL_COLUMNS) : undefined
-          }
           viewControl={
             <ViewToggle
               value={activeView}
@@ -458,8 +453,6 @@ export function MaterialPcClient({
           mode={activeTab}
           flowById={flowById}
           groupRelated={false}
-          columnOrder={columnOrder}
-          onColumnOrderChange={setColumnOrder}
           footerNote={
             stockCounts
               ? `${(stockCounts.OUT_OF_STOCK + stockCounts.LOW_STOCK).toLocaleString("th-TH")} รายการต้องดูแล · หมดสต็อก ${stockCounts.OUT_OF_STOCK.toLocaleString("th-TH")} รายการ`

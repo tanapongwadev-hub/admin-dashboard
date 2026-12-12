@@ -98,7 +98,9 @@ export default async function MaterialsDashboardPage({
       materialTotal={inventorySummary?.total ?? materialList?.meta.totalItems ?? 0}
       outOfStockMaterials={inventoryPages?.[0].items ?? []}
       lowStockMaterials={inventoryPages?.[1].items ?? []}
-      recentReceivings={receivingList?.items ?? []}
+      // The view is a client component and never reads boxes. Each box carries its
+      // QR image as a data URL, so leave them out of what is sent to the browser.
+      recentReceivings={(receivingList?.items ?? []).map((receiving) => ({ ...receiving, packages: [] }))}
       receivingTotal={receivingList?.meta.totalItems ?? null}
       overview={overview}
       today={today}

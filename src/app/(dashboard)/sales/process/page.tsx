@@ -6,8 +6,8 @@ import { ConfirmSaleButton } from "@/components/sales/confirm-sale-button";
 import { SalesAccessDenied } from "@/components/sales/sales-access-denied";
 import { SalesJobOrderStatusBadge } from "@/components/sales/sales-badges";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { PageTitle } from "@/components/ui/page-title";
+import { DataTableFooter, DataTableSearchToolbar } from "@/components/ui/data-table";
 import {
   Table,
   TableBody,
@@ -239,37 +239,25 @@ export default async function SalesProcessPage({
         )}
       </nav>
 
-      <form className="flex gap-2" action={BASE}>
-        <input type="hidden" name="tab" value={tab} />
-        <Input
-          name="search"
-          defaultValue={search}
-          placeholder={tab === "ready" ? "ค้นหาเลขออเดอร์ / ลูกค้า" : "ค้นหาเลขใบจัดงาน / ออเดอร์ / ลูกค้า"}
-          aria-label="ค้นหา"
-          className="w-full max-w-sm"
-        />
-        <Button type="submit">ค้นหา</Button>
-      </form>
+      <DataTableSearchToolbar
+        key={tab}
+        id="sales-search"
+        srLabel="ค้นหา"
+        placeholder={tab === "ready" ? "ค้นหาเลขออเดอร์ / ลูกค้า" : "ค้นหาเลขใบจัดงาน / ออเดอร์ / ลูกค้า"}
+      />
 
       {body}
 
-      <div className="flex items-center justify-between text-sm text-fg-muted">
-        <span>
-          หน้า {page} จาก {Math.max(meta.totalPages, 1)} · ทั้งหมด {meta.totalItems} รายการ
-        </span>
-        <div className="flex gap-2">
-          {page > 1 && (
-            <Link className="rounded-md border border-border px-3 py-1.5" href={href({ page: page - 1 })}>
-              ก่อนหน้า
-            </Link>
-          )}
-          {page < meta.totalPages && (
-            <Link className="rounded-md border border-border px-3 py-1.5" href={href({ page: page + 1 })}>
-              ถัดไป
-            </Link>
-          )}
-        </div>
-      </div>
+      <DataTableFooter
+        page={page}
+        totalPages={meta.totalPages}
+        totalItems={meta.totalItems}
+        itemLabel="รายการ"
+        prevHref={page > 1 ? href({ page: page - 1 }) : null}
+        nextHref={page < meta.totalPages ? href({ page: page + 1 }) : null}
+        className="rounded-lg border border-border"
+        borderTop={false}
+      />
     </div>
   );
 }

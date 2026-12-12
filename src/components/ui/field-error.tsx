@@ -1,3 +1,4 @@
+import { CircleAlert } from "lucide-react";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -8,14 +9,21 @@ export function FieldError({
   id,
   message,
   className,
+  icon = false,
 }: {
   id?: string;
   message?: string | null;
   className?: string;
+  icon?: boolean;
 }) {
   if (!message) return null;
   return (
-    <span id={id} role="alert" className={cn("block text-xs text-danger", className)}>
+    <span
+      id={id}
+      role="alert"
+      className={cn(icon ? "flex items-center gap-1" : "block", "text-xs text-danger", className)}
+    >
+      {icon && <CircleAlert className="size-3.5 shrink-0" aria-hidden="true" />}
       {message}
     </span>
   );

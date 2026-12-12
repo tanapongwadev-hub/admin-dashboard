@@ -6,9 +6,7 @@ import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FilterChip } from "@/components/ui/filter-chip";
-import { FilterDropdown } from "@/components/ui/filter-dropdown";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { DataTableFilterDrawer, DataTableStatusFilter, DataTableToolbar } from "@/components/ui/data-table";
 import { SearchInput } from "@/components/ui/search-input";
 import {
   buildMaterialJobOrdersChips,
@@ -73,95 +71,80 @@ export function MaterialJobOrderFilters({ totalItems }: { totalItems: number }) 
   const hasFilters = filters.search || chips.length > 0;
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <SearchInput
-            id="job-order-search"
-            value={search}
-            onChange={setSearch}
-            placeholder="ค้นหาเลขใบจัดงาน เลขแผน หรือรหัสสินค้า/วัสดุ..."
-            srLabel="ค้นหาใบจัดงาน"
-            className="w-full sm:max-w-md"
-          />
-          <span className="hidden shrink-0 text-xs text-fg-muted sm:inline">
-            พบ {totalItems.toLocaleString("th-TH")} รายการ
-          </span>
-        </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <FilterDropdown label="ประเภทใบจัดงาน" value={filters.kind} onChange={(value) => update({ kind: value || null })} options={[{ value: "PLAN", label: "ใบจัดงานแผน" }, { value: "REPLACEMENT", label: "เบิกทดแทน" }]} placeholder="ประเภทใบจัดงาน" className="w-44" />
-          <FilterDropdown
-            label="สถานะ"
-            value={filters.status === "all" ? "" : filters.status}
-            onChange={(value) => update({ status: value || null })}
-            options={STATUS_OPTIONS}
-            placeholder="สถานะ"
-            className="w-44"
-          />
-          <div className="flex flex-wrap items-end gap-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="jo-approved-from" className="block text-xs font-medium text-fg-secondary">
-                อนุมัติตั้งแต่
-              </Label>
-              <Input
-                id="jo-approved-from"
-                type="date"
-                value={filters.approvedDateFrom}
-                max={filters.approvedDateTo || undefined}
-                onChange={(e) => update({ approvedDateFrom: e.target.value || null })}
-                className="w-auto max-w-full px-2"
+    <DataTableToolbar
+      borderTop={false}
+      className="px-0 py-0"
+      right={
+        <DataTableFilterDrawer
+          title="ตัวกรองใบจัดงาน"
+          fields={[
+            {
+              key: "kind",
+              label: "ประเภทใบจัดงาน",
+              type: "select",
+              options: [
+                { value: "PLAN", label: "ใบจัดงานแผน" },
+                { value: "REPLACEMENT", label: "เบิกทดแทน" },
+              ],
+            },
+            { key: "approvedDateFrom", label: "อนุมัติตั้งแต่", type: "date", maxKey: "approvedDateTo" },
+            { key: "approvedDateTo", label: "อนุมัติถึง", type: "date", minKey: "approvedDateFrom" },
+          ]}
+          values={{
+            kind: filters.kind,
+            approvedDateFrom: filters.approvedDateFrom,
+            approvedDateTo: filters.approvedDateTo,
+          }}
+          onApply={update}
+        />
+      }
+      chips={
+        hasFilters ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {filters.search && (
+              <FilterChip
+                label={`ค้นหา: "${filters.search}"`}
+                onRemove={() => {
+                  setSearch("");
+                  update({ search: null });
+                }}
               />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="jo-approved-to" className="block text-xs font-medium text-fg-secondary">
-                อนุมัติถึง
-              </Label>
-              <Input
-                id="jo-approved-to"
-                type="date"
-                value={filters.approvedDateTo}
-                min={filters.approvedDateFrom || undefined}
-                onChange={(e) => update({ approvedDateTo: e.target.value || null })}
-                className="w-auto max-w-full px-2"
+            )}
+            {chips.map((chip) => (
+              <FilterChip
+                key={chip.key}
+                label={chip.label}
+                onRemove={() =>
+                  chip.key === "approvedDateFrom"
+                    ? update({ approvedDateFrom: null, approvedDateTo: null })
+                    : update({ [chip.key]: null })
+                }
               />
-            </div>
+            ))}
+            <Button type="button" variant="ghost" size="sm" onClick={clearAll} className="h-7 gap-1 px-2 text-xs text-fg-muted">
+              <X className="size-3.5" />
+              ล้างตัวกรองทั้งหมด
+            </Button>
           </div>
-        </div>
-      </div>
-      {hasFilters && (
-        <div className="flex flex-wrap items-center gap-2">
-          {filters.search && (
-            <FilterChip
-              label={`ค้นหา: "${filters.search}"`}
-              onRemove={() => {
-                setSearch("");
-                update({ search: null });
-              }}
-            />
-          )}
-          {chips.map((chip) => (
-            <FilterChip
-              key={chip.key}
-              label={chip.label}
-              onRemove={() =>
-                chip.key === "approvedDateFrom"
-                  ? update({ approvedDateFrom: null, approvedDateTo: null })
-                  : update({ [chip.key]: null })
-              }
-            />
-          ))}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={clearAll}
-            className="h-7 gap-1 px-2 text-xs text-fg-muted"
-          >
-            <X className="size-3.5" />
-            ล้างตัวกรองทั้งหมด
-          </Button>
-        </div>
-      )}
-    </div>
+        ) : null
+      }
+    >
+      <SearchInput
+        id="job-order-search"
+        value={search}
+        onChange={setSearch}
+        placeholder="ค้นหาเลขใบจัดงาน เลขแผน หรือรหัสสินค้า/วัสดุ..."
+        srLabel="ค้นหาใบจัดงาน"
+        className="w-full sm:w-80"
+      />
+      <DataTableStatusFilter
+        value={filters.status === "all" ? "" : filters.status}
+        onChange={(value) => update({ status: value || null })}
+        options={STATUS_OPTIONS}
+      />
+      <span className="hidden shrink-0 text-xs text-fg-muted sm:inline">
+        พบ {totalItems.toLocaleString("th-TH")} รายการ
+      </span>
+    </DataTableToolbar>
   );
 }

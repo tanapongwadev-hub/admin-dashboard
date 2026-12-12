@@ -9,6 +9,7 @@ import {
   cancelMaterialsReceiving,
   deleteMaterialsReceiving,
   getSuppliersByMaterial,
+  getMaterialReceiving,
   type MaterialReceiving,
   type MaterialReceivingLookup,
   type CreateMaterialsReceivingPayload,
@@ -135,6 +136,18 @@ export async function performDeleteMaterialsReceiving(
   }
 }
 
+export async function performGetMaterialsReceiving(
+  accessToken: string,
+  id: string
+): Promise<MaterialsReceivingActionResult> {
+  try {
+    const receiving = await getMaterialReceiving(accessToken, id);
+    return { status: "success", receiving };
+  } catch (err) {
+    return errorResult(err);
+  }
+}
+
 export async function performGetSuppliersByMaterial(
   accessToken: string,
   materialId: string
@@ -182,6 +195,12 @@ export async function deleteMaterialsReceivingAction(id: string): Promise<Materi
   const accessToken = await requireAccessToken();
   if (!accessToken) redirectMissingSession();
   return performDeleteMaterialsReceiving(accessToken, id);
+}
+
+export async function getMaterialsReceivingAction(id: string): Promise<MaterialsReceivingActionResult> {
+  const accessToken = await requireAccessToken();
+  if (!accessToken) redirectMissingSession();
+  return performGetMaterialsReceiving(accessToken, id);
 }
 
 export async function getSuppliersByMaterialAction(
