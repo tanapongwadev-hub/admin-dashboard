@@ -95,6 +95,8 @@ export default async function MaterialsDashboardPage({
     ? [...inventoryPages[0].items, ...inventoryPages[1].items].slice(0, 6)
     : [];
 
+  const initialTab = params.tab === "analytics" || Boolean(params.from || params.to) ? "analytics" : "overview";
+
   return (
     <MaterialsDashboardView
       inventorySummary={inventorySummary}
@@ -104,9 +106,11 @@ export default async function MaterialsDashboardPage({
       receivingTotal={receivingList?.meta.totalItems ?? null}
       overview={overview}
       today={today}
+      initialTab={initialTab}
       canViewMaterials={canViewMaterials}
       canViewStock={canViewStock}
       canViewReceiving={canViewReceiving}
+      canViewDisbursement={canViewDisbursement}
       canCreateReceiving={canViewReceiving && (session.user.isSuperAdmin || session.permissions.includes("MATERIALS_RECEIVING_CREATE"))}
     />
   );

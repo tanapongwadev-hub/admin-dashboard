@@ -107,7 +107,12 @@ function IssueReportPicker({
 }
 
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Bangkok",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 }
 
 // Unique even when Fast Refresh resets the module counter but keeps component state.
@@ -294,7 +299,9 @@ export function MaterialsDisbursementFormDialog({
         onOpenChange(false);
       } else {
         // Saved as a draft but the FIFO cut failed (e.g. not enough stock).
-        toast.error(`บันทึกเป็นร่างแล้ว แต่ตัดสต็อกไม่สำเร็จ: ${confirmed.message}`);
+        toast.error(`บันทึกเป็นร่าง (${result.disbursement.disbursementNo}) แล้ว แต่ตัดสต็อกไม่สำเร็จ`, {
+          description: confirmed.message,
+        });
         onOpenChange(false);
       }
       return;
@@ -590,6 +597,15 @@ export function MaterialsDisbursementFormDialog({
             </div>
           </div>
         </div>
+
+        {anyOverAvailable && (
+          <div className="border-t border-border bg-danger-soft/70 px-6 py-2.5 md:hidden" role="alert">
+            <p className="flex items-start gap-2 text-xs font-medium text-danger-fg">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              มีรายการที่จำนวนเกินคงเหลือ — ตรวจสอบจำนวนก่อนกดบันทึกและตัดสต็อก
+            </p>
+          </div>
+        )}
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

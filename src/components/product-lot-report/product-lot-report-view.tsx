@@ -1,5 +1,6 @@
 "use client";
 
+import { DataTableFooter } from "@/components/ui/data-table";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -10,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { FilterChip } from "@/components/ui/filter-chip";
 import { FilterDropdown } from "@/components/ui/filter-dropdown";
 import { SearchInput } from "@/components/ui/search-input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ProductLotReport, ProductLotRow } from "@/lib/api/production-lots";
 import { formatThaiDate } from "@/lib/production-day";
@@ -215,31 +215,18 @@ export function ProductLotReportView({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-fg-muted">
-        <span>
-          หน้า {meta.page} จาก {meta.totalPages} · ทั้งหมด {fmt(meta.totalItems)} รายการ
-        </span>
-        <div className="flex items-center gap-2">
-          <Select value={String(limit)} onValueChange={(v) => push({ limit: v })}>
-            <SelectTrigger className="h-8 w-28">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {pageSizes.map((s) => (
-                <SelectItem key={s} value={String(s)}>
-                  {s} / หน้า
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button variant="outline" size="sm" disabled={meta.page <= 1} onClick={() => push({ page: String(meta.page - 1) })}>
-            ก่อนหน้า
-          </Button>
-          <Button variant="outline" size="sm" disabled={meta.page >= meta.totalPages} onClick={() => push({ page: String(meta.page + 1) })}>
-            ถัดไป
-          </Button>
-        </div>
-      </div>
+      <DataTableFooter
+        page={meta.page}
+        totalPages={meta.totalPages}
+        totalItems={meta.totalItems}
+        itemLabel="รายการ"
+        pageSize={limit}
+        pageSizeOptions={pageSizes}
+        onPageSizeChange={(v) => push({ limit: v })}
+        onPageChange={(next) => push({ page: String(next) })}
+        className="rounded-lg border border-border"
+        borderTop={false}
+      />
     </>
   );
 }

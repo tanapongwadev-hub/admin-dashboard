@@ -20,6 +20,8 @@ export interface RowAction {
   // (view, edit, mark as shipped, enable/restore) even when it flips a
   // disabled row back on, since re-enabling isn't destructive.
   variant?: "default" | "danger";
+  /** Optional logical group key; renders a separator whenever adjacent normal actions change group. */
+  group?: string;
 }
 
 // Shared row-actions trigger for data tables and cards: one Meatballs
@@ -54,12 +56,19 @@ export function RowActionsMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {normalActions.map((action) => (
-          <DropdownMenuItem key={action.label} onSelect={action.onSelect}>
-            {action.icon && <action.icon className="h-4 w-4" />}
-            {action.label}
-          </DropdownMenuItem>
-        ))}
+        {normalActions.map((action, index) => {
+          const prevGroup = index > 0 ? normalActions[index - 1].group : undefined;
+          const showGroupDivider = index > 0 && action.group && prevGroup && action.group !== prevGroup;
+          return (
+            <React.Fragment key={action.label}>
+              {showGroupDivider && <DropdownMenuSeparator />}
+              <DropdownMenuItem onSelect={action.onSelect}>
+                {action.icon && <action.icon className="h-4 w-4" />}
+                {action.label}
+              </DropdownMenuItem>
+            </React.Fragment>
+          );
+        })}
         {normalActions.length > 0 && dangerActions.length > 0 && <DropdownMenuSeparator />}
         {dangerActions.map((action) => (
           <DropdownMenuItem key={action.label} destructive onSelect={action.onSelect}>

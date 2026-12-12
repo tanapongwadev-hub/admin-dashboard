@@ -43,9 +43,9 @@ export default async function MaterialsPcPage({
     return (
       <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border py-24 text-center">
         <ShieldAlert className="h-8 w-8 text-fg-muted" />
-        <p className="text-lg font-semibold text-fg">คุณไม่มีสิทธิ์เข้าถึงหน้าวัสดุ</p>
+        <p className="text-lg font-semibold text-fg">คุณไม่มีสิทธิ์เข้าถึงหน้าทะเบียนวัสดุ</p>
         <p className="max-w-sm text-sm text-fg-muted">
-          การดูวัสดุต้องมีสิทธิ์ Material View กรุณาติดต่อผู้ดูแลระบบเพื่อขอสิทธิ์เข้าถึง
+          กรุณาติดต่อผู้ดูแลระบบเพื่อขอสิทธิ์เข้าดูข้อมูลทะเบียนวัสดุของแผนกคุณ
         </p>
       </div>
     );
@@ -158,6 +158,7 @@ export default async function MaterialsPcPage({
   // (lib/material-catalog-view.ts), so switching them needs no server request.
   const canEdit = session.user.isSuperAdmin || session.permissions.includes("MATERIAL_CREATE") || session.permissions.includes("MATERIAL_UPDATE");
   const canDelete = session.user.isSuperAdmin || session.permissions.includes("MATERIAL_DELETE");
+  const canViewProcessing = session.user.isSuperAdmin || session.permissions.includes("MATERIAL_PROCESSING_VIEW");
   // ?edit=<id> (e.g. from Material Receiving when a Material has no supplier)
   // opens that Material's edit dialog once.
   const initialEditMaterial = canEdit && params.edit ? matches.find((material) => material.id === params.edit) ?? null : null;
@@ -172,6 +173,7 @@ export default async function MaterialsPcPage({
         stockByMaterialId={stockByMaterialId}
         canViewStock={canViewStock}
         canViewBom={canViewBom}
+        canViewProcessing={canViewProcessing}
         bomMaterialIds={bomMaterialIds}
         processedOutputIds={processedOutputIds}
         canPrintQr={canViewReceiving}

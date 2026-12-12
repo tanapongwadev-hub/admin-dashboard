@@ -4,10 +4,11 @@ import { useState } from "react";
 import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useUrlNavigation } from "@/hooks/use-url-navigation";
-import { ChevronLeft, ChevronRight, Eye, CheckCircle2, Ban, Trash2, ImageOff, Printer, Scissors } from "lucide-react";
+import { Eye, CheckCircle2, Ban, Trash2, ImageOff, Printer, Scissors } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
+import { DataTableFooter } from "@/components/ui/data-table";
 import { RowActionsMenu, type RowAction } from "@/components/ui/row-actions-menu";
 import type { ViewMode } from "@/hooks/use-view-mode";
 import type { MaterialReceiving, MaterialReceivingStatus } from "@/lib/api/materials-receiving";
@@ -552,31 +553,15 @@ export function MaterialsReceivingTable({
         onProcess={onProcess}
       />
 
-      <div className="flex flex-col gap-2 text-sm text-fg-muted sm:flex-row sm:items-center sm:justify-between">
-        <p>
-          หน้า {page} จาก {Math.max(1, totalPages)} · ทั้งหมด {totalItems} รายการ
-        </p>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label="หน้าก่อนหน้า"
-            disabled={page <= 1}
-            onClick={() => goToPage(page - 1)}
-          >
-            <ChevronLeft className="h-3.5 w-3.5" /> <span className="hidden sm:inline">ก่อนหน้า</span>
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label="หน้าถัดไป"
-            disabled={page >= totalPages}
-            onClick={() => goToPage(page + 1)}
-          >
-            <span className="hidden sm:inline">ถัดไป</span> <ChevronRight className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      </div>
+      <DataTableFooter
+        page={page}
+        totalPages={totalPages}
+        totalItems={totalItems}
+        itemLabel="รายการ"
+        onPageChange={goToPage}
+        className="rounded-lg border border-border"
+        borderTop={false}
+      />
     </div>
   );
 }

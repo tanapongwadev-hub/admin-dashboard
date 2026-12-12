@@ -1,9 +1,10 @@
 "use client";
 
+import { DataTableFooter } from "@/components/ui/data-table";
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useUrlNavigation } from "@/hooks/use-url-navigation";
-import { ChevronLeft, ChevronRight, FileSpreadsheet, Plus } from "lucide-react";
+import { FileSpreadsheet, Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
   approveProductionPlanAction,
@@ -215,34 +216,15 @@ export function ProductionPlanClient({
         }}
       />
       {plans.length > 0 && (
-        <div className="flex flex-col gap-2 text-sm text-fg-muted sm:flex-row sm:items-center sm:justify-between">
-          <p>
-            หน้า {meta.page} จาก {Math.max(1, meta.totalPages)} · ทั้งหมด{" "}
-            {meta.totalItems} รายการ
-          </p>
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={meta.page <= 1}
-              onClick={() => page(meta.page - 1)}
-            >
-              <ChevronLeft className="size-4" />
-              ก่อนหน้า
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={meta.page >= meta.totalPages}
-              onClick={() => page(meta.page + 1)}
-            >
-              ถัดไป
-              <ChevronRight className="size-4" />
-            </Button>
-          </div>
-        </div>
+        <DataTableFooter
+          page={meta.page}
+          totalPages={meta.totalPages}
+          totalItems={meta.totalItems}
+          itemLabel="รายการ"
+          onPageChange={page}
+          className="rounded-lg border border-border"
+          borderTop={false}
+        />
       )}
       {(canCreate || canUpdate) && formTarget !== undefined && (
         <ProductionPlanFormDialog

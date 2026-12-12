@@ -2,10 +2,10 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { useUrlNavigation } from "@/hooks/use-url-navigation";
-import { Pencil, Ban, RotateCcw, ChevronLeft, ChevronRight, Eye, Trash2 } from "lucide-react";
+import { Pencil, Ban, RotateCcw, Eye, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
+import { DataTableFooter } from "@/components/ui/data-table";
 import { RowActionsMenu, type RowAction } from "@/components/ui/row-actions-menu";
 import type { PaginatedResult } from "@/lib/api/create-resource-api";
 import type { MasterDataResourceConfig, BaseMasterEntity, MasterDataFieldDef } from "@/lib/master-data/types";
@@ -152,31 +152,15 @@ export function GenericMasterDataTable<TEntity extends BaseMasterEntity>({
         </Table>
       </div>
 
-      <div className="flex flex-col gap-2 text-sm text-fg-muted sm:flex-row sm:items-center sm:justify-between">
-        <p>
-          หน้า {meta.page} จาก {Math.max(1, meta.totalPages)} · ทั้งหมด {meta.totalItems} รายการ
-        </p>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label="หน้าก่อนหน้า"
-            disabled={meta.page <= 1}
-            onClick={() => goToPage(meta.page - 1)}
-          >
-            <ChevronLeft className="h-3.5 w-3.5" /> <span className="hidden sm:inline">ก่อนหน้า</span>
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label="หน้าถัดไป"
-            disabled={meta.page >= meta.totalPages}
-            onClick={() => goToPage(meta.page + 1)}
-          >
-            <span className="hidden sm:inline">ถัดไป</span> <ChevronRight className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      </div>
+      <DataTableFooter
+        page={meta.page}
+        totalPages={meta.totalPages}
+        totalItems={meta.totalItems}
+        itemLabel="รายการ"
+        onPageChange={goToPage}
+        className="rounded-lg border border-border"
+        borderTop={false}
+      />
     </div>
   );
 }

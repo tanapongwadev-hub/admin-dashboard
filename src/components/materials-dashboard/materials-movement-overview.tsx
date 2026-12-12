@@ -44,18 +44,8 @@ const monthStart = (date: string) => `${date.slice(0, 8)}01`;
 const PRESETS: Preset[] = [
   { key: "today", label: "วันนี้", range: (t) => ({ from: t, to: t }) },
   { key: "7", label: "7 วัน", range: (t) => ({ from: addDays(t, -6), to: t }) },
-  { key: "14", label: "14 วัน", range: (t) => ({ from: addDays(t, -13), to: t }) },
   { key: "30", label: "30 วัน", range: (t) => ({ from: addDays(t, -29), to: t }) },
-  { key: "90", label: "90 วัน", range: (t) => ({ from: addDays(t, -89), to: t }) },
   { key: "month", label: "เดือนนี้", range: (t) => ({ from: monthStart(t), to: t }) },
-  {
-    key: "last-month",
-    label: "เดือนก่อน",
-    range: (t) => {
-      const lastDay = addDays(monthStart(t), -1);
-      return { from: monthStart(lastDay), to: lastDay };
-    },
-  },
 ];
 
 export function RangePicker({ from, to, today }: { from: string; to: string; today: string }) {
@@ -357,16 +347,14 @@ export function MaterialsMovementOverview({
   today: string;
 }) {
   const { range, totals, access } = overview;
-  const [metric, setMetric] = React.useState<MovementMetric>("qty");
-  const [trendView, setTrendView] = React.useState<TrendView>("combo");
-  const [showReceived, setShowReceived] = React.useState(true);
-  const [showDisbursed, setShowDisbursed] = React.useState(true);
-  const net = totals.receivedQty - totals.disbursedQty;
-  const received = access.receiving && showReceived;
-  const disbursed = access.disbursement && showDisbursed;
+  // Default to document count ("docs") so supervisors aren't misled by mixed-unit
+  // sums (kg + pcs + rolls) unless they explicitly switch to "ปริมาณ".
+  const [metric, setMetric] = React.useState<MovementMetric>("docs");
+  const [trendMode, setTrendMode] = React.useState<"chart" | "table">("chart");
   const pending = totals.receivingDraft + totals.disbursementDraft;
   const cancelled = totals.receivingCancelled + totals.disbursementCancelled;
   const hasData = totals.receivedDocs + totals.disbursedDocs > 0;
+  const net = totals.receivedQty - totals.disbursedQty;
 
   return (
     <section className="flex flex-col gap-4" aria-label="รับเข้าและจ่ายออก">
@@ -374,7 +362,7 @@ export function MaterialsMovementOverview({
         <div>
           <h2 className="flex items-center gap-2 text-lg font-semibold text-fg">
             <CalendarRange className="size-4 text-primary" aria-hidden="true" />
-            รับเข้า – จ่ายออก
+            สถิติรับเข้า – จ่ายออก
           </h2>
           <p className="mt-0.5 text-xs text-fg-muted">
             {formatThaiDate(range.from)} – {formatThaiDate(range.to)} · {range.days} วัน · นับเฉพาะเอกสารที่ยืนยันแล้ว
@@ -385,23 +373,23 @@ export function MaterialsMovementOverview({
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Kpi
-          label="รับเข้า"
-          value={access.receiving ? nf.format(totals.receivedQty) : "—"}
-          note={access.receiving ? `${nf.format(totals.receivedDocs)} เอกสาร` : "ไม่มีสิทธิ์ดูข้อมูลรับเข้า"}
+          label="เอกสารรับเข้า"
+          value={access.receiving ? `${nf.format(totals.receivedDocs)} ใบ` : "—"}
+          note={access.receiving ? `รวมปริมาณ ${nf.format(totals.receivedQty)} (ทุกหน่วย)` : "ไม่มีสิทธิ์ดูข้อมูลรับเข้า"}
           icon={ArrowDownToLine}
           tone="bg-success-soft text-success-fg"
         />
         <Kpi
-          label="จ่ายออก"
-          value={access.disbursement ? nf.format(totals.disbursedQty) : "—"}
-          note={access.disbursement ? `${nf.format(totals.disbursedDocs)} เอกสาร` : "ไม่มีสิทธิ์ดูข้อมูลจ่ายออก"}
+          label="เอกสารจ่ายออก"
+          value={access.disbursement ? `${nf.format(totals.disbursedDocs)} ใบ` : "—"}
+          note={access.disbursement ? `รวมปริมาณ ${nf.format(totals.disbursedQty)} (ทุกหน่วย)` : "ไม่มีสิทธิ์ดูข้อมูลจ่ายออก"}
           icon={ArrowUpFromLine}
           tone="bg-warning-soft text-warning-fg"
         />
         <Kpi
           label="สุทธิ (รับ − จ่าย)"
           value={access.receiving && access.disbursement ? `${net > 0 ? "+" : ""}${nf.format(net)}` : "—"}
-          note={net >= 0 ? "คลังเพิ่มขึ้นในช่วงนี้" : "คลังลดลงในช่วงนี้"}
+          note="ผลต่างปริมาณรวมทุกหน่วย"
           icon={Scale}
           tone="bg-primary-soft text-primary"
         />
@@ -416,71 +404,55 @@ export function MaterialsMovementOverview({
 
       <Panel
         title="แนวโน้มรายวัน"
-        hint={trendView === "combo" ? "แท่ง = ยอดแต่ละวัน · เส้น = ยอดสุทธิสะสม" : trendView === "net" ? "แต่ละวัน = รับเข้า − จ่ายออก (แดง = จ่ายมากกว่ารับ)" : trendView === "table" ? "สรุปรายวันพร้อมยอดรวม" : "ยอดแต่ละวันของช่วงที่เลือก"}
+        hint={trendMode === "table" ? "สรุปรายวันพร้อมยอดรวม" : metric === "docs" ? "จำนวนเอกสารรับเข้า–จ่ายออกแต่ละวัน" : "ปริมาณรวมทุกหน่วยและยอดสุทธิสะสม"}
         action={
           <div className="flex flex-wrap items-center justify-end gap-1.5">
             <div className="flex rounded-md border border-border p-0.5" role="group" aria-label="รูปแบบการแสดง">
-              {TREND_VIEWS.map(({ key, label, icon: Icon }) => (
+              {([
+                ["chart", "กราฟ", BarChart3],
+                ["table", "ตาราง", Table2],
+              ] as const).map(([key, label, Icon]) => (
                 <button
                   key={key}
                   type="button"
-                  aria-pressed={trendView === key}
-                  title={label}
-                  aria-label={label}
-                  onClick={() => setTrendView(key)}
-                  className={cn("flex min-h-6 items-center gap-1 rounded px-2 py-1 text-xs font-medium pointer-coarse:min-h-11", trendView === key ? "bg-primary-soft text-primary" : "text-fg-secondary hover:bg-surface-2")}
-                >
-                  <Icon className="size-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">{label}</span>
-                </button>
-              ))}
-            </div>
-            {trendView !== "table" && <>
-            <div className="flex rounded-md border border-border p-0.5" role="group" aria-label="หน่วยของกราฟ">
-              {(["qty", "docs"] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  aria-pressed={metric === m}
-                  onClick={() => setMetric(m)}
+                  aria-pressed={trendMode === key}
+                  onClick={() => setTrendMode(key)}
                   className={cn(
-                    "min-h-6 rounded px-2.5 py-1 text-xs font-medium pointer-coarse:min-h-11",
-                    metric === m ? "bg-primary-soft text-primary" : "text-fg-secondary hover:bg-surface-2",
+                    "flex min-h-6 items-center gap-1 rounded px-2.5 py-1 text-xs font-medium pointer-coarse:min-h-11",
+                    trendMode === key ? "bg-primary-soft text-primary" : "text-fg-secondary hover:bg-surface-2",
                   )}
                 >
-                  {m === "qty" ? "ปริมาณ" : "เอกสาร"}
+                  <Icon className="size-3.5" aria-hidden="true" />
+                  <span>{label}</span>
                 </button>
               ))}
             </div>
-            {access.receiving && (
-              <button
-                type="button"
-                aria-pressed={showReceived}
-                onClick={() => setShowReceived((v) => !v)}
-                className={cn("rounded-md border px-2.5 py-1 text-xs font-medium", showReceived ? "border-success/40 bg-success-soft text-success-fg" : "border-border text-fg-muted")}
-              >
-                รับเข้า
-              </button>
+            {trendMode === "chart" && (
+              <div className="flex rounded-md border border-border p-0.5" role="group" aria-label="หน่วยของกราฟ">
+                {(["docs", "qty"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={metric === m}
+                    onClick={() => setMetric(m)}
+                    className={cn(
+                      "min-h-6 rounded px-2.5 py-1 text-xs font-medium pointer-coarse:min-h-11",
+                      metric === m ? "bg-primary-soft text-primary" : "text-fg-secondary hover:bg-surface-2",
+                    )}
+                  >
+                    {m === "docs" ? "เอกสาร" : "ปริมาณ"}
+                  </button>
+                ))}
+              </div>
             )}
-            {access.disbursement && (
-              <button
-                type="button"
-                aria-pressed={showDisbursed}
-                onClick={() => setShowDisbursed((v) => !v)}
-                className={cn("rounded-md border px-2.5 py-1 text-xs font-medium", showDisbursed ? "border-warning/40 bg-warning-soft text-warning-fg" : "border-border text-fg-muted")}
-              >
-                จ่ายออก
-              </button>
-            )}
-            </>}
           </div>
         }
       >
-        <div className={trendView === "table" ? "pb-3 pt-3" : "px-3 pb-3 pt-4"}>
-          {hasData && trendView === "table" ? (
+        <div className={trendMode === "table" ? "pb-3 pt-3" : "px-3 pb-3 pt-4"}>
+          {hasData && trendMode === "table" ? (
             <DailyTable days={overview.daily} access={access} />
-          ) : hasData && trendView !== "table" ? (
-            <MaterialsMovementChart days={overview.daily} metric={metric} kind={trendView} showReceived={received} showDisbursed={disbursed} />
+          ) : hasData ? (
+            <MaterialsMovementChart days={overview.daily} metric={metric} kind="combo" showReceived={access.receiving} showDisbursed={access.disbursement} />
           ) : (
             <Empty>ยังไม่มีเอกสารรับเข้าหรือจ่ายออกที่ยืนยันแล้วในช่วงเวลานี้ — ลองเลือกช่วงวันที่กว้างขึ้น</Empty>
           )}
@@ -538,19 +510,24 @@ export function MaterialsMovementOverview({
             ) : (
               <ul className="divide-y divide-border">
                 {overview.recentReceivings.map((r) => (
-                  <li key={r.id} className="flex items-center justify-between gap-3 px-5 py-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm text-fg">
-                        <span className="font-mono text-xs text-primary">{r.materialCode}</span>
-                        <span className="ml-2 text-fg-secondary">{r.materialName}</span>
+                  <li key={r.id}>
+                    <Link
+                      href={`/materials/receiving?search=${encodeURIComponent(r.lotNo)}`}
+                      className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-surface-2/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm text-fg">
+                          <span className="font-mono text-xs text-primary">{r.materialCode}</span>
+                          <span className="ml-2 text-fg-secondary">{r.materialName}</span>
+                        </p>
+                        <p className="truncate text-xs text-fg-muted">
+                          <span className="font-mono">{r.lotNo}</span> · {r.supplier ?? "ไม่ระบุผู้จัดจำหน่าย"} · {formatThaiDate(r.date)}
+                        </p>
+                      </div>
+                      <p className="shrink-0 text-sm font-semibold tabular-nums text-success-fg">
+                        +{nf.format(r.qty)} <span className="text-xs font-normal text-fg-muted">{r.unit ?? ""}</span>
                       </p>
-                      <p className="truncate text-xs text-fg-muted">
-                        <span className="font-mono">{r.lotNo}</span> · {r.supplier ?? "ไม่ระบุผู้จัดจำหน่าย"} · {formatThaiDate(r.date)}
-                      </p>
-                    </div>
-                    <p className="shrink-0 text-sm font-semibold tabular-nums text-success-fg">
-                      +{nf.format(r.qty)} <span className="text-xs font-normal text-fg-muted">{r.unit ?? ""}</span>
-                    </p>
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -572,17 +549,22 @@ export function MaterialsMovementOverview({
             ) : (
               <ul className="divide-y divide-border">
                 {overview.recentDisbursements.map((d) => (
-                  <li key={d.id} className="flex items-center justify-between gap-3 px-5 py-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm text-fg">
-                        <span className="font-mono text-xs text-primary">{d.documentNo}</span>
-                        <Badge variant="neutral" className="ml-2">{TYPE_LABEL[d.type] ?? d.type}</Badge>
-                      </p>
-                      <p className="truncate text-xs text-fg-muted">
-                        {d.items} รายการ{d.firstMaterial ? ` · ${d.firstMaterial}${d.items > 1 ? " และอื่นๆ" : ""}` : ""} · {formatThaiDate(d.date)}
-                      </p>
-                    </div>
-                    <p className="shrink-0 text-sm font-semibold tabular-nums text-warning-fg">−{nf.format(d.qty)}</p>
+                  <li key={d.id}>
+                    <Link
+                      href={`/materials/disbursements?search=${encodeURIComponent(d.documentNo)}`}
+                      className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-surface-2/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm text-fg">
+                          <span className="font-mono text-xs text-primary">{d.documentNo}</span>
+                          <Badge variant="neutral" className="ml-2">{TYPE_LABEL[d.type] ?? d.type}</Badge>
+                        </p>
+                        <p className="truncate text-xs text-fg-muted">
+                          {d.items} รายการ{d.firstMaterial ? ` · ${d.firstMaterial}${d.items > 1 ? " และอื่นๆ" : ""}` : ""} · {formatThaiDate(d.date)}
+                        </p>
+                      </div>
+                      <p className="shrink-0 text-sm font-semibold tabular-nums text-warning-fg">−{nf.format(d.qty)}</p>
+                    </Link>
                   </li>
                 ))}
               </ul>

@@ -3,10 +3,9 @@
 import * as React from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useUrlNavigation } from "@/hooks/use-url-navigation";
-import { ChevronLeft, ChevronRight, List as ListIcon, PackageMinus, PackagePlus } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { List as ListIcon, PackageMinus, PackagePlus } from "lucide-react";
+import { DataTableFooter } from "@/components/ui/data-table";
 import type { FilterDropdownOption } from "@/components/ui/filter-dropdown";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { MaterialTraceabilityFilters } from "@/components/material-traceability/material-traceability-filters";
 import { MaterialTraceabilitySummaryCards } from "@/components/material-traceability/material-traceability-summary";
 import { MaterialTraceabilityTable } from "@/components/material-traceability/material-traceability-table";
@@ -25,20 +24,6 @@ import type { LotFlow, MaterialTraceabilityReport } from "@/lib/api/material-tra
 // searchParams and hands this component a fresh `report`, same
 // Server-Component-fetch/Server-Action-mutate pattern as every other list
 // page in this app (see AGENTS.md ADR-006).
-// First, last, and a window of 1 page around the current one; "gap" marks a
-// skipped run so the control stays compact on large result sets.
-function pageNumbers(current: number, total: number): Array<number | "gap"> {
-  const last = Math.max(1, total);
-  const keep = new Set([1, last, current - 1, current, current + 1]);
-  const sorted = [...keep].filter((n) => n >= 1 && n <= last).sort((a, b) => a - b);
-  const result: Array<number | "gap"> = [];
-  sorted.forEach((n, i) => {
-    if (i > 0 && n - sorted[i - 1] > 1) result.push("gap");
-    result.push(n);
-  });
-  return result;
-}
-
 export function MaterialTraceabilityView({
   report,
   materialOptions,
@@ -150,70 +135,19 @@ export function MaterialTraceabilityView({
         onOpenDisbursement={(id) => setDrillTarget({ type: "disbursement", id })}
       />
 
-      <div className="flex flex-col gap-2 text-sm text-fg-muted sm:flex-row sm:items-center sm:justify-between">
-        <p>
-          หน้า {page} จาก {Math.max(1, totalPages)} · ทั้งหมด {report.meta.totalItems.toLocaleString("th-TH")} รายการ
-        </p>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-          <div className="col-span-2 flex items-center gap-2 sm:col-span-1">
-            <span className="whitespace-nowrap text-xs">แสดงต่อหน้า</span>
-            <Select value={String(limit)} onValueChange={changePageSize}>
-              <SelectTrigger className="h-8 w-20">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {[20, 50, 100, 200].map((size) => (
-                  <SelectItem key={size} value={String(size)}>
-                    {size}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            aria-label="หน้าก่อนหน้า"
-            disabled={page <= 1}
-            onClick={() => goToPage(page - 1)}
-          >
-            <ChevronLeft className="h-3.5 w-3.5" /> <span className="hidden sm:inline">ก่อนหน้า</span>
-          </Button>
-          <div className="hidden items-center gap-1 sm:flex">
-            {pageNumbers(page, totalPages).map((item, index) =>
-              item === "gap" ? (
-                <span key={`gap-${index}`} className="px-1 text-fg-muted" aria-hidden>
-                  …
-                </span>
-              ) : (
-                <Button
-                  key={item}
-                  type="button"
-                  variant={item === page ? "primary" : "outline"}
-                  size="sm"
-                  className="min-w-8 px-2"
-                  aria-label={`ไปหน้า ${item}`}
-                  aria-current={item === page ? "page" : undefined}
-                  onClick={() => item !== page && goToPage(item)}
-                >
-                  {item}
-                </Button>
-              ),
-            )}
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            aria-label="หน้าถัดไป"
-            disabled={page >= totalPages}
-            onClick={() => goToPage(page + 1)}
-          >
-            <span className="hidden sm:inline">ถัดไป</span> <ChevronRight className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      </div>
+      <DataTableFooter
+        page={page}
+        totalPages={totalPages}
+        totalItems={report.meta.totalItems}
+        itemLabel="รายการ"
+        pageSize={limit}
+        pageSizeOptions={[20, 50, 100, 200]}
+        onPageSizeChange={changePageSize}
+        onPageChange={goToPage}
+        showPageNumbers
+        className="rounded-lg border border-border"
+        borderTop={false}
+      />
 
       <MaterialTraceabilityDetailsDialog target={drillTarget} onOpenChange={setDrillTarget} />
     </div>

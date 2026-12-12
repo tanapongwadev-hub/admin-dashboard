@@ -1,9 +1,9 @@
 "use client";
 
+import { DataTableFooter } from "@/components/ui/data-table";
 import * as React from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, Eye, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ProductMovementsDialog } from "./product-movements-dialog";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -189,19 +189,17 @@ export function ProductsTotalsTable({
         </div>
       )}
       {rows.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-3 text-xs text-fg-muted">
-          <span>แสดง {nf.format((safePage - 1) * limit + 1)}–{nf.format(Math.min(safePage * limit, rows.length))} จาก {nf.format(rows.length)} รายการ · หน้า {safePage}/{pages} (ยอดรวมคิดจากทุกหน้า)</span>
-          <div className="flex items-center gap-2">
-            <Select value={String(limit)} onValueChange={(v) => { setLimit(Number(v)); setPage(1); }}>
-              <SelectTrigger className="h-8 w-28" aria-label="จำนวนต่อหน้า"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {PAGE_SIZES.map((n) => (<SelectItem key={n} value={String(n)}>{n} / หน้า</SelectItem>))}
-              </SelectContent>
-            </Select>
-            <Button variant="outline" size="sm" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>ก่อนหน้า</Button>
-            <Button variant="outline" size="sm" disabled={safePage >= pages} onClick={() => setPage(safePage + 1)}>ถัดไป</Button>
-          </div>
-        </div>
+        <DataTableFooter
+          page={safePage}
+          totalPages={pages}
+          totalItems={rows.length}
+          itemLabel="รายการ"
+          pageSize={limit}
+          pageSizeOptions={PAGE_SIZES}
+          onPageSizeChange={(v) => { setLimit(Number(v)); setPage(1); }}
+          onPageChange={setPage}
+          note="ยอดรวมคิดจากทุกหน้า"
+        />
       )}
       <ProductMovementsDialog target={detail} from={from} to={to} onClose={() => setDetail(null)} />
     </Panel>

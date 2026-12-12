@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Loader2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -25,12 +26,30 @@ export function MaterialsDisbursementCancelDialog({
 }: {
   disbursement: MaterialsDisbursement | null;
   onOpenChange: (open: boolean) => void;
-  onConfirm: (disbursement: MaterialsDisbursement, cancelReason: string) => void;
+  onConfirm: (disbursement: MaterialsDisbursement, cancelReason: string) => Promise<boolean> | void;
 }) {
   const [reason, setReason] = React.useState("");
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+  async function handleConfirm() {
+    if (!disbursement || reason.trim().length === 0 || isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      const ok = await onConfirm(disbursement, reason.trim());
+      if (ok !== false) onOpenChange(false);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   return (
-    <Dialog open={!!disbursement} onOpenChange={onOpenChange}>
+    <Dialog
+      open={!!disbursement}
+      onOpenChange={(next) => {
+        if (isSubmitting) return;
+        onOpenChange(next);
+      }}
+    >
       <DialogContent className="max-w-sm">
         {disbursement && (
           <>
@@ -48,21 +67,20 @@ export function MaterialsDisbursementCancelDialog({
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="ระบุเหตุผล..."
+                disabled={isSubmitting}
                 rows={3}
               />
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => onOpenChange(false)}>
+              <Button variant="outline" disabled={isSubmitting} onClick={() => onOpenChange(false)}>
                 ปิด
               </Button>
               <Button
                 variant="danger"
-                disabled={reason.trim().length === 0}
-                onClick={() => {
-                  onConfirm(disbursement, reason.trim());
-                  onOpenChange(false);
-                }}
+                disabled={reason.trim().length === 0 || isSubmitting}
+                onClick={handleConfirm}
               >
+                {isSubmitting && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
                 ยืนยันการยกเลิก
               </Button>
             </DialogFooter>

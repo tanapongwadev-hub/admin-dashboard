@@ -1,9 +1,10 @@
 "use client";
 
+import { DataTableFooter } from "@/components/ui/data-table";
 import type { FormEvent } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useUrlNavigation } from "@/hooks/use-url-navigation";
-import { ChevronLeft, ChevronRight, FilterX, ScrollText } from "lucide-react";
+import { FilterX, ScrollText } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -189,33 +190,15 @@ export function AuditLogsView({ auditLogs }: { auditLogs: PaginatedAuditLogs }) 
       )}
 
       {auditLogs.items.length > 0 && (
-        <div className="flex flex-col gap-2 text-sm text-fg-muted sm:flex-row sm:items-center sm:justify-between">
-          <p>
-            หน้า {auditLogs.meta.page} จาก {Math.max(1, auditLogs.meta.totalPages)}
-          </p>
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={auditLogs.meta.page <= 1}
-              onClick={() => goToPage(auditLogs.meta.page - 1)}
-            >
-              <ChevronLeft className="size-4" />
-              ก่อนหน้า
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={auditLogs.meta.page >= auditLogs.meta.totalPages}
-              onClick={() => goToPage(auditLogs.meta.page + 1)}
-            >
-              ถัดไป
-              <ChevronRight className="size-4" />
-            </Button>
-          </div>
-        </div>
+        <DataTableFooter
+          page={auditLogs.meta.page}
+          totalPages={auditLogs.meta.totalPages}
+          totalItems={auditLogs.meta.totalItems}
+          itemLabel="รายการ"
+          onPageChange={goToPage}
+          className="rounded-lg border border-border"
+          borderTop={false}
+        />
       )}
     </div>
   );

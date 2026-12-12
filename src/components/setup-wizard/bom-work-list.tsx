@@ -1,9 +1,10 @@
 "use client";
 
+import { DataTableFooter } from "@/components/ui/data-table";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Boxes, Check, ChevronLeft, ChevronRight, CheckCircle2, Loader2, Package, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { Boxes, Check, CheckCircle2, Loader2, Package, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -262,22 +263,13 @@ export function BomWorkList({
       )}
 
       {filtered.length > PAGE_SIZE && (
-        <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-xs text-fg-muted">
-          <span>
-            {(currentPage - 1) * PAGE_SIZE + 1}–{(currentPage - 1) * PAGE_SIZE + shown.length} จาก {filtered.length} รายการ
-          </span>
-          <div className="flex items-center gap-2">
-            <Button type="button" size="sm" variant="outline" aria-label="หน้าก่อนหน้า" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
-              <ChevronLeft className="size-4" aria-hidden="true" />
-            </Button>
-            <span className="tabular-nums text-fg-secondary">
-              {currentPage} / {totalPages}
-            </span>
-            <Button type="button" size="sm" variant="outline" aria-label="หน้าถัดไป" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)}>
-              <ChevronRight className="size-4" aria-hidden="true" />
-            </Button>
-          </div>
-        </div>
+        <DataTableFooter
+          page={currentPage}
+          totalPages={totalPages}
+          totalItems={filtered.length}
+          itemLabel="รายการ"
+          onPageChange={setPage}
+        />
       )}
 
       <Dialog open={openRow !== null} onOpenChange={(o) => !o && setOpenId(null)}>

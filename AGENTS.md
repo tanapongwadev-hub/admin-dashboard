@@ -1158,6 +1158,7 @@ Before writing any new route, component, data-layer file, or Server Action, chec
 
 ## Recent Changes
 
+- 2026-12-12: Every paginated table (materials module, master-data, reports, sessions, audit logs, issue reports, sales, users, production, products dashboard, setup wizard) uses the shared `DataTableFooter` from `ui/data-table.tsx` (Datatable 16 central components; supports callback or link paging, page size, optional `showPageNumbers`, bulk-selection morph, `note`). Do not hand-roll ก่อนหน้า/ถัดไป buttons. tsc, eslint, tests and build pass.
 - 2026-12-10: Product wizard workflow step select and description fields now have label/id association; BOM save checked on mobile in the isolated test environment.
 
 - 2026-12-10: Shared MasterDataSelect exposes its resource name to assistive technology; product wizard classification checked without saving.

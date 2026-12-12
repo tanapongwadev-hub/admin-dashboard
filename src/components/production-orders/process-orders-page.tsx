@@ -1,3 +1,4 @@
+import { DataTableFooter } from "@/components/ui/data-table";
 import { PageTitle } from "@/components/ui/page-title";
 import Link from "next/link";
 import { cookies } from "next/headers";
@@ -368,30 +369,17 @@ export async function ProcessOrdersPageContent({
 
       {body}
 
-      <div className="flex items-center justify-between text-sm text-fg-muted">
-        <span>
-          หน้า {page} จาก {Math.max(meta.totalPages, 1)} ·{" "}
-          {summary || `ทั้งหมด ${meta.totalItems} รายการ`}
-        </span>
-        <div className="flex gap-2">
-          {page > 1 && (
-            <Link
-              className="rounded-md border border-border px-3 py-1.5"
-              href={href({ page: page - 1 })}
-            >
-              ก่อนหน้า
-            </Link>
-          )}
-          {page < meta.totalPages && (
-            <Link
-              className="rounded-md border border-border px-3 py-1.5"
-              href={href({ page: page + 1 })}
-            >
-              ถัดไป
-            </Link>
-          )}
-        </div>
-      </div>
+      <DataTableFooter
+        page={page}
+        totalPages={meta.totalPages}
+        totalItems={meta.totalItems}
+        itemLabel="รายการ"
+        note={summary}
+        prevHref={page > 1 ? href({ page: page - 1 }) : null}
+        nextHref={page < meta.totalPages ? href({ page: page + 1 }) : null}
+        className="rounded-lg border border-border"
+        borderTop={false}
+      />
     </div>
   );
 }

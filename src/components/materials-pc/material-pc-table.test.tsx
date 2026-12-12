@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MaterialPcCollection, getMaterialRowActions, getStockHealthLabel, getStockTone } from "./material-pc-table";
 import type { Material, StockBalance } from "@/lib/api/materials";
+import { buildMaterialFlowMap } from "@/lib/material-catalog-view";
 import { groupMaterials } from "@/lib/material-groups";
 
 const material: Material = {
@@ -181,4 +182,86 @@ test("row actions preserve view/receive/edit/status permission ordering", () => 
     }).map((action) => action.label),
     []
   );
+});
+
+test("raw mode renders two-stage source-to-output pipeline cards with both stocks", () => {
+  const output: Material = {
+    ...material,
+    id: "out-1",
+    code: "CUT-BRKT-01",
+    name: "ฉากตัดสำเร็จ",
+    materialType: "PCS",
+    packingQuantity: 50,
+    minimumStock: "100.0000",
+  };
+  const rawSource: Material = {
+    ...material,
+    id: "raw-1",
+    code: "RAW-PIPE-01",
+    name: "ท่อเหล็ก 2 นิ้ว",
+    materialType: "PIPE",
+    ratio: 20,
+    processingMaterialId: output.id,
+  };
+  const flowById = buildMaterialFlowMap({
+    materials: [rawSource, output],
+    bomMaterialIds: new Set(),
+  });
+  const html = renderToStaticMarkup(
+    <MaterialPcCollection
+      materials={[rawSource]}
+      mode="raw"
+      flowById={flowById}
+      groupRelated={false}
+      view="card"
+      canEdit
+      canDelete
+      stockByMaterialId={{
+        ...stock("12"),
+        [rawSource.id]: { ...stock("12")[material.id], materialId: rawSource.id, quantity: "12" },
+        [output.id]: { ...stock("40")[material.id], materialId: output.id, quantity: "40" },
+      }}
+      onProcess={() => undefined}
+      {...handlers}
+    />
+  );
+  assert.match(html, /PIPE · ท่อ\/เส้น/);
+  assert.match(html, /1 เส้น → 20 ชิ้น/);
+  assert.match(html, /CUT-BRKT-01/);
+  assert.match(html, /รับเข้าต้นทาง/);
+  assert.match(html, /ไปแปรรูป/);
+});
+
+test("internal mode renders BOM readiness and production-plan shortcut instead of supplier receive", () => {
+  const internalMat: Material = {
+    ...material,
+    id: "int-1",
+    code: "INT-SUB-01",
+    name: "ชุดประกอบย่อย A",
+    materialType: "PCS",
+    locationType: "internal",
+  };
+  const flowById = buildMaterialFlowMap({
+    materials: [internalMat],
+    bomMaterialIds: new Set(["int-1"]),
+  });
+  const html = renderToStaticMarkup(
+    <MaterialPcCollection
+      materials={[internalMat]}
+      mode="internal"
+      flowById={flowById}
+      groupRelated={false}
+      view="card"
+      canEdit
+      canDelete
+      canViewBom
+      stockByMaterialId={null}
+      isReceivable={() => false}
+      {...handlers}
+    />
+  );
+  assert.match(html, /วัสดุภายใน/);
+  assert.match(html, /ผูก BOM แล้ว/);
+  assert.match(html, /แผนผลิตภายใน/);
+  assert.doesNotMatch(html, />รับเข้า</);
 });

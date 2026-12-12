@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Loader2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -21,16 +22,34 @@ export function MaterialsReceivingCancelDialog({
 }: {
   receiving: MaterialReceiving | null;
   onOpenChange: (open: boolean) => void;
-  onConfirm: (receiving: MaterialReceiving, cancelReason: string) => void;
+  onConfirm: (receiving: MaterialReceiving, cancelReason: string) => Promise<boolean> | void;
 }) {
   // No reset-on-open effect — the parent keys this component by the target
   // receiving's id, so `reason`'s useState initializer already runs fresh
   // every time a different row is targeted (see AGENTS.md § Material
   // Receiving, same "derive, don't effect" pattern as the form dialog).
   const [reason, setReason] = React.useState("");
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+  async function handleConfirm() {
+    if (!receiving || reason.trim().length === 0 || isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      const ok = await onConfirm(receiving, reason.trim());
+      if (ok !== false) onOpenChange(false);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   return (
-    <Dialog open={!!receiving} onOpenChange={onOpenChange}>
+    <Dialog
+      open={!!receiving}
+      onOpenChange={(next) => {
+        if (isSubmitting) return;
+        onOpenChange(next);
+      }}
+    >
       <DialogContent className="max-w-sm">
         {receiving && (
           <>
@@ -48,21 +67,20 @@ export function MaterialsReceivingCancelDialog({
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="ระบุเหตุผล..."
+                disabled={isSubmitting}
                 rows={3}
               />
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => onOpenChange(false)}>
+              <Button variant="outline" disabled={isSubmitting} onClick={() => onOpenChange(false)}>
                 ปิด
               </Button>
               <Button
                 variant="danger"
-                disabled={reason.trim().length === 0}
-                onClick={() => {
-                  onConfirm(receiving, reason.trim());
-                  onOpenChange(false);
-                }}
+                disabled={reason.trim().length === 0 || isSubmitting}
+                onClick={handleConfirm}
               >
+                {isSubmitting && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
                 ยืนยันการยกเลิก
               </Button>
             </DialogFooter>

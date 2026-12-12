@@ -1,9 +1,10 @@
 "use client";
 
+import { DataTableFooter } from "@/components/ui/data-table";
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useUrlNavigation } from "@/hooks/use-url-navigation";
-import { ChevronLeft, ChevronRight, Plus, Users } from "lucide-react";
+import { Plus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -225,33 +226,15 @@ export function UsersClient({
       )}
 
       {meta.totalPages > 1 && (
-        <div className="flex items-center justify-between text-sm text-fg-muted">
-          <p>
-            หน้า {meta.page} จาก {meta.totalPages}
-          </p>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label="หน้าก่อนหน้า"
-              disabled={meta.page <= 1}
-              onClick={() => navigate({ page: String(meta.page - 1) })}
-            >
-              <ChevronLeft className="size-4" />
-              <span className="hidden sm:inline">ก่อนหน้า</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label="หน้าถัดไป"
-              disabled={meta.page >= meta.totalPages}
-              onClick={() => navigate({ page: String(meta.page + 1) })}
-            >
-              <span className="hidden sm:inline">ถัดไป</span>
-              <ChevronRight className="size-4" />
-            </Button>
-          </div>
-        </div>
+        <DataTableFooter
+          page={meta.page}
+          totalPages={meta.totalPages}
+          totalItems={meta.totalItems}
+          itemLabel="ผู้ใช้"
+          onPageChange={(next) => navigate({ page: String(next) })}
+          className="rounded-lg border border-border"
+          borderTop={false}
+        />
       )}
 
       {formTarget !== undefined && (

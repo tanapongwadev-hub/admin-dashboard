@@ -3,31 +3,43 @@ import { cn } from "@/lib/utils";
 
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
   ({ className, ...props }, ref) => (
-    <div role="region" aria-label="ตารางข้อมูล เลื่อนแนวนอนเพื่อดูคอลัมน์เพิ่มเติม" tabIndex={0} className="scroll-cue-x min-w-0 w-full max-w-full overflow-auto [contain:inline-size] transition-opacity duration-150 group-data-pending/main:opacity-60 group-data-pending/main:delay-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+    <div
+      role="region"
+      aria-label="ตารางข้อมูล เลื่อนแนวนอนเพื่อดูคอลัมน์เพิ่มเติม"
+      tabIndex={0}
+      className="scroll-cue-x min-w-0 w-full max-w-full overflow-x-auto [contain:inline-size] transition-opacity duration-150 group-data-pending/main:opacity-60 group-data-pending/main:delay-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+    >
       <table ref={ref} className={cn("w-full caption-bottom text-sm", className)} {...props} />
     </div>
-  )
+  ),
 );
 Table.displayName = "Table";
 
 const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
   ({ className, ...props }, ref) => (
-    <thead ref={ref} className={cn("border-b border-border bg-surface-2 [&_tr]:border-0", className)} {...props} />
-  )
+    <thead
+      ref={ref}
+      className={cn(
+        "border-b border-border bg-surface-2/40 [&_tr]:border-b-0 [&_tr]:hover:bg-transparent",
+        className,
+      )}
+      {...props}
+    />
+  ),
 );
 TableHeader.displayName = "TableHeader";
 
 const TableBody = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
   ({ className, ...props }, ref) => (
     <tbody ref={ref} className={cn("[&_tr:last-child]:border-0", className)} {...props} />
-  )
+  ),
 );
 TableBody.displayName = "TableBody";
 
 const TableFooter = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
   ({ className, ...props }, ref) => (
-    <tfoot ref={ref} className={cn("border-t border-border bg-surface-2 font-medium", className)} {...props} />
-  )
+    <tfoot ref={ref} className={cn("border-t border-border bg-surface-2/60 font-medium", className)} {...props} />
+  ),
 );
 TableFooter.displayName = "TableFooter";
 
@@ -35,10 +47,13 @@ const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTML
   ({ className, ...props }, ref) => (
     <tr
       ref={ref}
-      className={cn("border-b border-border transition-colors hover:bg-surface-2/60 data-[state=selected]:bg-primary-soft", className)}
+      className={cn(
+        "border-b border-border transition-colors hover:bg-surface-2/50 data-[state=selected]:bg-primary-soft/60",
+        className,
+      )}
       {...props}
     />
-  )
+  ),
 );
 TableRow.displayName = "TableRow";
 
@@ -47,26 +62,33 @@ const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttributes<
     <th
       ref={ref}
       className={cn(
-        "h-10 whitespace-nowrap px-3 text-left align-middle text-xs font-semibold text-fg-secondary [&:has([role=checkbox])]:pr-0",
-        className
+        "h-11 whitespace-nowrap px-3 first:pl-4 last:pr-4 text-left align-middle text-xs font-medium text-fg-secondary [&:has([role=checkbox])]:pr-0",
+        className,
       )}
       {...props}
     />
-  )
+  ),
 );
 TableHead.displayName = "TableHead";
 
 const TableCell = React.forwardRef<HTMLTableCellElement, React.TdHTMLAttributes<HTMLTableCellElement>>(
   ({ className, ...props }, ref) => (
-    <td ref={ref} className={cn("px-3 py-3 align-middle [&:has([role=checkbox])]:pr-0", className)} {...props} />
-  )
+    <td
+      ref={ref}
+      className={cn(
+        "px-3 py-3 first:pl-4 last:pr-4 align-middle [&:has([role=checkbox])]:pr-0",
+        className,
+      )}
+      {...props}
+    />
+  ),
 );
 TableCell.displayName = "TableCell";
 
 const TableCaption = React.forwardRef<HTMLTableCaptionElement, React.HTMLAttributes<HTMLTableCaptionElement>>(
   ({ className, ...props }, ref) => (
     <caption ref={ref} className={cn("mt-4 text-sm text-fg-muted", className)} {...props} />
-  )
+  ),
 );
 TableCaption.displayName = "TableCaption";
 

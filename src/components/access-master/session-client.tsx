@@ -1,7 +1,7 @@
 "use client";
 
+import { DataTableFooter } from "@/components/ui/data-table";
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Ban } from "lucide-react";
@@ -91,17 +91,16 @@ export function SessionClient({ page, nowIso }: { page: SessionsPage; nowIso: st
         </Table>
       </div>
 
-      <div className="flex items-center justify-between text-sm text-fg-secondary">
-        <span>หน้า {meta.page} จาก {Math.max(1, meta.totalPages)} · ทั้งหมด {meta.totalItems} เซสชัน</span>
-        <div className="flex gap-2">
-          <Button asChild variant="outline" size="sm" aria-disabled={meta.page <= 1} className={meta.page <= 1 ? "pointer-events-none opacity-50" : ""}>
-            <Link href={`/system/sessions?page=${Math.max(1, meta.page - 1)}`}>ก่อนหน้า</Link>
-          </Button>
-          <Button asChild variant="outline" size="sm" aria-disabled={meta.page >= meta.totalPages} className={meta.page >= meta.totalPages ? "pointer-events-none opacity-50" : ""}>
-            <Link href={`/system/sessions?page=${meta.page + 1}`}>ถัดไป</Link>
-          </Button>
-        </div>
-      </div>
+      <DataTableFooter
+        page={meta.page}
+        totalPages={meta.totalPages}
+        totalItems={meta.totalItems}
+        itemLabel="เซสชัน"
+        prevHref={meta.page > 1 ? `/system/sessions?page=${meta.page - 1}` : null}
+        nextHref={meta.page < meta.totalPages ? `/system/sessions?page=${meta.page + 1}` : null}
+        className="rounded-lg border border-border"
+        borderTop={false}
+      />
 
       <ConfirmDialog
         open={target !== null}

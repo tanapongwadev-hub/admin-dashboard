@@ -6,7 +6,9 @@ import { useRouter, usePathname } from "next/navigation";
 import { toast } from "sonner";
 import { ClipboardList, Plus, Scissors } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ViewToggle } from "@/components/ui/view-toggle";
+import { formatNumber } from "@/lib/utils";
 import { useViewMode } from "@/hooks/use-view-mode";
 import { MaterialsReceivingFilters } from "@/components/materials-receiving/materials-receiving-filters";
 import { MaterialsReceivingTable } from "@/components/materials-receiving/materials-receiving-table";
@@ -77,6 +79,9 @@ export function MaterialsReceivingClient({
   // component the React Compiler doesn't skip analyzing.
   const [formSessionId, setFormSessionId] = React.useState(0);
   const [detailsTarget, setDetailsTarget] = React.useState<MaterialReceiving | null>(null);
+  const [confirmTarget, setConfirmTarget] = React.useState<MaterialReceiving | null>(null);
+  const [deleteTarget, setDeleteTarget] = React.useState<MaterialReceiving | null>(null);
+  const [isMutating, setIsMutating] = React.useState(false);
   const [cancelTarget, setCancelTarget] = React.useState<MaterialReceiving | null>(null);
   // Drives materials-receiving-qr-print-sheet.tsx — a print-only overlay
   // rendered into document.body, not a window.open() popup (see that
@@ -101,33 +106,52 @@ export function MaterialsReceivingClient({
   }
 
   async function handleConfirm(receiving: MaterialReceiving) {
-    const result = await confirmMaterialsReceivingAction(receiving.id);
-    if (result.status === "success") {
-      toast.success("ยืนยันการรับเข้าสำเร็จ", { description: result.receiving.internalLotNo });
-      router.refresh();
-      return;
+    setIsMutating(true);
+    try {
+      const result = await confirmMaterialsReceivingAction(receiving.id);
+      if (result.status === "success") {
+        toast.success("ยืนยันการรับเข้าสำเร็จ", {
+          description: result.receiving.internalLotNo,
+          action: {
+            label: "พิมพ์ QR",
+            onClick: () => setPrintTarget(result.receiving),
+          },
+        });
+        setConfirmTarget(null);
+        router.refresh();
+        return;
+      }
+      toast.error(result.message);
+    } finally {
+      setIsMutating(false);
     }
-    toast.error(result.message);
   }
 
-  async function handleCancel(receiving: MaterialReceiving, cancelReason: string) {
+  async function handleCancel(receiving: MaterialReceiving, cancelReason: string): Promise<boolean> {
     const result = await cancelMaterialsReceivingAction(receiving.id, cancelReason);
     if (result.status === "success") {
       toast.success("ยกเลิกรายการรับเข้าแล้ว", { description: result.receiving.internalLotNo });
       router.refresh();
-      return;
+      return true;
     }
     toast.error(result.message);
+    return false;
   }
 
   async function handleDelete(receiving: MaterialReceiving) {
-    const result = await deleteMaterialsReceivingAction(receiving.id);
-    if (result.status === "success") {
-      toast.success("ลบร่างแล้ว", { description: receiving.internalLotNo });
-      router.refresh();
-      return;
+    setIsMutating(true);
+    try {
+      const result = await deleteMaterialsReceivingAction(receiving.id);
+      if (result.status === "success") {
+        toast.success("ลบร่างแล้ว", { description: receiving.internalLotNo });
+        setDeleteTarget(null);
+        router.refresh();
+        return;
+      }
+      toast.error(result.message);
+    } finally {
+      setIsMutating(false);
     }
-    toast.error(result.message);
   }
 
   return (
@@ -172,9 +196,9 @@ export function MaterialsReceivingClient({
         canCancel={canCancel}
         canDelete={canDelete}
         onViewDetails={(receiving) => setDetailsTarget(receiving)}
-        onConfirm={handleConfirm}
+        onConfirm={(receiving) => setConfirmTarget(receiving)}
         onCancel={(receiving) => setCancelTarget(receiving)}
-        onDelete={handleDelete}
+        onDelete={(receiving) => setDeleteTarget(receiving)}
         onPrint={setPrintTarget}
         onProcess={canViewProcessing ? (receiving) => {
           router.push(`/material-processing?search=${encodeURIComponent(receiving.internalLotNo)}`);
@@ -190,6 +214,44 @@ export function MaterialsReceivingClient({
       />
 
       <MaterialsReceivingQrPrintSheet receiving={printTarget} onDone={handlePrintDone} />
+
+      {canConfirm && (
+        <ConfirmDialog
+          open={!!confirmTarget}
+          onOpenChange={(open) => !open && setConfirmTarget(null)}
+          variant="primary"
+          title="ยืนยันการรับเข้าวัตถุดิบ?"
+          description={
+            confirmTarget
+              ? `ยืนยันล็อต ${confirmTarget.internalLotNo} (${confirmTarget.material?.name ?? "วัสดุ"} · ${formatNumber(Number(confirmTarget.receiveQuantity))} · ${confirmTarget.packageCount} กล่อง) — ระบบจะเพิ่มยอดสต็อกและเปิดใช้งาน QR ทันที`
+              : ""
+          }
+          confirmLabel="ยืนยันการรับเข้า"
+          pending={isMutating}
+          onConfirm={() => {
+            if (confirmTarget) void handleConfirm(confirmTarget);
+          }}
+        />
+      )}
+
+      {canDelete && (
+        <ConfirmDialog
+          open={!!deleteTarget}
+          onOpenChange={(open) => !open && setDeleteTarget(null)}
+          variant="danger"
+          title="ลบร่างรายการรับเข้า?"
+          description={
+            deleteTarget
+              ? `ลบร่าง ${deleteTarget.internalLotNo} (${deleteTarget.material?.name ?? "วัสดุ"}) — ไม่สามารถกู้คืนได้`
+              : ""
+          }
+          confirmLabel="ลบร่าง"
+          pending={isMutating}
+          onConfirm={() => {
+            if (deleteTarget) void handleDelete(deleteTarget);
+          }}
+        />
+      )}
 
       {canCancel && (
         <MaterialsReceivingCancelDialog
@@ -207,6 +269,7 @@ export function MaterialsReceivingClient({
           onOpenChange={setFormOpen}
           lookups={lookups}
           onSaved={handleSaved}
+          onPrint={setPrintTarget}
           initialMaterialId={pendingInitialMaterialId}
         />
       )}

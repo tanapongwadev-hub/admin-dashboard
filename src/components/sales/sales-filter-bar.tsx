@@ -1,9 +1,10 @@
 "use client";
 
+import { DataTableFooter } from "@/components/ui/data-table";
 import * as React from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useUrlNavigation } from "@/hooks/use-url-navigation";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FilterChip } from "@/components/ui/filter-chip";
 import { FilterDropdown } from "@/components/ui/filter-dropdown";
@@ -210,35 +211,14 @@ export function SalesPagination({ meta }: { meta: PageMeta }) {
   }
   if (meta.totalItems === 0) return null;
   return (
-    <div className="flex flex-col gap-2 text-sm text-fg-muted sm:flex-row sm:items-center sm:justify-between">
-      <p>
-        หน้า {meta.page} จาก {Math.max(1, meta.totalPages)} · ทั้งหมด{" "}
-        {meta.totalItems.toLocaleString("th-TH")} รายการ
-      </p>
-      <div className="flex gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={meta.page <= 1}
-          onClick={() => go(meta.page - 1)}
-          aria-label="หน้าก่อนหน้า"
-        >
-          <ChevronLeft className="size-4" />
-          <span className="hidden sm:inline">ก่อนหน้า</span>
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={meta.page >= meta.totalPages}
-          onClick={() => go(meta.page + 1)}
-          aria-label="หน้าถัดไป"
-        >
-          <span className="hidden sm:inline">ถัดไป</span>
-          <ChevronRight className="size-4" />
-        </Button>
-      </div>
-    </div>
+    <DataTableFooter
+      page={meta.page}
+      totalPages={meta.totalPages}
+      totalItems={meta.totalItems}
+      itemLabel="รายการ"
+      onPageChange={go}
+      className="rounded-lg border border-border"
+      borderTop={false}
+    />
   );
 }

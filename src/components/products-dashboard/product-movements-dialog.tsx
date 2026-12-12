@@ -1,12 +1,11 @@
 "use client";
 
+import { DataTableFooter } from "@/components/ui/data-table";
 import * as React from "react";
 import { Loader2, PackageSearch } from "lucide-react";
 import { getProductMovementsAction } from "@/app/(dashboard)/engineering/products/overview/actions";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { nf } from "@/components/materials-dashboard/materials-movement-overview";
 import type { ProductMovementDetail } from "@/lib/api/products-dashboard";
@@ -144,19 +143,18 @@ function View({ code, name, from, to }: { code: string; name: string; from: stri
             )}
 
             {items.length > 0 && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-fg-muted">
-                <span>หน้า {safePage} จาก {pages}</span>
-                <div className="flex items-center gap-2">
-                  <Select value={String(limit)} onValueChange={(v) => { setLimit(Number(v)); setPage(1); }}>
-                    <SelectTrigger className="h-8 w-28" aria-label="จำนวนต่อหน้า"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {PAGE_SIZES.map((n) => (<SelectItem key={n} value={String(n)}>{n} / หน้า</SelectItem>))}
-                    </SelectContent>
-                  </Select>
-                  <Button variant="outline" size="sm" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>ก่อนหน้า</Button>
-                  <Button variant="outline" size="sm" disabled={safePage >= pages} onClick={() => setPage(safePage + 1)}>ถัดไป</Button>
-                </div>
-              </div>
+              <DataTableFooter
+                className="mt-3 rounded-lg border border-border"
+                borderTop={false}
+                page={safePage}
+                totalPages={pages}
+                totalItems={items.length}
+                itemLabel="รายการ"
+                pageSize={limit}
+                pageSizeOptions={PAGE_SIZES}
+                onPageSizeChange={(v) => { setLimit(Number(v)); setPage(1); }}
+                onPageChange={setPage}
+              />
             )}
           </>
         )}

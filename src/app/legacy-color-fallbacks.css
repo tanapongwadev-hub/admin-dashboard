@@ -4,6 +4,8 @@
   :root {
     --legacy-rgb-danger: 220 38 38;
     --legacy-rgb-danger-soft: 253 234 234;
+    --legacy-rgb-fg-muted: 91 107 128;
+    --legacy-a-fg-muted: 1;
     --legacy-rgb-info: 14 165 233;
     --legacy-rgb-info-soft: 227 244 252;
     --legacy-rgb-navy: 15 39 71;
@@ -19,6 +21,8 @@
     --legacy-rgb-warning-soft: 254 243 224;
   }
   .on-navy {
+    --legacy-rgb-fg-muted: 255 255 255;
+    --legacy-a-fg-muted: 0.52;
     --legacy-rgb-primary: 76 154 239;
     --legacy-rgb-primary-soft: 76 154 239;
     --legacy-a-primary-soft: 0.18;
@@ -34,13 +38,20 @@
     .bg-black\/50 { background-color: rgb(0 0 0 / 0.5); }
     .bg-danger-soft\/30 { background-color: rgb(var(--legacy-rgb-danger-soft) / 0.3); }
     .bg-danger-soft\/40 { background-color: rgb(var(--legacy-rgb-danger-soft) / 0.4); }
+    .bg-danger-soft\/70 { background-color: rgb(var(--legacy-rgb-danger-soft) / 0.7); }
+    .bg-fg-muted\/40 { background-color: rgb(var(--legacy-rgb-fg-muted) / calc(var(--legacy-a-fg-muted) * 0.4)); }
+    .bg-fg-muted\/50 { background-color: rgb(var(--legacy-rgb-fg-muted) / calc(var(--legacy-a-fg-muted) * 0.5)); }
     .bg-info-soft\/60 { background-color: rgb(var(--legacy-rgb-info-soft) / 0.6); }
+    .bg-info-soft\/70 { background-color: rgb(var(--legacy-rgb-info-soft) / 0.7); }
     .bg-info\/20 { background-color: rgb(var(--legacy-rgb-info) / 0.2); }
     .bg-primary-soft\/40 { background-color: rgb(var(--legacy-rgb-primary-soft) / calc(var(--legacy-a-primary-soft) * 0.4)); }
     .bg-primary-soft\/50 { background-color: rgb(var(--legacy-rgb-primary-soft) / calc(var(--legacy-a-primary-soft) * 0.5)); }
     .bg-primary-soft\/60 { background-color: rgb(var(--legacy-rgb-primary-soft) / calc(var(--legacy-a-primary-soft) * 0.6)); }
+    .bg-primary-soft\/70 { background-color: rgb(var(--legacy-rgb-primary-soft) / calc(var(--legacy-a-primary-soft) * 0.7)); }
     .bg-success-soft\/50 { background-color: rgb(var(--legacy-rgb-success-soft) / 0.5); }
     .bg-success-soft\/60 { background-color: rgb(var(--legacy-rgb-success-soft) / 0.6); }
+    .bg-success-soft\/70 { background-color: rgb(var(--legacy-rgb-success-soft) / 0.7); }
+    .bg-surface-2\/20 { background-color: rgb(var(--legacy-rgb-surface-2) / 0.2); }
     .bg-surface-2\/30 { background-color: rgb(var(--legacy-rgb-surface-2) / 0.3); }
     .bg-surface-2\/40 { background-color: rgb(var(--legacy-rgb-surface-2) / 0.4); }
     .bg-surface-2\/45 { background-color: rgb(var(--legacy-rgb-surface-2) / 0.45); }
@@ -53,6 +64,7 @@
     .bg-warning-soft\/30 { background-color: rgb(var(--legacy-rgb-warning-soft) / 0.3); }
     .bg-warning-soft\/40 { background-color: rgb(var(--legacy-rgb-warning-soft) / 0.4); }
     .bg-warning-soft\/60 { background-color: rgb(var(--legacy-rgb-warning-soft) / 0.6); }
+    .bg-warning-soft\/70 { background-color: rgb(var(--legacy-rgb-warning-soft) / 0.7); }
     .bg-warning\/15 { background-color: rgb(var(--legacy-rgb-warning) / 0.15); }
     .bg-warning\/70 { background-color: rgb(var(--legacy-rgb-warning) / 0.7); }
     .bg-white\/10 { background-color: rgb(255 255 255 / 0.1); }
@@ -88,6 +100,7 @@
     .hover\:bg-surface-2\/50:hover { background-color: rgb(var(--legacy-rgb-surface-2) / 0.5); }
     .hover\:bg-surface-2\/60:hover { background-color: rgb(var(--legacy-rgb-surface-2) / 0.6); }
     .hover\:bg-surface-2\/70:hover { background-color: rgb(var(--legacy-rgb-surface-2) / 0.7); }
+    .hover\:bg-surface-2\/80:hover { background-color: rgb(var(--legacy-rgb-surface-2) / 0.8); }
     .hover\:border-info\/50:hover { border-color: rgb(var(--legacy-rgb-info) / 0.5); }
     .hover\:border-primary\/40:hover { border-color: rgb(var(--legacy-rgb-primary) / 0.4); }
     .hover\:border-primary\/50:hover { border-color: rgb(var(--legacy-rgb-primary) / 0.5); }

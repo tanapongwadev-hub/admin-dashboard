@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { PackageCheck, Boxes, CheckCircle2 } from "lucide-react";
+import { PackageCheck, Boxes, CheckCircle2, Loader2, Plus, Printer } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -23,7 +23,11 @@ import {
   receiveMaterialsReceivingAction,
   getSuppliersByMaterialAction,
 } from "@/app/(dashboard)/materials/receiving/actions";
-import type { MaterialReceivingLookups, MaterialReceivingLookup } from "@/lib/api/materials-receiving";
+import type {
+  MaterialReceiving,
+  MaterialReceivingLookups,
+  MaterialReceivingLookup,
+} from "@/lib/api/materials-receiving";
 import { calculateReceivingPreview } from "@/lib/materials-receiving-calculation";
 import { formatNumber, cn } from "@/lib/utils";
 
@@ -43,10 +47,26 @@ function buildLotDatePart(isoDate: string): string {
 }
 
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Bangkok",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 }
 
 const SHEET_RECEIVING_TYPES = new Set(["PIPE", "SHEET", "COIL"]);
+
+const RAW_SHAPE_UNITS: Record<string, string> = {
+  PIPE: "เส้น",
+  SHEET: "แผ่น",
+  COIL: "ม้วน",
+};
+
+function receivingUnitLabel(materialType?: string | null, fallbackUnit?: string | null): string {
+  if (materialType && RAW_SHAPE_UNITS[materialType]) return RAW_SHAPE_UNITS[materialType];
+  return fallbackUnit || "หน่วย";
+}
 
 // The "receiving ticket" — styled after the physical lot label this data
 // becomes once printed and stuck on a box. Punch-hole circles use bg-surface
@@ -55,9 +75,11 @@ const SHEET_RECEIVING_TYPES = new Set(["PIPE", "SHEET", "COIL"]);
 function LotTicket({
   internalLotPreview,
   supplierLotPreview,
+  isAllocated = false,
 }: {
   internalLotPreview: string;
   supplierLotPreview: string;
+  isAllocated?: boolean;
 }) {
   return (
     <div className="relative overflow-hidden rounded-lg border border-dashed border-border-strong bg-surface-2">
@@ -72,7 +94,7 @@ function LotTicket({
         <p className="break-all font-mono text-lg font-semibold uppercase tracking-wide text-fg">
           {internalLotPreview}
         </p>
-        <p className="text-xs text-fg-muted">เลขลำดับ (XXX) ระบบจะกำหนดจริงตอนบันทึก</p>
+        {!isAllocated && <p className="text-xs text-fg-muted">เลขลำดับ (XXX) ระบบจะกำหนดจริงตอนบันทึก</p>}
       </div>
       <div className="border-t border-dashed border-border-strong px-5 py-3">
         <p className="text-xs uppercase tracking-[0.12em] text-fg-muted">Supplier Lot</p>
@@ -89,12 +111,15 @@ export function MaterialsReceivingFormDialog({
   onOpenChange,
   lookups,
   onSaved,
+  onPrint,
   initialMaterialId,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   lookups: MaterialReceivingLookups;
   onSaved: () => void;
+  /** Triggered from the post-receive success state to print QR stickers right away. */
+  onPrint?: (receiving: MaterialReceiving) => void;
   // Pre-selects a material — set when arriving from /materials/pc's
   // "รับเข้า" row action (see materials-receiving-client.tsx). Only read
   // once, at mount, same as every other field here: the parent remounts
@@ -113,6 +138,7 @@ export function MaterialsReceivingFormDialog({
   const [supplierProductionDate, setSupplierProductionDate] = React.useState(todayIso());
   const [supplierId, setSupplierId] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [completedReceiving, setCompletedReceiving] = React.useState<MaterialReceiving | null>(null);
 
   // Suppliers are fetched per materialId and keyed by it — the only setState
   // call happens inside the async .then() callback (a genuine async gap),
@@ -176,6 +202,7 @@ export function MaterialsReceivingFormDialog({
   const internalLotPreview = `CCI-${buildLotDatePart(receiveDate)}-XXX`;
   const supplierLotPreview = supplierProductionDate ? buildLotDatePart(supplierProductionDate) : "";
   const receivesSheets = SHEET_RECEIVING_TYPES.has(selectedMaterial?.materialType ?? "");
+  const displayUnit = receivingUnitLabel(selectedMaterial?.materialType, selectedMaterial?.unit);
   const isFutureProductionDate = supplierProductionDate > receiveDate;
 
   const canSubmit =
@@ -221,7 +248,97 @@ export function MaterialsReceivingFormDialog({
       description: `${result.receiving.internalLotNo} · ${result.receiving.packageCount} กล่อง`,
     });
     onSaved();
-    onOpenChange(false);
+    setCompletedReceiving(result.receiving);
+  }
+
+  function handleReceiveAnother() {
+    setCompletedReceiving(null);
+    setMaterialId("");
+    setReceiveQuantity("");
+    setSupplierId("");
+    setSupplierProductionDate(todayIso());
+  }
+
+  if (completedReceiving) {
+    const completedUnit = receivingUnitLabel(
+      selectedMaterial?.materialType,
+      selectedMaterial?.unit
+    );
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-success-soft text-success-fg">
+                <CheckCircle2 className="size-5" aria-hidden="true" />
+              </span>
+              <div>
+                <DialogTitle>รับเข้าวัตถุดิบสำเร็จ</DialogTitle>
+                <DialogDescription>
+                  บันทึกเข้าสต็อกและสร้างรหัส QR เรียบร้อยแล้ว สามารถพิมพ์สติกเกอร์แปะกล่องได้ทันที
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-4 py-2">
+            <LotTicket
+              internalLotPreview={completedReceiving.internalLotNo}
+              supplierLotPreview={completedReceiving.supplierLotNo ?? ""}
+              isAllocated
+            />
+
+            <dl className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-surface-2/40 p-4 text-sm">
+              <div className="col-span-2">
+                <dt className="text-xs text-fg-muted">วัสดุ</dt>
+                <dd className="mt-0.5 font-medium text-fg">
+                  <span className="font-mono text-xs text-primary">
+                    {completedReceiving.material?.code ?? selectedMaterial?.code ?? "—"}
+                  </span>{" "}
+                  {completedReceiving.material?.name ?? selectedMaterial?.name ?? ""}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-fg-muted">จำนวนที่รับเข้า</dt>
+                <dd className="mt-0.5 font-semibold tabular-nums text-fg">
+                  {formatNumber(Number(completedReceiving.receiveQuantity))} {completedUnit}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-fg-muted">จำนวนกล่อง / QR ย่อย</dt>
+                <dd className="mt-0.5 font-semibold tabular-nums text-fg">
+                  {formatNumber(completedReceiving.packageCount)} กล่อง
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <DialogFooter className="flex-wrap gap-2">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              ปิด
+            </Button>
+            <Button type="button" variant="outline" onClick={handleReceiveAnother}>
+              <Plus className="size-4" aria-hidden="true" /> รับเข้ารายการถัดไป
+            </Button>
+            {onPrint && (
+              <Button
+                type="button"
+                onClick={() => {
+                  const target = completedReceiving;
+                  onOpenChange(false);
+                  onPrint(target);
+                }}
+              >
+                <Printer className="size-4" aria-hidden="true" />
+                {completedReceiving.packageCount > 0
+                  ? `พิมพ์ QR Code (${completedReceiving.packageCount} กล่อง)`
+                  : "พิมพ์ QR Code"}
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
   }
 
   return (
@@ -299,7 +416,9 @@ export function MaterialsReceivingFormDialog({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="mr-receive-qty">{receivesSheets ? "จำนวนรับเข้า (แผ่น)" : "จำนวนรับเข้า"}</Label>
+                <Label htmlFor="mr-receive-qty">
+                  {selectedMaterial ? `จำนวนรับเข้า (${displayUnit})` : "จำนวนรับเข้า"}
+                </Label>
                 <Input
                   id="mr-receive-qty"
                   type="number"
@@ -349,7 +468,7 @@ export function MaterialsReceivingFormDialog({
                   <div>
                     <dt className="text-fg-muted">จำนวนรับเข้าจริง</dt>
                     <dd className="font-semibold tabular-nums text-fg">
-                      {formatNumber(receiveQty)} {receivesSheets ? "แผ่น" : selectedMaterial.unit}
+                      {formatNumber(receiveQty)} {displayUnit}
                     </dd>
                   </div>
                   <div>
@@ -390,7 +509,8 @@ export function MaterialsReceivingFormDialog({
                   <Badge variant="primary">เต็ม</Badge>
                 </div>
                 <p className="mt-4 text-3xl font-bold tabular-nums text-primary">
-                  {formatNumber(preview.convertedQuantity)} <span className="text-sm font-medium">แผ่น</span>
+                  {formatNumber(preview.convertedQuantity)}{" "}
+                  <span className="text-sm font-medium">{displayUnit}</span>
                 </p>
                 <p className="mt-3 text-xs text-fg-secondary">
                   แสดงจำนวนรับเข้าเต็มทั้งหมด ต้องแปรรูปก่อนจึงแบ่งตามจำนวนบรรจุ
@@ -466,11 +586,16 @@ export function MaterialsReceivingFormDialog({
         </div>
 
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="outline" disabled={isSubmitting} onClick={() => onOpenChange(false)}>
             ยกเลิก
           </Button>
           <Button type="button" onClick={handleConfirmReceive} disabled={!canSubmit}>
-            <PackageCheck className="h-3.5 w-3.5" /> ยืนยันการรับเข้า
+            {isSubmitting ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <PackageCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            ยืนยันการรับเข้า
           </Button>
         </DialogFooter>
       </DialogContent>
