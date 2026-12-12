@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/incompatible-library -- Subscription-based RHF/TanStack components explicitly opt out of React Compiler via "use no memo" below. */
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import { FieldError } from "@/components/ui/field-error";
 import { useState, useTransition } from 'react';
 import { Controller, useFieldArray, useForm, type UseFieldArrayReturn, type UseFormReturn } from 'react-hook-form';
@@ -100,14 +101,23 @@ export function EngineeringFormDialog({ scope, kind, owner, materials, processSt
         <legend className="sr-only">ข้อมูล{kind === 'bom' ? ' BOM' : ' Workflow'}</legend>
         {error && <p role="alert" className="rounded-md bg-danger-soft p-3 text-sm text-danger-fg">{error}</p>}
         <div className="flex items-start gap-3 rounded-lg border border-border bg-surface-2/40 p-4"><Package className="mt-1 size-5 shrink-0 text-fg-muted" aria-hidden="true" /><div className="min-w-0 flex-1"><p className="text-xs text-fg-muted">{scope === 'materials' ? 'วัสดุปลายทาง' : 'สินค้าปลายทาง'}</p><p className="mt-1 break-words text-sm font-semibold text-fg">{owner.name}</p><p className="mt-1 break-all text-xs text-fg-secondary">{owner.code}</p></div><span className="shrink-0 rounded-md border border-border bg-surface px-2 py-1 text-xs text-fg-secondary">{editing && base ? `${base.version} · ฉบับร่าง` : base ? `ต่อจาก ${base.version}` : 'ฉบับร่าง'}</span></div>
-        {kind === 'bom' && <div className="space-y-1.5"><Label htmlFor="engineering-spec">ข้อมูลจำเพาะ <span className="font-normal text-fg-muted">(ไม่บังคับ)</span></Label><Input id="engineering-spec" placeholder="เช่น สูตรประกอบสำหรับชิ้นงานมาตรฐาน" maxLength={500} {...form.register('specification')} /></div>}
+        {kind === 'bom' && <FormField
+                             label={<>ข้อมูลจำเพาะ <span className="font-normal text-fg-muted">(ไม่บังคับ)</span></>}
+                           >
+                             <Input id="engineering-spec" placeholder="เช่น สูตรประกอบสำหรับชิ้นงานมาตรฐาน" maxLength={500} {...form.register('specification')} />
+                           </FormField>}
         {kind === 'workflow' ? <WorkflowStepsEditor form={form} rows={rows} selected={selected} processSteps={processSteps} pending={pending} /> : <div className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-2"><div><h3 className="text-sm font-semibold text-fg">{kind === 'bom' ? 'รายการส่วนประกอบ' : 'ขั้นตอนกระบวนการ'}</h3><p className="mt-1 text-xs text-fg-muted">{kind === 'bom' ? 'เลือกวัสดุไม่ซ้ำกัน และระบุจำนวนตามหน่วยของวัสดุ' : 'เรียงขั้นตอนตามลำดับการทำงาน'}</p></div><span className="text-xs tabular-nums text-fg-secondary">{rows.fields.length} / {kind === 'bom' ? 200 : 100} รายการ</span></div>
         {rows.fields.map((row, index) => <section key={row.id} className="space-y-4 rounded-lg border border-border bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3"><h3 className="text-sm font-semibold text-fg"><span className="mr-2 inline-flex size-7 items-center justify-center rounded-md bg-surface-2 text-xs tabular-nums text-fg-secondary">{index + 1}</span>{kind === 'bom' ? (materials.find((material) => material.id === selected[index]?.materialId)?.name || 'เลือกส่วนประกอบ') : 'ขั้นตอน'}</h3><div className="flex gap-1"><Button type="button" variant="ghost" size="sm" aria-label="เลื่อนขึ้น" disabled={pending || index === 0} onClick={() => rows.move(index, index - 1)}><ArrowUp className="size-4" /></Button><Button type="button" variant="ghost" size="sm" aria-label="เลื่อนลง" disabled={pending || index === rows.fields.length - 1} onClick={() => rows.move(index, index + 1)}><ArrowDown className="size-4" /></Button><Button type="button" variant="ghost" size="sm" aria-label="นำรายการออก" disabled={pending || rows.fields.length === 1} onClick={() => rows.remove(index)}><Trash2 className="size-4" /></Button></div></div>
           {kind === 'bom' ? <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
             <div className="space-y-1.5"><Label htmlFor={`component-${index}`}>วัสดุส่วนประกอบ *</Label>{materialsForOwner.filter(isPickableComponent).length === 0 ? <MasterDataEmptyLink href="/materials/catalog" resourceLabel="วัสดุส่วนประกอบ" /> : <Controller control={form.control} name={`entries.${index}.materialId`} render={({ field }) => <SearchableFilterSelect id={`component-${index}`} label="วัสดุส่วนประกอบ" value={field.value} onChange={field.onChange} onBlur={field.onBlur} triggerRef={field.ref} disabled={pending} invalid={!!form.formState.errors.entries?.[index]?.materialId} placeholder="เลือกรหัสหรือชื่อวัสดุ" allLabel="เลือกวัสดุส่วนประกอบ" searchPlaceholder="ค้นหารหัสหรือชื่อวัสดุ..." options={materialsForOwner.filter((material) => material.id === field.value || (isPickableComponent(material) && !selected.some((entry) => entry.materialId === material.id))).map((material) => ({ value: material.id, label: `${material.code} · ${material.name}` }))} />} />}{form.formState.errors.entries?.[index]?.materialId && <FieldError message={form.formState.errors.entries?.[index]?.materialId?.message} />}</div>
-            <div className="space-y-1.5"><Label htmlFor={`quantity-${index}`}>จำนวนที่ใช้ * ({materials.find((material) => material.id === selected[index]?.materialId)?.unit?.nameTh || 'หน่วยวัสดุ'})</Label><Input id={`quantity-${index}`} type="number" inputMode="decimal" required min="0.0001" step="0.0001" max="1000000000" {...form.register(`entries.${index}.quantity`, { valueAsNumber: true })} aria-invalid={!!form.formState.errors.entries?.[index]?.quantity} />{form.formState.errors.entries?.[index]?.quantity && <FieldError message={form.formState.errors.entries?.[index]?.quantity?.message} />}</div>
+            <FormField
+              label={<>จำนวนที่ใช้ * ({materials.find((material) => material.id === selected[index]?.materialId)?.unit?.nameTh || 'หน่วยวัสดุ'})</>}
+              error={form.formState.errors.entries?.[index]?.quantity ? form.formState.errors.entries?.[index]?.quantity?.message : undefined}
+            >
+              <Input id={`quantity-${index}`} type="number" inputMode="decimal" required min="0.0001" step="0.0001" max="1000000000" {...form.register(`entries.${index}.quantity`, { valueAsNumber: true })} />
+            </FormField>
             <Controller
               control={form.control}
               name={`entries.${index}.isScrap`}
@@ -125,13 +135,30 @@ export function EngineeringFormDialog({ scope, kind, owner, materials, processSt
                   เศษวัสดุ
                 </Label>
               )}
-            /><div className="space-y-1.5"><Label htmlFor={`wastage-${index}`}>เผื่อสูญเสีย (%)</Label><Input id={`wastage-${index}`} type="number" min="0" max="100" step="0.0001" {...form.register(`entries.${index}.wastagePercent`, { valueAsNumber: true })} />{form.formState.errors.entries?.[index]?.wastagePercent && <p role="alert" className="text-xs text-danger">ระบุค่าระหว่าง 0–100</p>}</div>
-          </div> : <div className="space-y-1.5"><Label htmlFor={`process-${index}`}>ขั้นตอนกระบวนการ</Label>{processSteps.length === 0 ? <MasterDataEmptyLink href="/master-data/process-steps" resourceLabel="ขั้นตอนกระบวนการ" /> : <Controller control={form.control} name={`entries.${index}.processStepId`} render={({ field }) => <Select value={field.value} onValueChange={field.onChange} disabled={pending}><SelectTrigger id={`process-${index}`} ref={field.ref} onBlur={field.onBlur} aria-invalid={!!form.formState.errors.entries?.[index]?.processStepId}><SelectValue placeholder="เลือกขั้นตอน" /></SelectTrigger><SelectContent>{processSteps.map((step) => <SelectItem key={step.id} value={step.id}>{step.code} · {step.nameTh}</SelectItem>)}</SelectContent></Select>} />}{form.formState.errors.entries?.[index]?.processStepId && <FieldError message={form.formState.errors.entries?.[index]?.processStepId?.message} />}</div>}
-          <div className="space-y-1.5"><Label htmlFor={`description-${index}`}>{kind === 'bom' ? 'หมายเหตุส่วนประกอบ' : 'รายละเอียดขั้นตอน'}</Label><Input id={`description-${index}`} maxLength={255} {...form.register(`entries.${index}.description`)} /></div>
+            /><FormField
+                label="เผื่อสูญเสีย (%)"
+                error={form.formState.errors.entries?.[index]?.wastagePercent ? "ระบุค่าระหว่าง 0–100" : undefined}
+              >
+                <Input id={`wastage-${index}`} type="number" min="0" max="100" step="0.0001" {...form.register(`entries.${index}.wastagePercent`, { valueAsNumber: true })} />
+              </FormField>
+          </div> : <FormField
+                     id={`process-${index}`}
+                     label="ขั้นตอนกระบวนการ"
+                     error={form.formState.errors.entries?.[index]?.processStepId ? form.formState.errors.entries?.[index]?.processStepId?.message : undefined}
+                   >
+                     {(a11y) => (
+                       processSteps.length === 0 ? <MasterDataEmptyLink href="/master-data/process-steps" resourceLabel="ขั้นตอนกระบวนการ" /> : <Controller control={form.control} name={`entries.${index}.processStepId`} render={({ field }) => <Select value={field.value} onValueChange={field.onChange} disabled={pending}><SelectTrigger {...a11y} ref={field.ref} onBlur={field.onBlur}><SelectValue placeholder="เลือกขั้นตอน" /></SelectTrigger><SelectContent>{processSteps.map((step) => <SelectItem key={step.id} value={step.id}>{step.code} · {step.nameTh}</SelectItem>)}</SelectContent></Select>} />
+                     )}
+                   </FormField>}
+          <FormField label={kind === 'bom' ? 'หมายเหตุส่วนประกอบ' : 'รายละเอียดขั้นตอน'}>
+            <Input id={`description-${index}`} maxLength={255} {...form.register(`entries.${index}.description`)} />
+          </FormField>
         </section>)}
         <Button type="button" variant="secondary" className="min-h-11 w-full border-dashed" disabled={pending || rows.fields.length >= (kind === 'bom' ? 200 : 100)} onClick={() => rows.append(emptyEntry())}><Plus className="mr-1 size-4" />เพิ่ม{kind === 'bom' ? 'ส่วนประกอบ' : 'ขั้นตอน'}</Button>
         </div>}
-        <div className="space-y-1.5"><Label htmlFor="engineering-remark">หมายเหตุเพิ่มเติม (ไม่บังคับ)</Label><Input id="engineering-remark" maxLength={1000} {...form.register('remark')} /></div>
+        <FormField label="หมายเหตุเพิ่มเติม (ไม่บังคับ)">
+          <Input id="engineering-remark" maxLength={1000} {...form.register('remark')} />
+        </FormField>
       </fieldset>
       </div>
       <DialogFooter className="shrink-0 flex-wrap"><p className="text-xs text-fg-muted sm:mr-auto">บันทึกเป็นร่างก่อนตรวจสอบและเปิดใช้งาน</p><Button type="button" variant="secondary" disabled={pending} onClick={onClose}>ยกเลิก</Button><Button type="submit" variant={canActivate ? 'outline' : 'primary'} disabled={pending}><Save className="mr-2 size-4" aria-hidden="true" />{pending ? 'กำลังบันทึก…' : 'บันทึกร่าง'}</Button>{canActivate && <Button type="button" disabled={pending} onClick={form.handleSubmit((values) => submit(values, true))}><CheckCircle2 className="mr-2 size-4" aria-hidden="true" />{pending ? 'กำลังบันทึก…' : 'บันทึกและเปิดใช้งาน'}</Button>}</DialogFooter>
@@ -200,19 +227,25 @@ function WorkflowStepsEditor({ form, rows, selected, processSteps, pending }: {
           </div>
           <div className={`mb-3 min-w-0 flex-1 space-y-3 rounded-lg border bg-surface p-3 ${error ? 'border-danger' : 'border-border'}`}>
             <div className="flex flex-wrap items-start gap-2">
-              <div className="min-w-0 flex-1 basis-56 space-y-1.5">
-                <Label htmlFor={`process-${index}`}>ขั้นตอนที่ {stepNo} <span className="text-danger">*</span></Label>
-                {processSteps.length > 0 && <Controller control={form.control} name={`entries.${index}.processStepId`} render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange} disabled={pending}>
-                    <SelectTrigger id={`process-${index}`} ref={field.ref} onBlur={field.onBlur} aria-invalid={!!error} aria-describedby={error ? `process-${index}-error` : undefined}>
-                      <SelectValue placeholder="เลือกขั้นตอนกระบวนการ" />
-                    </SelectTrigger>
-                    <SelectContent searchPlaceholder="ค้นหารหัสหรือชื่อขั้นตอน...">
-                      {processSteps.map((step) => <SelectItem key={step.id} value={step.id} textValue={`${step.code} ${step.nameTh} ${step.nameEn ?? ''}`}>{step.code} · {step.nameTh}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                )} />}
-              </div>
+              <FormField
+                id={`process-${index}`}
+                label={<>ขั้นตอนที่ {stepNo}</>}
+                required
+                className="flex-1 basis-56"
+              >
+                {(a11y) => (
+                  processSteps.length > 0 && <Controller control={form.control} name={`entries.${index}.processStepId`} render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange} disabled={pending}>
+                      <SelectTrigger {...a11y} ref={field.ref} onBlur={field.onBlur}>
+                        <SelectValue placeholder="เลือกขั้นตอนกระบวนการ" />
+                      </SelectTrigger>
+                      <SelectContent searchPlaceholder="ค้นหารหัสหรือชื่อขั้นตอน...">
+                        {processSteps.map((step) => <SelectItem key={step.id} value={step.id} textValue={`${step.code} ${step.nameTh} ${step.nameEn ?? ''}`}>{step.code} · {step.nameTh}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  )} />
+                )}
+              </FormField>
               <div className="flex shrink-0 items-center gap-1 pt-6" role="group" aria-label={`จัดการขั้นตอนที่ ${stepNo}`}>
                 <Button type="button" variant="ghost" size="icon" aria-label={`เลื่อนขั้นตอนที่ ${stepNo} ขึ้น`} title="เลื่อนขึ้น" disabled={pending || index === 0} onClick={() => rows.move(index, index - 1)}><ArrowUp className="size-4" /></Button>
                 <Button type="button" variant="ghost" size="icon" aria-label={`เลื่อนขั้นตอนที่ ${stepNo} ลง`} title="เลื่อนลง" disabled={pending || index === rows.fields.length - 1} onClick={() => rows.move(index, index + 1)}><ArrowDown className="size-4" /></Button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import { Loader2, PackagePlus, Printer, XCircle } from "lucide-react";
 import * as React from "react";
 import { useState } from "react";
@@ -8,6 +9,7 @@ import {
   closeProductionOrderRemainingAction,
   recordProductionOrderOutputAction,
 } from "@/app/(dashboard)/production/products/orders/actions";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -139,8 +141,7 @@ export function ProductionOrderLineHold({
             <span className="font-normal text-fg-muted"> — QR จะสร้างจากจำนวนที่ผลิตจริงเท่านั้น</span>
           </p>
           <div className="grid gap-3 sm:grid-cols-[8rem_10rem_8rem_1fr]">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${id}-qty`}>จำนวนที่ผลิตได้</Label>
+            <FormField label="จำนวนที่ผลิตได้">
               <Input
                 id={`${id}-qty`}
                 type="number"
@@ -149,24 +150,18 @@ export function ProductionOrderLineHold({
                 max={line.remainingQuantity}
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
-                aria-invalid={overHold || undefined}
-                aria-describedby={`${id}-qty-hint`}
                 required
               />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${id}-date`}>วันที่ผลิต</Label>
-              <Input
+            </FormField>
+            <FormField label="วันที่ผลิต">
+              <DatePicker
                 id={`${id}-date`}
-                type="date"
                 max={today}
                 value={workDate}
-                onChange={(e) => setWorkDate(e.target.value || today)}
-                required
+                onChange={(value) => setWorkDate(value || today)}
               />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${id}-shift`}>กะ (ไม่บังคับ)</Label>
+            </FormField>
+            <FormField label="กะ (ไม่บังคับ)">
               <Input
                 id={`${id}-shift`}
                 value={shift}
@@ -174,16 +169,15 @@ export function ProductionOrderLineHold({
                 placeholder="เช่น A, เช้า"
                 onChange={(e) => setShift(e.target.value)}
               />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${id}-remark`}>หมายเหตุ (ไม่บังคับ)</Label>
+            </FormField>
+            <FormField label="หมายเหตุ (ไม่บังคับ)">
               <Input
                 id={`${id}-remark`}
                 value={remark}
                 maxLength={500}
                 onChange={(e) => setRemark(e.target.value)}
               />
-            </div>
+            </FormField>
           </div>
           <p id={`${id}-qty-hint`} className={`text-xs ${overHold ? "text-danger" : "text-fg-secondary"}`} role={overHold ? "alert" : undefined}>
             {overHold

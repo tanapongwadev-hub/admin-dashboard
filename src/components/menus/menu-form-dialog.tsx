@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/incompatible-library -- Subscription-based RHF/TanStack components explicitly opt out of React Compiler via "use no memo" below. */
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
@@ -168,91 +169,96 @@ export function MenuFormDialog({
 
           <div className="flex-1 scroll-cue-y overflow-y-auto px-6 py-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="menu-code">รหัสเมนู <span className="text-danger">*</span></Label>
+              <FormField
+                label="รหัสเมนู"
+                required
+                error={errors.code?.message}
+                hint="ต้องไม่ซ้ำ ระบบจะบันทึกเป็นตัวพิมพ์ใหญ่"
+              >
                 <Input
                   id="menu-code"
                   placeholder="MATERIAL_VIEW"
                   autoComplete="off"
-                  aria-invalid={errors.code ? true : undefined}
-                  aria-describedby={errors.code ? "menu-code-error" : "menu-code-hint"}
                   {...register("code")}
                 />
-                <FieldError id="menu-code-error" message={errors.code?.message} />
-                {!errors.code && <p id="menu-code-hint" className="text-xs text-fg-muted">ต้องไม่ซ้ำ ระบบจะบันทึกเป็นตัวพิมพ์ใหญ่</p>}
-              </div>
+              </FormField>
 
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="menu-type">ชนิดเมนู <span className="text-danger">*</span></Label>
-                <Controller
-                  name="menuType"
-                  control={control}
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange} disabled={!isEdit && selectedParentId !== ROOT_VALUE}>
-                      <SelectTrigger id="menu-type" aria-describedby="menu-type-hint">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="MAIN" disabled={isEdit ? menu!.depth > 0 : selectedParentId !== ROOT_VALUE}>เมนูหลัก</SelectItem>
-                        <SelectItem value="SUB" disabled={isEdit ? menu!.depth === 0 : selectedParentId === ROOT_VALUE}>เมนูย่อย</SelectItem>
-                        <SelectItem value="BUTTON" disabled={hasChildren}>ปุ่มคำสั่ง</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                <p id="menu-type-hint" className="text-xs text-fg-muted">เมนูใต้ parent ใหม่จะถูกกำหนดเป็นเมนูย่อยอัตโนมัติ</p>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="menu-name-th">ชื่อภาษาไทย <span className="text-danger">*</span></Label>
-                <Input id="menu-name-th" placeholder="วัตถุดิบ" aria-invalid={errors.nameTh ? true : undefined} aria-describedby={errors.nameTh ? "menu-name-th-error" : undefined} {...register("nameTh")} />
-                <FieldError id="menu-name-th-error" message={errors.nameTh?.message} />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="menu-name-en">ชื่อภาษาอังกฤษ <span className="text-danger">*</span></Label>
-                <Input id="menu-name-en" placeholder="Materials" aria-invalid={errors.nameEn ? true : undefined} aria-describedby={errors.nameEn ? "menu-name-en-error" : undefined} {...register("nameEn")} />
-                <FieldError id="menu-name-en-error" message={errors.nameEn?.message} />
-              </div>
-
-              {!isEdit && (
-                <div className="flex flex-col gap-1.5 sm:col-span-2">
-                  <Label htmlFor="menu-parent">ตำแหน่งเริ่มต้น</Label>
+              <FormField
+                id="menu-type"
+                label="ชนิดเมนู"
+                required
+                hint="เมนูใต้ parent ใหม่จะถูกกำหนดเป็นเมนูย่อยอัตโนมัติ"
+              >
+                {(a11y) => (
                   <Controller
-                    name="parentId"
+                    name="menuType"
                     control={control}
                     render={({ field }) => (
-                      <Select
-                        value={field.value}
-                        onValueChange={(value) => {
-                          field.onChange(value);
-                          setValue("menuType", value === ROOT_VALUE ? "MAIN" : "SUB", { shouldValidate: true });
-                        }}
-                      >
-                        <SelectTrigger id="menu-parent"><SelectValue /></SelectTrigger>
+                      <Select value={field.value} onValueChange={field.onChange} disabled={!isEdit && selectedParentId !== ROOT_VALUE}>
+                        <SelectTrigger {...a11y}>
+                          <SelectValue />
+                        </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value={ROOT_VALUE}>ระดับบนสุด</SelectItem>
-                          {eligibleParents.map((item) => (
-                            <SelectItem key={item.id} value={item.id}>
-                              {`${"— ".repeat(item.depth + 1)}${item.nameTh}`}
-                            </SelectItem>
-                          ))}
+                          <SelectItem value="MAIN" disabled={isEdit ? menu!.depth > 0 : selectedParentId !== ROOT_VALUE}>เมนูหลัก</SelectItem>
+                          <SelectItem value="SUB" disabled={isEdit ? menu!.depth === 0 : selectedParentId === ROOT_VALUE}>เมนูย่อย</SelectItem>
+                          <SelectItem value="BUTTON" disabled={hasChildren}>ปุ่มคำสั่ง</SelectItem>
                         </SelectContent>
                       </Select>
                     )}
                   />
-                  <p className="text-xs text-fg-muted">
-                    ขั้นตอนนี้สร้างรายการเมนูเท่านั้น ผู้ใช้ทั่วไปจะเห็นเมนูหลังจากได้รับ permission ที่เกี่ยวข้อง
-                  </p>
-                </div>
+                )}
+              </FormField>
+
+              <FormField label="ชื่อภาษาไทย" required error={errors.nameTh?.message}>
+                <Input id="menu-name-th" placeholder="วัตถุดิบ" {...register("nameTh")} />
+              </FormField>
+
+              <FormField label="ชื่อภาษาอังกฤษ" required error={errors.nameEn?.message}>
+                <Input id="menu-name-en" placeholder="Materials" {...register("nameEn")} />
+              </FormField>
+
+              {!isEdit && (
+                <FormField
+                  id="menu-parent"
+                  label="ตำแหน่งเริ่มต้น"
+                  hint="ขั้นตอนนี้สร้างรายการเมนูเท่านั้น ผู้ใช้ทั่วไปจะเห็นเมนูหลังจากได้รับ permission ที่เกี่ยวข้อง"
+                  className="sm:col-span-2"
+                >
+                  {(a11y) => (
+                    <Controller
+                      name="parentId"
+                      control={control}
+                      render={({ field }) => (
+                        <Select
+                          value={field.value}
+                          onValueChange={(value) => {
+                            field.onChange(value);
+                            setValue("menuType", value === ROOT_VALUE ? "MAIN" : "SUB", { shouldValidate: true });
+                          }}
+                        >
+                          <SelectTrigger {...a11y}><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value={ROOT_VALUE}>ระดับบนสุด</SelectItem>
+                            {eligibleParents.map((item) => (
+                              <SelectItem key={item.id} value={item.id}>
+                                {`${"— ".repeat(item.depth + 1)}${item.nameTh}`}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                  )}
+                </FormField>
               )}
 
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="menu-path">เส้นทาง</Label>
-                <Input id="menu-path" placeholder="/materials" autoComplete="off" aria-invalid={errors.path ? true : undefined} aria-describedby={errors.path ? "menu-path-error" : "menu-path-hint"} {...register("path")} />
-                <FieldError id="menu-path-error" message={errors.path?.message} />
-                {!errors.path && <p id="menu-path-hint" className="text-xs text-fg-muted">เว้นว่างได้สำหรับเมนูที่ใช้จัดกลุ่ม</p>}
-              </div>
+              <FormField
+                label="เส้นทาง"
+                error={errors.path?.message}
+                hint="เว้นว่างได้สำหรับเมนูที่ใช้จัดกลุ่ม"
+              >
+                <Input id="menu-path" placeholder="/materials" autoComplete="off" {...register("path")} />
+              </FormField>
 
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="menu-icon">ไอคอน</Label>

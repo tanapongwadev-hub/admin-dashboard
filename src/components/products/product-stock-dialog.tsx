@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -8,8 +9,6 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { FieldError } from "@/components/ui/field-error";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getProductStockAction, recordProductStockAction } from "@/app/(dashboard)/engineering/products/stock-actions";
@@ -79,18 +78,28 @@ export function ProductStockDialog({ product, canManageStock, onClose, onSaved }
             <form onSubmit={(event) => void form.handleSubmit(submit)(event)} className="rounded-md border border-border bg-surface-2/40 p-4">
               <h3 className="mb-3 text-sm font-semibold text-fg">บันทึกความเคลื่อนไหว</h3>
               <fieldset disabled={pending} className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="stock-type">ประเภทรายการ</Label>
-                  <Controller control={form.control} name="type" render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange} disabled={pending}>
-                      <SelectTrigger id="stock-type" ref={field.ref} onBlur={field.onBlur}><SelectValue /></SelectTrigger>
-                      <SelectContent><SelectItem value="receive">รับเข้าสินค้าสำเร็จรูป</SelectItem><SelectItem value="issue">จ่ายออกสินค้าสำเร็จรูป</SelectItem></SelectContent>
-                    </Select>
-                  )} />
-                </div>
-                <div className="space-y-1.5"><Label htmlFor="stock-quantity">จำนวน ({product.unit?.nameTh || product.unit?.code || "หน่วยสินค้า"})</Label><Input id="stock-quantity" type="number" min="0.0001" max="1000000000" step="0.0001" required {...form.register("quantity", { valueAsNumber: true })} aria-invalid={!!form.formState.errors.quantity} />{form.formState.errors.quantity && <FieldError message={form.formState.errors.quantity.message} />}</div>
-                <div className="space-y-1.5"><Label htmlFor="stock-reference">เลขที่เอกสารอ้างอิง</Label><Input id="stock-reference" required maxLength={100} placeholder="เช่น ใบรับสินค้า / ใบส่งสินค้า" {...form.register("referenceNo")} aria-invalid={!!form.formState.errors.referenceNo} />{form.formState.errors.referenceNo && <FieldError message={form.formState.errors.referenceNo.message} />}</div>
-                <div className="space-y-1.5"><Label htmlFor="stock-remark">หมายเหตุ</Label><Input id="stock-remark" maxLength={1000} {...form.register("remark")} /></div>
+                <FormField id="stock-type" label="ประเภทรายการ">
+                  {(a11y) => (
+                    <Controller control={form.control} name="type" render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange} disabled={pending}>
+                        <SelectTrigger {...a11y} ref={field.ref} onBlur={field.onBlur}><SelectValue /></SelectTrigger>
+                        <SelectContent><SelectItem value="receive">รับเข้าสินค้าสำเร็จรูป</SelectItem><SelectItem value="issue">จ่ายออกสินค้าสำเร็จรูป</SelectItem></SelectContent>
+                      </Select>
+                    )} />
+                  )}
+                </FormField>
+                <FormField
+                  label={<>จำนวน ({product.unit?.nameTh || product.unit?.code || "หน่วยสินค้า"})</>}
+                  error={form.formState.errors.quantity?.message}
+                >
+                  <Input id="stock-quantity" type="number" min="0.0001" max="1000000000" step="0.0001" required {...form.register("quantity", { valueAsNumber: true })} />
+                </FormField>
+                <FormField label="เลขที่เอกสารอ้างอิง" error={form.formState.errors.referenceNo?.message}>
+                  <Input id="stock-reference" required maxLength={100} placeholder="เช่น ใบรับสินค้า / ใบส่งสินค้า" {...form.register("referenceNo")} />
+                </FormField>
+                <FormField label="หมายเหตุ">
+                  <Input id="stock-remark" maxLength={1000} {...form.register("remark")} />
+                </FormField>
                 <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2"><p className="text-xs text-fg-muted">บันทึกแล้วมีผลต่อยอดคงเหลือทันที</p><Button type="submit" disabled={pending}>{pending ? "กำลังบันทึก…" : "ยืนยันรายการ"}</Button></div>
               </fieldset>
             </form>

@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
 import { toast } from "sonner";
 import { CircleAlert, Loader2 } from "lucide-react";
@@ -151,8 +152,7 @@ export function IssueReportInlineForm({
         </div>
       </div>
 
-      <div className="space-y-1.5">
-        <Label htmlFor={`${idPrefix}-description`}>รายละเอียด (ถ้ามี)</Label>
+      <FormField label="รายละเอียด (ถ้ามี)">
         <Textarea
           id={`${idPrefix}-description`}
           rows={2}
@@ -161,7 +161,7 @@ export function IssueReportInlineForm({
           onChange={(e) => setDescription(e.target.value)}
           placeholder="อธิบายสิ่งที่ผิดปกติ"
         />
-      </div>
+      </FormField>
 
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={saving}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
 import Link from "next/link";
 import { AlertTriangle, Loader2, PackageCheck } from "lucide-react";
@@ -12,7 +13,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import type { SalesOrderDetail, SalesOrderLine, SalesShortfall } from "@/lib/api/sales";
@@ -43,8 +43,7 @@ export function SalesOrderCancelDialog({
               : "กล่อง FG ที่จองไว้ในใบจัดงานขายจะถูกปล่อยคืนให้ออเดอร์อื่นใช้ได้"}
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-1.5">
-          <Label htmlFor="so-cancel-reason">เหตุผลการยกเลิก *</Label>
+        <FormField label="เหตุผลการยกเลิก" required>
           <Textarea
             id="so-cancel-reason"
             rows={3}
@@ -52,7 +51,7 @@ export function SalesOrderCancelDialog({
             maxLength={500}
             onChange={(e) => setReason(e.target.value)}
           />
-        </div>
+        </FormField>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             ปิด

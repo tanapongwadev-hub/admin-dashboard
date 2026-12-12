@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -14,7 +15,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { BoardStep, LineBoard, StepTag } from "@/lib/api/production-lots";
 import { currentProductionDay, formatThaiDate, type Shift } from "@/lib/production-day";
@@ -143,8 +143,7 @@ export function TransferDialog({
               ))}
             </div>
             {mode === "FIFO" && (
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="tf-qty">จำนวนที่ส่ง (ชิ้น)</Label>
+              <FormField label="จำนวนที่ส่ง (ชิ้น)">
                 <Input
                   id="tf-qty"
                   type="number"
@@ -155,7 +154,7 @@ export function TransferDialog({
                   onChange={(e) => setQty(e.target.value)}
                   autoFocus
                 />
-              </div>
+              </FormField>
             )}
             <div className="overflow-hidden rounded-md border border-border">
               <Table reorderable>
@@ -196,8 +195,12 @@ export function TransferDialog({
                 </TableBody>
               </Table>
             </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="tf-pack">ชิ้นต่อกล่อง (สร้าง QR ต่อกล่อง)</Label>
+            <FormField
+              label="ชิ้นต่อกล่อง (สร้าง QR ต่อกล่อง)"
+              hint={<>{total > 0 && packNum > 0
+                  ? `ส่ง ${total} ชิ้น → ประมาณ ${Math.ceil(total / packNum)} กล่อง ต่อ Lot ที่ส่ง (แยกตาม Lot ต้นทาง)`
+                  : "กรอกจำนวนที่ส่ง"}</>}
+            >
               <Input
                 id="tf-pack"
                 type="number"
@@ -206,12 +209,7 @@ export function TransferDialog({
                 value={packSize}
                 onChange={(e) => setPackSize(e.target.value)}
               />
-              <p className="text-xs text-fg-secondary">
-                {total > 0 && packNum > 0
-                  ? `ส่ง ${total} ชิ้น → ประมาณ ${Math.ceil(total / packNum)} กล่อง ต่อ Lot ที่ส่ง (แยกตาม Lot ต้นทาง)`
-                  : "กรอกจำนวนที่ส่ง"}
-              </p>
-            </div>
+            </FormField>
             <DayShiftFields idPrefix="tf" date={date} shift={shift} onDate={setDate} onShift={setShift} />
             <p role={over || overLot ? "alert" : undefined} className={over || overLot ? "text-xs text-danger" : "text-xs text-fg-secondary"}>
               {over

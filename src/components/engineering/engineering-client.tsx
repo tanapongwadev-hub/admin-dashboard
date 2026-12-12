@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Label } from '@/components/ui/label';
+import { FormField } from '@/components/ui/form-field';
 import { SearchableFilterSelect } from '@/components/ui/searchable-filter-select';
 import { MasterDataEmptyLink } from '@/components/ui/master-data-empty-link';
 import { activateEngineeringAction, deleteEngineeringAction, engineeringHistoryAction } from '@/app/(dashboard)/engineering/bom/actions';
@@ -33,21 +33,28 @@ export function EngineeringClient(props: Props) {
   const filtered = props.owners.filter((entry) => `${entry.code} ${entry.name}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   return <div className="space-y-4">
     <section className={`grid gap-3 rounded-md border border-border bg-surface p-4 ${props.scope === 'products' ? 'sm:grid-cols-2' : ''}`} aria-label="เลือกข้อมูลปลายทาง">
-      {props.scope === 'products' && <div className="space-y-1.5"><Label htmlFor="engineering-search">ค้นหารหัสหรือชื่อ</Label><Input id="engineering-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ค้นหาข้อมูลปลายทาง…" /></div>}
-      <div className="space-y-1.5"><Label htmlFor="engineering-owner">{props.scope === 'materials' ? 'Material ปลายทาง' : 'Product ปลายทาง'}</Label>
-        {props.owners.length === 0 ? <MasterDataEmptyLink href={props.scope === 'materials' ? '/materials/catalog' : '/engineering/products'} resourceLabel={props.scope === 'materials' ? 'วัสดุ' : 'สินค้า'} /> : props.scope === 'materials' ? (
-          <SearchableFilterSelect
-            id="engineering-owner"
-            label="Material ปลายทาง"
-            value={ownerId}
-            onChange={setOwnerId}
-            options={props.owners.map((entry) => ({ value: entry.id, label: `${entry.code} · ${entry.name}${entry.isActive ? '' : ' (ปิดใช้งาน)'}` }))}
-            placeholder="เลือก Material ปลายทาง"
-            allLabel="ล้างการเลือก"
-            searchPlaceholder="ค้นหารหัสหรือชื่อวัสดุ…"
-          />
-        ) : <Select value={ownerId} onValueChange={setOwnerId}><SelectTrigger id="engineering-owner"><SelectValue placeholder="เลือกข้อมูลที่ต้องการจัดการ" /></SelectTrigger><SelectContent>{filtered.map((entry) => <SelectItem key={entry.id} value={entry.id}>{entry.code} · {entry.name}{entry.isActive ? '' : ' (ปิดใช้งาน)'}</SelectItem>)}{filtered.length === 0 && <p className="p-3 text-sm text-fg-muted">ไม่พบข้อมูลตามคำค้นหา</p>}</SelectContent></Select>}
-      </div>
+      {props.scope === 'products' && <FormField label="ค้นหารหัสหรือชื่อ">
+                                       <Input id="engineering-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ค้นหาข้อมูลปลายทาง…" />
+                                     </FormField>}
+      <FormField
+        id="engineering-owner"
+        label={props.scope === 'materials' ? 'Material ปลายทาง' : 'Product ปลายทาง'}
+      >
+        {(a11y) => (
+          props.owners.length === 0 ? <MasterDataEmptyLink href={props.scope === 'materials' ? '/materials/catalog' : '/engineering/products'} resourceLabel={props.scope === 'materials' ? 'วัสดุ' : 'สินค้า'} /> : props.scope === 'materials' ? (
+            <SearchableFilterSelect
+              id="engineering-owner"
+              label="Material ปลายทาง"
+              value={ownerId}
+              onChange={setOwnerId}
+              options={props.owners.map((entry) => ({ value: entry.id, label: `${entry.code} · ${entry.name}${entry.isActive ? '' : ' (ปิดใช้งาน)'}` }))}
+              placeholder="เลือก Material ปลายทาง"
+              allLabel="ล้างการเลือก"
+              searchPlaceholder="ค้นหารหัสหรือชื่อวัสดุ…"
+            />
+          ) : <Select value={ownerId} onValueChange={setOwnerId}><SelectTrigger {...a11y}><SelectValue placeholder="เลือกข้อมูลที่ต้องการจัดการ" /></SelectTrigger><SelectContent>{filtered.map((entry) => <SelectItem key={entry.id} value={entry.id}>{entry.code} · {entry.name}{entry.isActive ? '' : ' (ปิดใช้งาน)'}</SelectItem>)}{filtered.length === 0 && <p className="p-3 text-sm text-fg-muted">ไม่พบข้อมูลตามคำค้นหา</p>}</SelectContent></Select>
+        )}
+      </FormField>
     </section>
     {owner ? <Workspace key={`${props.scope}:${owner.id}`} {...props} owner={owner} /> : <div className="rounded-md border border-dashed border-border p-12 text-center"><GitBranch className="mx-auto mb-3 size-8 text-primary" aria-hidden="true" /><p className="text-sm text-fg-muted">เลือกข้อมูลปลายทางเพื่อเพิ่ม BOM และ Workflow</p></div>}
   </div>;

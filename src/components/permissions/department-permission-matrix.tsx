@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
 import { toast } from "sonner";
 import {
@@ -17,7 +18,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import { SearchInput } from "@/components/ui/search-input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -204,21 +204,22 @@ export function DepartmentPermissionMatrix({ initialMatrix }: { initialMatrix: P
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3 rounded-lg border border-border bg-surface p-4">
         <div className="flex flex-wrap items-end gap-3">
-          <div className="flex min-w-56 flex-col gap-1.5">
-            <Label htmlFor="permission-department">กลุ่มแผนก</Label>
-            <Select value={departmentId} onValueChange={setDepartmentId}>
-              <SelectTrigger id="permission-department" className="w-full sm:w-64">
-                <SelectValue placeholder="เลือกแผนก" />
-              </SelectTrigger>
-              <SelectContent searchPlaceholder="ค้นหาแผนก">
-                {activeDepartments.map((item) => (
-                  <SelectItem key={item.id} value={item.id} textValue={`${item.nameEn} ${item.nameTh}`}>
-                    {item.nameEn} · {item.nameTh}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <FormField id="permission-department" label="กลุ่มแผนก" className="min-w-56">
+            {(control) => (
+              <Select value={departmentId} onValueChange={setDepartmentId}>
+                <SelectTrigger {...control} className="w-full sm:w-64">
+                  <SelectValue placeholder="เลือกแผนก" />
+                </SelectTrigger>
+                <SelectContent searchPlaceholder="ค้นหาแผนก">
+                  {activeDepartments.map((item) => (
+                    <SelectItem key={item.id} value={item.id} textValue={`${item.nameEn} ${item.nameTh}`}>
+                      {item.nameEn} · {item.nameTh}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </FormField>
           <SearchInput
             id="permission-menu-search"
             value={query}
@@ -334,8 +335,7 @@ export function DepartmentPermissionMatrix({ initialMatrix }: { initialMatrix: P
                 มี {narrowedFromAll} สิทธิ์ที่เปลี่ยนจาก &quot;เปิดทุกแผนก&quot; เป็นเฉพาะแผนกที่เลือก แผนกที่สร้างใหม่ภายหลังจะไม่ได้สิทธิ์เหล่านี้อัตโนมัติ
               </p>
             )}
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="permission-change-reason">เหตุผล</Label>
+            <FormField label="เหตุผล" hint="บันทึกใน Audit Log คู่กับรายการที่เปลี่ยน">
               <Textarea
                 id="permission-change-reason"
                 value={reason}
@@ -343,12 +343,8 @@ export function DepartmentPermissionMatrix({ initialMatrix }: { initialMatrix: P
                 maxLength={500}
                 rows={3}
                 placeholder="เช่น แยกเมนูคลังให้แผนก WE ตามโครงสร้างงานใหม่"
-                aria-describedby="permission-change-reason-hint"
               />
-              <p id="permission-change-reason-hint" className="text-xs text-fg-muted">
-                บันทึกใน Audit Log คู่กับรายการที่เปลี่ยน
-              </p>
-            </div>
+            </FormField>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setSaveOpen(false)} disabled={saving}>

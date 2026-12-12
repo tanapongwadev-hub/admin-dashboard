@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
@@ -12,8 +13,6 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { FieldError } from "@/components/ui/field-error";
 import { RowActionsMenu, type RowAction } from "@/components/ui/row-actions-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -98,48 +97,50 @@ function DepartmentFormDialog({
             <DialogDescription>แผนกแบบสองระดับ: กลุ่ม (เช่น materials) และแผนกย่อยที่อยู่ใต้กลุ่ม แผนกย่อยได้สิทธิ์ตามกลุ่มอัตโนมัติ</DialogDescription>
           </DialogHeader>
           <div className="min-h-0 flex-1 space-y-4 scroll-cue-y overflow-y-auto px-6 py-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <div className="space-y-1.5">
-              <Label htmlFor="dept-code">รหัส *</Label>
-              <Input id="dept-code" disabled={isEdit} {...register("code")} aria-invalid={!!errors.code} />
-              {isEdit ? <p className="text-xs text-fg-muted">รหัสแผนกแก้ไขไม่ได้</p> : errors.code && <FieldError message={errors.code.message} />}
-            </div>
+            <FormField
+              label="รหัส"
+              required
+              hint={isEdit ? "รหัสแผนกแก้ไขไม่ได้" : undefined}
+              error={isEdit ? undefined : errors.code?.message}
+            >
+              <Input id="dept-code" disabled={isEdit} {...register("code")} />
+            </FormField>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="dept-name-th">ชื่อ (ไทย) *</Label>
-                <Input id="dept-name-th" {...register("nameTh")} aria-invalid={!!errors.nameTh} />
-                {errors.nameTh && <FieldError message={errors.nameTh.message} />}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="dept-name-en">ชื่อ (อังกฤษ) *</Label>
-                <Input id="dept-name-en" {...register("nameEn")} aria-invalid={!!errors.nameEn} placeholder="เช่น materials.pc" />
-                {errors.nameEn && <FieldError message={errors.nameEn.message} />}
-              </div>
+              <FormField label="ชื่อ (ไทย)" required error={errors.nameTh?.message}>
+                <Input id="dept-name-th" {...register("nameTh")} />
+              </FormField>
+              <FormField label="ชื่อ (อังกฤษ)" required error={errors.nameEn?.message}>
+                <Input id="dept-name-en" {...register("nameEn")} placeholder="เช่น materials.pc" />
+              </FormField>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="dept-parent">กลุ่มแม่</Label>
-              <Controller
-                control={control}
-                name="parentId"
-                render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger id="dept-parent"><SelectValue placeholder="เลือกกลุ่มแม่" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NO_PARENT}>ไม่มี (เป็นกลุ่มระดับบนสุด)</SelectItem>
-                      {parentOptions.map((group) => (
-                        <SelectItem key={group.id} value={group.id} textValue={`${group.nameEn} ${group.nameTh}`}>
-                          {group.nameEn} · {group.nameTh}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-              <p className="text-xs text-fg-muted">เลือกกลุ่มเพื่อให้เป็นแผนกย่อย แผนกที่มีแผนกย่อยอยู่แล้วย้ายไปอยู่ใต้กลุ่มอื่นไม่ได้</p>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="dept-desc">คำอธิบาย</Label>
+            <FormField
+              id="dept-parent"
+              label="กลุ่มแม่"
+              hint="เลือกกลุ่มเพื่อให้เป็นแผนกย่อย แผนกที่มีแผนกย่อยอยู่แล้วย้ายไปอยู่ใต้กลุ่มอื่นไม่ได้"
+            >
+              {(a11y) => (
+                <Controller
+                  control={control}
+                  name="parentId"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger {...a11y}><SelectValue placeholder="เลือกกลุ่มแม่" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={NO_PARENT}>ไม่มี (เป็นกลุ่มระดับบนสุด)</SelectItem>
+                        {parentOptions.map((group) => (
+                          <SelectItem key={group.id} value={group.id} textValue={`${group.nameEn} ${group.nameTh}`}>
+                            {group.nameEn} · {group.nameTh}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              )}
+            </FormField>
+            <FormField label="คำอธิบาย">
               <Textarea id="dept-desc" rows={3} {...register("description")} />
-            </div>
+            </FormField>
             {isEdit && (
               <Controller
                 control={control}

@@ -1,13 +1,15 @@
 /* eslint-disable react-hooks/incompatible-library -- Subscription-based RHF/TanStack components explicitly opt out of React Compiler via "use no memo" below. */
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Loader2, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { saveSalesOrderAction } from "@/app/(dashboard)/sales/actions";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,8 +21,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { FieldError } from "@/components/ui/field-error";
 import { MasterDataEmptyLink } from "@/components/ui/master-data-empty-link";
 import {
   Select,
@@ -198,64 +198,71 @@ export function SalesOrderFormDialog({
         >
           <fieldset disabled={saving} className="flex flex-col gap-5">
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="so-customer">ลูกค้า *</Label>
-                {lookups.customers.length === 0 ? (
-                  <MasterDataEmptyLink href="/master-data/customers" resourceLabel="ลูกค้า" />
-                ) : (
-                  <Select
-                    value={customerId}
-                    onValueChange={(v) => setValue("customerId", v, { shouldValidate: true })}
-                  >
-                    <SelectTrigger
-                      id="so-customer"
-                      aria-invalid={!!errors.customerId || undefined}
-                      aria-describedby={errors.customerId ? "so-customer-error" : undefined}
+              <FormField
+                id="so-customer"
+                label="ลูกค้า"
+                required
+                error={errors.customerId?.message}
+                className="sm:col-span-2"
+              >
+                {(a11y) => (
+                  lookups.customers.length === 0 ? (
+                    <MasterDataEmptyLink href="/master-data/customers" resourceLabel="ลูกค้า" />
+                  ) : (
+                    <Select
+                      value={customerId}
+                      onValueChange={(v) => setValue("customerId", v, { shouldValidate: true })}
                     >
-                      <SelectValue placeholder="เลือกลูกค้า" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {lookups.customers.map((c) => (
-                        <SelectItem key={c.id} value={c.id}>
-                          {c.code} · {c.nameTh}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                      <SelectTrigger {...a11y}
+                      >
+                        <SelectValue placeholder="เลือกลูกค้า" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {lookups.customers.map((c) => (
+                          <SelectItem key={c.id} value={c.id}>
+                            {c.code} · {c.nameTh}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )
                 )}
-                {errors.customerId && (
-                  <FieldError id="so-customer-error" message={errors.customerId.message} />
+              </FormField>
+              <FormField id="so-order-date" label="วันที่สั่ง" required error={errors.orderDate?.message}>
+                {(a11y) => (
+                  <Controller
+                    control={control}
+                    name={"orderDate"}
+                    render={({ field }) => (
+                      <DatePicker {...a11y}
+                        ref={field.ref}
+                        value={field.value ?? ""}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                      />
+                    )}
+                  />
                 )}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="so-order-date">วันที่สั่ง *</Label>
-                <Input
-                  id="so-order-date"
-                  type="date"
-                  aria-invalid={!!errors.orderDate || undefined}
-                  {...register("orderDate")}
-                />
-                {errors.orderDate && (
-                  <FieldError message={errors.orderDate.message} />
+              </FormField>
+              <FormField id="so-due-date" label="กำหนดส่ง" error={errors.dueDate?.message}>
+                {(a11y) => (
+                  <Controller
+                    control={control}
+                    name={"dueDate"}
+                    render={({ field }) => (
+                      <DatePicker {...a11y}
+                        ref={field.ref}
+                        value={field.value ?? ""}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                      />
+                    )}
+                  />
                 )}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="so-due-date">กำหนดส่ง</Label>
-                <Input
-                  id="so-due-date"
-                  type="date"
-                  aria-invalid={!!errors.dueDate || undefined}
-                  aria-describedby={errors.dueDate ? "so-due-error" : undefined}
-                  {...register("dueDate")}
-                />
-                {errors.dueDate && (
-                  <FieldError id="so-due-error" message={errors.dueDate.message} />
-                )}
-              </div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="so-po">เลขที่ PO ลูกค้า</Label>
+              </FormField>
+              <FormField label="เลขที่ PO ลูกค้า" className="sm:col-span-2">
                 <Input id="so-po" placeholder="เช่น PO-2026-0012" {...register("customerPo")} />
-              </div>
+              </FormField>
             </div>
 
             <section className="flex flex-col gap-3">
@@ -305,49 +312,47 @@ export function SalesOrderFormDialog({
                         )}
                       </div>
                       <div className="grid gap-3 p-3 sm:grid-cols-[1fr_9rem]">
-                        <div className="space-y-1.5">
-                          <Label htmlFor={`so-line-${index}-product`}>สินค้า *</Label>
-                          <Select
-                            value={line?.productId ?? ""}
-                            onValueChange={(v) =>
-                              setValue(`lines.${index}.productId`, v, { shouldValidate: true })
-                            }
-                          >
-                            <SelectTrigger
-                              id={`so-line-${index}-product`}
-                              aria-invalid={!!lineErrors?.productId || undefined}
+                        <FormField
+                          id={`so-line-${index}-product`}
+                          label="สินค้า"
+                          required
+                          error={lineErrors?.productId ? lineErrors.productId.message : undefined}
+                        >
+                          {(control) => (
+                            <Select
+                              value={line?.productId ?? ""}
+                              onValueChange={(v) =>
+                                setValue(`lines.${index}.productId`, v, { shouldValidate: true })
+                              }
                             >
-                              <SelectValue placeholder="เลือกสินค้า" />
-                            </SelectTrigger>
-                            <SelectContent searchPlaceholder="ค้นหารหัสหรือชื่อสินค้า...">
-                              {optionsFor().map((p) => (
-                                <SelectItem key={p.id} value={p.id}>
-                                  {p.code} · {p.name} (พร้อมขาย {Number(p.availableQty).toLocaleString("th-TH", { maximumFractionDigits: 0 })})
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          {lineErrors?.productId && (
-                            <FieldError message={lineErrors.productId.message} />
+                              <SelectTrigger {...control}
+                              >
+                                <SelectValue placeholder="เลือกสินค้า" />
+                              </SelectTrigger>
+                              <SelectContent searchPlaceholder="ค้นหารหัสหรือชื่อสินค้า...">
+                                {optionsFor().map((p) => (
+                                  <SelectItem key={p.id} value={p.id}>
+                                    {p.code} · {p.name} (พร้อมขาย {Number(p.availableQty).toLocaleString("th-TH", { maximumFractionDigits: 0 })})
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
                           )}
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label htmlFor={`so-line-${index}-qty`}>
-                            จำนวน{product?.unitName ? ` (${product.unitName})` : ""} *
-                          </Label>
+                        </FormField>
+                        <FormField
+                          label={<>จำนวน{product?.unitName ? ` (${product.unitName})` : ""}</>}
+                          required
+                          error={lineErrors?.quantity ? lineErrors.quantity.message : undefined}
+                        >
                           <Input
                             id={`so-line-${index}-qty`}
                             type="number"
                             min={1}
                             step={1}
                             inputMode="numeric"
-                            aria-invalid={!!lineErrors?.quantity || undefined}
                             {...register(`lines.${index}.quantity`)}
                           />
-                          {lineErrors?.quantity && (
-                            <FieldError message={lineErrors.quantity.message} />
-                          )}
-                        </div>
+                        </FormField>
                         {product && (
                           <p
                             className={`text-xs sm:col-span-2 ${over ? "text-danger" : "text-fg-muted"}`}
@@ -357,21 +362,18 @@ export function SalesOrderFormDialog({
                             {over && " — มากกว่าที่มี ยืนยันออเดอร์จะไม่ผ่านจนกว่าจะแพ็กเพิ่ม"}
                           </p>
                         )}
-                        <div className="space-y-1.5">
-                          <Label htmlFor={`so-line-${index}-remark`}>หมายเหตุรายการ</Label>
+                        <FormField label="หมายเหตุรายการ">
                           <Input id={`so-line-${index}-remark`} {...register(`lines.${index}.remark`)} />
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label htmlFor={`so-line-${index}-po`}>PO ของรายการ</Label>
+                        </FormField>
+                        <FormField
+                          label="PO ของรายการ"
+                          error={lineErrors?.customerPo ? lineErrors.customerPo.message : undefined}
+                        >
                           <Input
                             id={`so-line-${index}-po`}
-                            aria-invalid={!!lineErrors?.customerPo || undefined}
                             {...register(`lines.${index}.customerPo`)}
                           />
-                          {lineErrors?.customerPo && (
-                            <FieldError message={lineErrors.customerPo.message} />
-                          )}
-                        </div>
+                        </FormField>
                         {(line?.deliveryPoint || line?.customerLine || line?.deliveryTime) && (
                           <p className="text-xs text-fg-muted sm:col-span-2">
                             จากไฟล์ลูกค้า:
@@ -396,10 +398,9 @@ export function SalesOrderFormDialog({
               </Button>
             </section>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="so-remark">หมายเหตุ</Label>
+            <FormField label="หมายเหตุ">
               <Textarea id="so-remark" rows={3} {...register("remark")} />
-            </div>
+            </FormField>
           </fieldset>
         </form>
         <DialogFooter className="shrink-0 border-t border-border px-6 py-4">

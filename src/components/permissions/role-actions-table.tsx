@@ -1,12 +1,12 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
 import { toast } from "sonner";
 import { Info, Loader2, RefreshCw, RotateCcw, Save, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -207,8 +207,7 @@ export function RoleActionsTable({
                 role {losesRead.map((item) => roles.find((role) => role.id === item.roleId)?.code).join(", ")} จะไม่มี &quot;อ่าน&quot; ผู้ใช้ role นี้จะเข้าเมนูใดไม่ได้เลย
               </p>
             )}
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="role-change-reason">เหตุผล</Label>
+            <FormField label="เหตุผล" hint="บันทึกใน Audit Log คู่กับรายการที่เปลี่ยน">
               <Textarea
                 id="role-change-reason"
                 value={reason}
@@ -216,12 +215,8 @@ export function RoleActionsTable({
                 maxLength={500}
                 rows={3}
                 placeholder="เช่น ให้ผู้ใช้ทั่วไปยืนยันเอกสารได้"
-                aria-describedby="role-change-reason-hint"
               />
-              <p id="role-change-reason-hint" className="text-xs text-fg-muted">
-                บันทึกใน Audit Log คู่กับรายการที่เปลี่ยน
-              </p>
-            </div>
+            </FormField>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setSaveOpen(false)} disabled={saving}>

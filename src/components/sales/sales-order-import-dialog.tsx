@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, FileSpreadsheet, Loader2, Upload } from "lucide-react";
@@ -16,7 +17,6 @@ import {
 } from "@/components/ui/dialog";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   Select,
@@ -149,30 +149,30 @@ function SalesOrderImportDialog({
 
         <div className="scroll-cue-y flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="so-import-customer">ลูกค้า *</Label>
-              <Select
-                value={customerId}
-                onValueChange={(v) => {
-                  setCustomerId(v);
-                  setPreview(null);
-                }}
-                disabled={!!pending}
-              >
-                <SelectTrigger id="so-import-customer">
-                  <SelectValue placeholder="เลือกลูกค้า" />
-                </SelectTrigger>
-                <SelectContent>
-                  {customers.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.code} · {c.nameTh}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="so-import-file">ไฟล์ Excel *</Label>
+            <FormField id="so-import-customer" label="ลูกค้า" required>
+              {(control) => (
+                <Select
+                  value={customerId}
+                  onValueChange={(v) => {
+                    setCustomerId(v);
+                    setPreview(null);
+                  }}
+                  disabled={!!pending}
+                >
+                  <SelectTrigger {...control}>
+                    <SelectValue placeholder="เลือกลูกค้า" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {customers.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.code} · {c.nameTh}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </FormField>
+            <FormField label="ไฟล์ Excel" required>
               <Input
                 id="so-import-file"
                 type="file"
@@ -181,7 +181,7 @@ function SalesOrderImportDialog({
                 onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
                 className="h-auto cursor-pointer p-0 file:mr-3 file:h-9 file:border-0 file:border-r file:border-border file:bg-muted file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-foreground"
               />
-            </div>
+            </FormField>
           </div>
 
           <Button

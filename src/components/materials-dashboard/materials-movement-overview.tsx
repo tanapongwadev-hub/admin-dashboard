@@ -18,10 +18,10 @@ import {
   FileClock,
   Scale,
 } from "lucide-react";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card } from "@/components/ui/card";
@@ -55,7 +55,6 @@ const PRESETS: Preset[] = [
 export function RangePicker({ from, to, today }: { from: string; to: string; today: string }) {
   const { navigate } = useUrlNavigation();
   const pathname = usePathname();
-  const [draft, setDraft] = React.useState({ from, to });
   const go = (range: { from: string; to: string }) => {
     if (!range.from || !range.to || range.from > range.to) return;
     navigate(`${pathname}?from=${range.from}&to=${range.to}`, { scroll: false });
@@ -77,7 +76,6 @@ export function RangePicker({ from, to, today }: { from: string; to: string; tod
             aria-pressed={active === preset.key}
             onClick={() => {
               const r = preset.range(today);
-              setDraft(r);
               go(r);
             }}
             className={cn(
@@ -91,31 +89,13 @@ export function RangePicker({ from, to, today }: { from: string; to: string; tod
           </Button>
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Label className="flex items-center gap-1.5 text-xs font-normal text-fg-muted">
-          จาก
-          <Input
-            type="date"
-            value={draft.from}
-            max={draft.to || undefined}
-            onChange={(e) => setDraft((d) => ({ ...d, from: e.target.value }))}
-            onBlur={() => go(draft)}
-            className="w-auto px-2"
-          />
-        </Label>
-        <Label className="flex items-center gap-1.5 text-xs font-normal text-fg-muted">
-          ถึง
-          <Input
-            type="date"
-            value={draft.to}
-            min={draft.from || undefined}
-            max={today}
-            onChange={(e) => setDraft((d) => ({ ...d, to: e.target.value }))}
-            onBlur={() => go(draft)}
-            className="w-auto px-2"
-          />
-        </Label>
-      </div>
+      <DateRangePicker
+        aria-label="ช่วงวันที่กำหนดเอง"
+        className="w-auto min-w-72"
+        value={{ from, to }}
+        max={today}
+        onChange={go}
+      />
     </div>
   );
 }

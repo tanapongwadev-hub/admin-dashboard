@@ -1,6 +1,6 @@
 "use client";
 
-import { FieldError } from "@/components/ui/field-error";
+import { FormField } from "@/components/ui/form-field";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -15,7 +15,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { BoardStep, LineBoard } from "@/lib/api/production-lots";
 import type { ReverseTarget } from "./reverse-dialog";
@@ -83,8 +82,10 @@ export function CloseRemainingDialog({
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3 px-6">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="cr-qty">จำนวนที่ปิด (ชิ้น)</Label>
+            <FormField
+              label="จำนวนที่ปิด (ชิ้น)"
+              error={over ? `เกินงานที่รอผลิต (${step.waitingQty} ชิ้น)` : undefined}
+            >
               <Input
                 id="cr-qty"
                 type="number"
@@ -93,15 +94,9 @@ export function CloseRemainingDialog({
                 max={step.waitingQty}
                 value={qty}
                 onChange={(e) => setQty(e.target.value)}
-                aria-invalid={over}
-                aria-describedby={over ? "cr-over" : undefined}
               />
-              {over && (
-                <FieldError id="cr-over" message={`เกินงานที่รอผลิต (${step.waitingQty} ชิ้น)`} />
-              )}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="cr-reason">เหตุผล</Label>
+            </FormField>
+            <FormField label="เหตุผล">
               <Textarea
                 id="cr-reason"
                 rows={3}
@@ -111,7 +106,7 @@ export function CloseRemainingDialog({
                 placeholder="เช่น วัตถุดิบไม่พอ"
                 autoFocus
               />
-            </div>
+            </FormField>
           </div>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>

@@ -1,10 +1,12 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { PackageCheck, Boxes, CheckCircle2, Loader2, Plus, Printer } from "lucide-react";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogContent,
@@ -390,20 +392,24 @@ export function MaterialsReceivingFormDialog({
             </div>
 
             {suppliers.length > 1 && (
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="mr-supplier">ซัพพลายเออร์</Label>
-                <Select value={supplierSelectValue} onValueChange={setSupplierId}>
-                  <SelectTrigger id="mr-supplier"><SelectValue placeholder="เลือกซัพพลายเออร์" /></SelectTrigger>
-                  <SelectContent>
-                    {suppliers.map((supplier) => (
-                      <SelectItem key={supplier.id} value={supplier.id}>
-                        {supplier.code} · {supplier.nameTh || supplier.nameEn}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-fg-muted">วัสดุนี้มีซัพพลายเออร์มากกว่า 1 ราย กรุณาเลือก</p>
-              </div>
+              <FormField
+                id="mr-supplier"
+                label="ซัพพลายเออร์"
+                hint="วัสดุนี้มีซัพพลายเออร์มากกว่า 1 ราย กรุณาเลือก"
+              >
+                {(control) => (
+                  <Select value={supplierSelectValue} onValueChange={setSupplierId}>
+                    <SelectTrigger {...control}><SelectValue placeholder="เลือกซัพพลายเออร์" /></SelectTrigger>
+                    <SelectContent>
+                      {suppliers.map((supplier) => (
+                        <SelectItem key={supplier.id} value={supplier.id}>
+                          {supplier.code} · {supplier.nameTh || supplier.nameEn}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </FormField>
             )}
             {materialId && !isLoadingSuppliers && suppliers.length === 0 && missingSupplierHref && (
               <div role="alert" className="flex flex-col gap-2 rounded-md border border-dashed border-warning/60 bg-warning-soft/40 p-3 text-sm text-fg">
@@ -415,10 +421,7 @@ export function MaterialsReceivingFormDialog({
             )}
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="mr-receive-qty">
-                  {selectedMaterial ? `จำนวนรับเข้า (${displayUnit})` : "จำนวนรับเข้า"}
-                </Label>
+              <FormField label={selectedMaterial ? `จำนวนรับเข้า (${displayUnit})` : "จำนวนรับเข้า"}>
                 <Input
                   id="mr-receive-qty"
                   type="number"
@@ -428,21 +431,19 @@ export function MaterialsReceivingFormDialog({
                   onChange={(e) => setReceiveQuantity(e.target.value)}
                   placeholder="1200"
                 />
-              </div>
+              </FormField>
 
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="mr-supplier-production-date">วันที่ Supplier ผลิต</Label>
-                <Input
+              <FormField
+                label="วันที่ Supplier ผลิต"
+                error={isFutureProductionDate ? "วันที่ Supplier ผลิตต้องไม่เป็นวันที่ในอนาคต" : undefined}
+              >
+                <DatePicker
                   id="mr-supplier-production-date"
-                  type="date"
                   max={receiveDate}
                   value={supplierProductionDate}
-                  onChange={(e) => setSupplierProductionDate(e.target.value)}
+                  onChange={(value) => setSupplierProductionDate(value)}
                 />
-                {isFutureProductionDate && (
-                  <p className="text-xs text-danger">วันที่ Supplier ผลิตต้องไม่เป็นวันที่ในอนาคต</p>
-                )}
-              </div>
+              </FormField>
             </div>
           </div>
 

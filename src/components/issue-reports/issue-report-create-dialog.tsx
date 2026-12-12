@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -225,42 +226,36 @@ export function IssueReportCreateDialog({
                 เอกสารที่เกี่ยวข้อง
               </h3>
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="issue-doc-type">ประเภทเอกสาร</Label>
-                  <Controller
-                    control={control}
-                    name="documentType"
-                    render={({ field }) => (
-                      <Select
-                        value={field.value}
-                        disabled={documentNoPending}
-                        onValueChange={(value) => {
-                          field.onChange(value);
-                          setValue("documentNo", "", { shouldValidate: false });
-                        }}
-                      >
-                        <SelectTrigger
-                          id="issue-doc-type"
-                          aria-invalid={!!errors.documentType}
-                          aria-describedby="issue-doc-type-error"
+                <FormField id="issue-doc-type" label="ประเภทเอกสาร" error={errors.documentType?.message}>
+                  {(a11y) => (
+                    <Controller
+                      control={control}
+                      name="documentType"
+                      render={({ field }) => (
+                        <Select
+                          value={field.value}
+                          disabled={documentNoPending}
+                          onValueChange={(value) => {
+                            field.onChange(value);
+                            setValue("documentNo", "", { shouldValidate: false });
+                          }}
                         >
-                          <SelectValue placeholder="เลือกประเภทเอกสาร" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {ISSUE_DOCUMENT_TYPES.map((item) => (
-                            <SelectItem key={item.value} value={item.value}>
-                              {item.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-                  <FieldError
-                    id="issue-doc-type-error"
-                    message={errors.documentType?.message}
-                  />
-                </div>
+                          <SelectTrigger {...a11y}
+                          >
+                            <SelectValue placeholder="เลือกประเภทเอกสาร" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {ISSUE_DOCUMENT_TYPES.map((item) => (
+                              <SelectItem key={item.value} value={item.value}>
+                                {item.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                  )}
+                </FormField>
                 {documentNoPending ? (
                   <div className="flex flex-col gap-1.5">
                     <span className="text-sm font-medium text-fg">

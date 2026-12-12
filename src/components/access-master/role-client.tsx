@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,8 +14,6 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { FieldError } from "@/components/ui/field-error";
 import { RowActionsMenu, type RowAction } from "@/components/ui/row-actions-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -86,43 +85,42 @@ function RoleFormDialog({ role, onClose }: { role: RoleSummary | null; onClose: 
             </DialogDescription>
           </DialogHeader>
           <div className="min-h-0 flex-1 space-y-4 scroll-cue-y overflow-y-auto px-6 py-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <div className="space-y-1.5">
-              <Label htmlFor="role-code">รหัส *</Label>
-              <Input id="role-code" disabled={isEdit} {...register("code")} aria-invalid={!!errors.code} />
-              {isEdit ? <p className="text-xs text-fg-muted">รหัส role แก้ไขไม่ได้</p> : errors.code && <FieldError message={errors.code.message} />}
-            </div>
+            <FormField
+              label="รหัส"
+              required
+              hint={isEdit ? "รหัส role แก้ไขไม่ได้" : undefined}
+              error={isEdit ? undefined : errors.code?.message}
+            >
+              <Input id="role-code" disabled={isEdit} {...register("code")} />
+            </FormField>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="role-name-th">ชื่อ (ไทย) *</Label>
-                <Input id="role-name-th" {...register("nameTh")} aria-invalid={!!errors.nameTh} />
-                {errors.nameTh && <FieldError message={errors.nameTh.message} />}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="role-name-en">ชื่อ (อังกฤษ) *</Label>
-                <Input id="role-name-en" {...register("nameEn")} aria-invalid={!!errors.nameEn} />
-                {errors.nameEn && <FieldError message={errors.nameEn.message} />}
-              </div>
+              <FormField label="ชื่อ (ไทย)" required error={errors.nameTh?.message}>
+                <Input id="role-name-th" {...register("nameTh")} />
+              </FormField>
+              <FormField label="ชื่อ (อังกฤษ)" required error={errors.nameEn?.message}>
+                <Input id="role-name-en" {...register("nameEn")} />
+              </FormField>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="role-scope">ขอบเขต</Label>
-              <Controller
-                control={control}
-                name="scopeType"
-                render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger id="role-scope"><SelectValue placeholder="เลือกขอบเขต" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="DEPARTMENT">{SCOPE_LABEL.DEPARTMENT}</SelectItem>
-                      <SelectItem value="SYSTEM">{SCOPE_LABEL.SYSTEM}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="role-desc">คำอธิบาย</Label>
+            <FormField id="role-scope" label="ขอบเขต">
+              {(a11y) => (
+                <Controller
+                  control={control}
+                  name="scopeType"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger {...a11y}><SelectValue placeholder="เลือกขอบเขต" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="DEPARTMENT">{SCOPE_LABEL.DEPARTMENT}</SelectItem>
+                        <SelectItem value="SYSTEM">{SCOPE_LABEL.SYSTEM}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              )}
+            </FormField>
+            <FormField label="คำอธิบาย">
               <Textarea id="role-desc" rows={3} {...register("description")} />
-            </div>
+            </FormField>
             {isEdit && !role.isSystem && (
               <Controller
                 control={control}

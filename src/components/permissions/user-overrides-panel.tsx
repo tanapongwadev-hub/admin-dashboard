@@ -1,11 +1,12 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
 import { toast } from "sonner";
 import { Ban, Check, Loader2, Minus, Plus, RotateCcw, Save, ShieldCheck, Trash2 } from "lucide-react";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchInput } from "@/components/ui/search-input";
 import { Textarea } from "@/components/ui/textarea";
@@ -192,42 +193,44 @@ export function UserOverridesPanel({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3 rounded-lg border border-border bg-surface p-4">
         <div className="flex flex-wrap items-end gap-3">
-          <div className="flex min-w-56 flex-col gap-1.5">
-            <Label htmlFor="override-user">ผู้ใช้</Label>
-            <Select value={userId} onValueChange={(value) => void selectUser(value)} disabled={saving}>
-              <SelectTrigger id="override-user" className="w-full sm:w-72">
-                <SelectValue placeholder="เลือกผู้ใช้" />
-              </SelectTrigger>
-              <SelectContent searchPlaceholder="ค้นหาผู้ใช้">
-                {users.map((user) => (
-                  <SelectItem key={user.id} value={user.id} textValue={`${userLabel(user)} ${user.email ?? ""}`}>
-                    {userLabel(user)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          {assignments && assignments.length > 0 && (
-            <div className="flex min-w-56 flex-col gap-1.5">
-              <Label htmlFor="override-assignment">แผนกและ role</Label>
-              <Select
-                value={assignmentId}
-                onValueChange={(value) => void selectAssignment(userId, value)}
-                disabled={saving}
-              >
-                <SelectTrigger id="override-assignment" className="w-full sm:w-72">
-                  <SelectValue placeholder="เลือกการมอบหมาย" />
+          <FormField id="override-user" label="ผู้ใช้" className="min-w-56">
+            {(control) => (
+              <Select value={userId} onValueChange={(value) => void selectUser(value)} disabled={saving}>
+                <SelectTrigger {...control} className="w-full sm:w-72">
+                  <SelectValue placeholder="เลือกผู้ใช้" />
                 </SelectTrigger>
-                <SelectContent>
-                  {assignments.map((item) => (
-                    <SelectItem key={item.id} value={item.id}>
-                      {(item.department?.code ?? "ทุกแผนก") + " · " + (item.role?.nameTh ?? item.roleId)}
-                      {item.isActive ? "" : " (ปิดใช้งาน)"}
+                <SelectContent searchPlaceholder="ค้นหาผู้ใช้">
+                  {users.map((user) => (
+                    <SelectItem key={user.id} value={user.id} textValue={`${userLabel(user)} ${user.email ?? ""}`}>
+                      {userLabel(user)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            )}
+          </FormField>
+          {assignments && assignments.length > 0 && (
+            <FormField id="override-assignment" label="แผนกและ role" className="min-w-56">
+              {(control) => (
+                <Select
+                  value={assignmentId}
+                  onValueChange={(value) => void selectAssignment(userId, value)}
+                  disabled={saving}
+                >
+                  <SelectTrigger {...control} className="w-full sm:w-72">
+                    <SelectValue placeholder="เลือกการมอบหมาย" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {assignments.map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        {(item.department?.code ?? "ทุกแผนก") + " · " + (item.role?.nameTh ?? item.roleId)}
+                        {item.isActive ? "" : " (ปิดใช้งาน)"}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </FormField>
           )}
           {loading && <Loader2 className="mb-2.5 size-4 animate-spin text-fg-muted" aria-label="กำลังโหลด" />}
         </div>
@@ -413,16 +416,15 @@ export function UserOverridesPanel({
                     <Label htmlFor={`override-expiry-${permissionId}`} className="text-xs text-fg-secondary">
                       หมดอายุ
                     </Label>
-                    <Input
+                    <DatePicker
                       id={`override-expiry-${permissionId}`}
-                      type="date"
                       className="h-8 w-40"
                       value={toDateInput(entry.expiresAt)}
                       min={toDateInput(new Date().toISOString())}
-                      onChange={(event) =>
+                      onChange={(value) =>
                         setCurrent((map) => ({
                           ...map,
-                          [permissionId]: { ...map[permissionId], expiresAt: fromDateInput(event.target.value) },
+                          [permissionId]: { ...map[permissionId], expiresAt: fromDateInput(value) },
                         }))
                       }
                     />
@@ -463,8 +465,7 @@ export function UserOverridesPanel({
                 มี {crossDepartment} สิทธิ์ที่อนุญาตข้ามแผนก (แผนกของผู้ใช้ไม่ได้เปิดเมนูนั้น)
               </p>
             )}
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="override-change-reason">เหตุผล</Label>
+            <FormField label="เหตุผล" hint="บันทึกใน Audit Log คู่กับรายการที่เปลี่ยน">
               <Textarea
                 id="override-change-reason"
                 value={reason}
@@ -472,12 +473,8 @@ export function UserOverridesPanel({
                 maxLength={500}
                 rows={3}
                 placeholder="เช่น หัวหน้ากะต้องดูรายงานของแผนก PS ชั่วคราว"
-                aria-describedby="override-change-reason-hint"
               />
-              <p id="override-change-reason-hint" className="text-xs text-fg-muted">
-                บันทึกใน Audit Log คู่กับรายการที่เปลี่ยน
-              </p>
-            </div>
+            </FormField>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setSaveOpen(false)} disabled={saving}>

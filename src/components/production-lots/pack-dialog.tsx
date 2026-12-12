@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import { Loader2, Printer, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -15,7 +16,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import type { BoardLot, LineBoard, PackageView } from "@/lib/api/production-lots";
 import { formatThaiDate } from "@/lib/production-day";
 import type { ReverseTarget } from "./reverse-dialog";
@@ -142,8 +142,7 @@ export function PackDialog({
             </DialogHeader>
             <div className="flex flex-col gap-3 px-6">
               <div className="grid grid-cols-2 gap-3">
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="pk-qty">จำนวนที่แพ็ก (ชิ้น)</Label>
+                <FormField label="จำนวนที่แพ็ก (ชิ้น)">
                   <Input
                     id="pk-qty"
                     type="number"
@@ -154,9 +153,8 @@ export function PackDialog({
                     onChange={(e) => setQty(e.target.value)}
                     autoFocus
                   />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="pk-size">ชิ้นต่อกล่อง</Label>
+                </FormField>
+                <FormField label="ชิ้นต่อกล่อง">
                   <Input
                     id="pk-size"
                     type="number"
@@ -165,7 +163,7 @@ export function PackDialog({
                     value={packSize}
                     onChange={(e) => setPackSize(e.target.value)}
                   />
-                </div>
+                </FormField>
               </div>
               {boxes.length > 0 && !over && (
                 <div className="flex flex-wrap gap-1.5" aria-label="ตัวอย่างกล่อง">

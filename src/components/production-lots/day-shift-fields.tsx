@@ -1,7 +1,7 @@
 "use client";
 
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { FormField } from "@/components/ui/form-field";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { addDays, currentProductionDay, MAX_BACKDATE_DAYS, SHIFT_LABELS, type Shift } from "@/lib/production-day";
 
@@ -22,28 +22,27 @@ export function DayShiftFields({
   const today = currentProductionDay().productionDate;
   return (
     <div className="grid grid-cols-2 gap-3">
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${idPrefix}-date`}>วันผลิต</Label>
-        <Input
+      <FormField label="วันผลิต">
+        <DatePicker
           id={`${idPrefix}-date`}
-          type="date"
           value={date}
           min={addDays(today, -MAX_BACKDATE_DAYS)}
           max={today}
-          onChange={(e) => onDate(e.target.value || today)}
+          onChange={(value) => onDate(value || today)}
         />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${idPrefix}-shift`}>กะ</Label>
-        <Select value={shift} onValueChange={(value) => onShift(value as Shift)}>
-          <SelectTrigger id={`${idPrefix}-shift`}><SelectValue placeholder="เลือกกะ" /></SelectTrigger>
-          <SelectContent>
-            {(Object.keys(SHIFT_LABELS) as Shift[]).map((s) => (
-              <SelectItem key={s} value={s}>{SHIFT_LABELS[s]}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      </FormField>
+      <FormField id={`${idPrefix}-shift`} label="กะ">
+        {(control) => (
+          <Select value={shift} onValueChange={(value) => onShift(value as Shift)}>
+            <SelectTrigger {...control}><SelectValue placeholder="เลือกกะ" /></SelectTrigger>
+            <SelectContent>
+              {(Object.keys(SHIFT_LABELS) as Shift[]).map((s) => (
+                <SelectItem key={s} value={s}>{SHIFT_LABELS[s]}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      </FormField>
     </div>
   );
 }

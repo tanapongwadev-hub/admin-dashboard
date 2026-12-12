@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/incompatible-library -- Subscription-based RHF/TanStack components explicitly opt out of React Compiler via "use no memo" below. */
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
 import { Controller, useForm, type Path } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -18,7 +19,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { FieldError } from "@/components/ui/field-error";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -226,49 +226,47 @@ export function GenericMasterDataFormDialog<TEntity extends BaseMasterEntity>({
 
   function renderField(field: MasterDataFieldDef<TEntity>) {
     const err = errorsRecord[field.name];
-    const wrapperClass = cn("flex flex-col gap-1.5", field.fullWidth && "sm:col-span-2");
+    const wrapperClass = cn(field.fullWidth && "sm:col-span-2");
+    const shared = {
+      id: field.name,
+      label: field.label,
+      required: field.required,
+      error: err?.message,
+      hint: field.hint,
+      className: wrapperClass,
+    };
     const path = field.name as Path<Record<string, unknown>>;
 
     if (field.type === "select") {
       return (
-        <div key={field.name} className={wrapperClass}>
-          <Label htmlFor={field.name}>
-            {field.label} {field.required && <span className="text-danger">*</span>}
-          </Label>
-          <Controller
-            name={path}
-            control={control}
-            render={({ field: controllerField }) => (
-              <Select value={String(controllerField.value ?? "")} onValueChange={controllerField.onChange}>
-                <SelectTrigger
-                  id={field.name}
-                  aria-invalid={err ? true : undefined}
-                  aria-describedby={err ? `${field.name}-error` : field.hint ? `${field.name}-hint` : undefined}
-                >
-                  <SelectValue placeholder={field.placeholder ?? `เลือก${field.label}`} />
-                </SelectTrigger>
-                <SelectContent>
-                  {field.options?.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          />
-          {err ? (
-            <FieldError id={`${field.name}-error`} message={err.message} />
-          ) : (
-            field.hint && <p id={`${field.name}-hint`} className="text-xs text-fg-muted">{field.hint}</p>
+        <FormField key={field.name} {...shared}>
+          {(a11y) => (
+            <Controller
+              name={path}
+              control={control}
+              render={({ field: controllerField }) => (
+                <Select value={String(controllerField.value ?? "")} onValueChange={controllerField.onChange}>
+                  <SelectTrigger {...a11y}>
+                    <SelectValue placeholder={field.placeholder ?? `เลือก${field.label}`} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {field.options?.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
           )}
-        </div>
+        </FormField>
       );
     }
 
     if (field.type === "boolean") {
       return (
-        <div key={field.name} className={wrapperClass}>
+        <div key={field.name} className={cn("flex flex-col gap-1.5", wrapperClass)}>
           <div className="flex min-h-12 items-center justify-between gap-4 rounded-md border border-border-strong bg-surface px-3 py-2">
             <div>
               <Label htmlFor={field.name}>{field.label}</Label>
@@ -293,55 +291,37 @@ export function GenericMasterDataFormDialog<TEntity extends BaseMasterEntity>({
 
     if (field.type === "textarea") {
       return (
-        <div key={field.name} className={wrapperClass}>
-          <Label htmlFor={field.name}>{field.label}</Label>
+        <FormField key={field.name} {...shared}>
           <Textarea id={field.name} rows={3} placeholder={field.placeholder} {...register(path)} />
-        </div>
+        </FormField>
       );
     }
 
     if (field.type === "color") {
       const value = watch(path);
       return (
-        <div key={field.name} className={wrapperClass}>
-          <Label htmlFor={field.name}>{field.label}</Label>
-          <div className="flex items-center gap-2">
-            <span
-              className={cn(
-                "flex size-9 shrink-0 items-center justify-center rounded-md border border-border",
-                isHexColor(value) ? "" : "bg-surface-2 text-fg-muted"
-              )}
-              style={isHexColor(value) ? { backgroundColor: value } : undefined}
-              aria-hidden="true"
-            >
-              {!isHexColor(value) && <Palette className="size-4" />}
-            </span>
-            <Input
-              id={field.name}
-              placeholder={field.placeholder}
-              aria-invalid={err ? true : undefined}
-              aria-describedby={err ? `${field.name}-error` : `${field.name}-hint`}
-              {...register(path)}
-            />
-          </div>
-          {err ? (
-            <FieldError id={`${field.name}-error`} message={err.message} />
-          ) : (
-            field.hint && (
-              <p id={`${field.name}-hint`} className="text-xs text-fg-muted">
-                {field.hint}
-              </p>
-            )
+        <FormField key={field.name} {...shared}>
+          {(a11y) => (
+            <div className="flex items-center gap-2">
+              <span
+                className={cn(
+                  "flex size-9 shrink-0 items-center justify-center rounded-md border border-border",
+                  isHexColor(value) ? "" : "bg-surface-2 text-fg-muted"
+                )}
+                style={isHexColor(value) ? { backgroundColor: value } : undefined}
+                aria-hidden="true"
+              >
+                {!isHexColor(value) && <Palette className="size-4" />}
+              </span>
+              <Input {...a11y} placeholder={field.placeholder} {...register(path)} />
+            </div>
           )}
-        </div>
+        </FormField>
       );
     }
 
     return (
-      <div key={field.name} className={wrapperClass}>
-        <Label htmlFor={field.name}>
-          {field.label} {field.required && <span className="text-danger">*</span>}
-        </Label>
+      <FormField key={field.name} {...shared}>
         <Input
           id={field.name}
           type={field.type === "number" ? "number" : field.type === "email" ? "email" : "text"}
@@ -349,20 +329,9 @@ export function GenericMasterDataFormDialog<TEntity extends BaseMasterEntity>({
           max={field.type === "number" ? field.max : undefined}
           maxLength={field.type !== "number" ? field.maxLength : undefined}
           placeholder={field.placeholder}
-          aria-invalid={err ? true : undefined}
-          aria-describedby={err ? `${field.name}-error` : field.hint ? `${field.name}-hint` : undefined}
           {...register(path)}
         />
-        {err ? (
-          <FieldError id={`${field.name}-error`} message={err.message} />
-        ) : (
-          field.hint && (
-            <p id={`${field.name}-hint`} className="text-xs text-fg-muted">
-              {field.hint}
-            </p>
-          )
-        )}
-      </div>
+      </FormField>
     );
   }
 
@@ -379,60 +348,38 @@ export function GenericMasterDataFormDialog<TEntity extends BaseMasterEntity>({
 
           <div className="flex-1 scroll-cue-y overflow-y-auto px-6 py-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5 sm:col-span-2">
-                <Label htmlFor="code">
-                  รหัส <span className="text-danger">*</span>
-                </Label>
-                <Input
-                  id="code"
-                  placeholder={resource.codePlaceholder}
-                  aria-invalid={errorsRecord.code ? true : undefined}
-                  aria-describedby={errorsRecord.code ? "code-error" : undefined}
-                  {...register("code")}
-                />
-                {errorsRecord.code && (
-                  <FieldError id="code-error" message={errorsRecord.code.message} />
-                )}
-                <p className="text-xs text-fg-muted">ระบบจะปรับเป็นตัวพิมพ์ใหญ่ให้อัตโนมัติ</p>
-              </div>
+              <FormField
+                label="รหัส"
+                required
+                error={errorsRecord.code?.message}
+                hint="ระบบจะปรับเป็นตัวพิมพ์ใหญ่ให้อัตโนมัติ"
+                className="sm:col-span-2"
+              >
+                <Input id="code" placeholder={resource.codePlaceholder} {...register("code")} />
+              </FormField>
 
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="nameTh">
-                  ชื่อ (ไทย) <span className="text-danger">*</span>
-                </Label>
+              <FormField label="ชื่อ (ไทย)" required error={errorsRecord.nameTh?.message}>
                 <Input
                   id="nameTh"
                   placeholder={resource.nameThPlaceholder}
-                  aria-invalid={errorsRecord.nameTh ? true : undefined}
-                  aria-describedby={errorsRecord.nameTh ? "nameTh-error" : undefined}
                   {...register("nameTh")}
                 />
-                {errorsRecord.nameTh && (
-                  <FieldError id="nameTh-error" message={errorsRecord.nameTh.message} />
-                )}
-              </div>
+              </FormField>
 
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="nameEn">ชื่อ (อังกฤษ)</Label>
+              <FormField label="ชื่อ (อังกฤษ)" error={errorsRecord.nameEn?.message}>
                 <Input
                   id="nameEn"
                   placeholder={resource.nameEnPlaceholder}
-                  aria-invalid={errorsRecord.nameEn ? true : undefined}
-                  aria-describedby={errorsRecord.nameEn ? "nameEn-error" : undefined}
                   {...register("nameEn")}
                 />
-                {errorsRecord.nameEn && (
-                  <FieldError id="nameEn-error" message={errorsRecord.nameEn.message} />
-                )}
-              </div>
+              </FormField>
 
               {resource.fields.map((field) => renderField(field))}
 
               {resource.hasDescription !== false && (
-                <div className="flex flex-col gap-1.5 sm:col-span-2">
-                  <Label htmlFor="description">คำอธิบาย</Label>
+                <FormField label="คำอธิบาย" className="sm:col-span-2">
                   <Textarea id="description" rows={3} placeholder={resource.descriptionPlaceholder} {...register("description")} />
-                </div>
+                </FormField>
               )}
             </div>
           </div>

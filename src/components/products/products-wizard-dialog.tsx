@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/incompatible-library -- Subscription-based RHF/TanStack components explicitly opt out of React Compiler via "use no memo" below. */
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -1017,14 +1018,13 @@ export function ProductsWizardView({
                         <p className="text-xs text-fg-muted">ขั้นตอนที่เลือกในรายการอื่นแล้วจะไม่แสดงซ้ำที่นี่</p>
                       )}
                     </div>
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor={`wizard-workflow-description-${item.key}`}>คำอธิบายเพิ่มเติม (ไม่บังคับ)</Label>
+                    <FormField label="คำอธิบายเพิ่มเติม (ไม่บังคับ)">
                       <Input
                         id={`wizard-workflow-description-${item.key}`}
                         value={item.description}
                         onChange={(e) => updateWorkflowStep(item.key, { description: e.target.value })}
                       />
-                    </div>
+                    </FormField>
                   </div>
                 </div>
               );
@@ -1084,15 +1084,14 @@ export function ProductsWizardView({
         </DialogHeader>
 
         <div className="flex-1 scroll-cue-y overflow-y-auto border-t border-border px-6 py-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="wizard-bom-spec">ข้อกำหนด BOM (ไม่บังคับ)</Label>
+          <FormField label="ข้อกำหนด BOM (ไม่บังคับ)">
             <Input
               id="wizard-bom-spec"
               placeholder="เช่น สเปคการประกอบ, revision"
               value={bomSpecification}
               onChange={(e) => setBomSpecification(e.target.value)}
             />
-          </div>
+          </FormField>
 
           <div className="mt-4 flex flex-col gap-3">
             {bomItems.map((item, index) => {
@@ -1136,26 +1135,30 @@ export function ProductsWizardView({
                   </Button>
                 </div>
                 <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-4">
-                  <div className="flex flex-col gap-1.5 sm:col-span-2">
-                    <Label htmlFor={`wizard-bom-material-${item.key}`}>วัตถุดิบ</Label>
-                    {materials.length === 0 ? (
-                      <MasterDataEmptyLink href="/materials/catalog" resourceLabel="วัตถุดิบ" />
-                    ) : (
-                      <Select value={item.materialId} onValueChange={(v) => handleBomMaterialChange(item.key, v)}>
-                        <SelectTrigger id={`wizard-bom-material-${item.key}`}><SelectValue placeholder="เลือกวัตถุดิบ" /></SelectTrigger>
-                        <SelectContent>
-                          {materialOptionsFor(item.key).map((material) => (
-                            <SelectItem key={material.id} value={material.id}>
-                              {material.code} · {material.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                  <FormField
+                    id={`wizard-bom-material-${item.key}`}
+                    label="วัตถุดิบ"
+                    hint="วัตถุดิบที่เลือกในรายการอื่นแล้วจะไม่แสดงซ้ำที่นี่"
+                    className="sm:col-span-2"
+                  >
+                    {(a11y) => (
+                      materials.length === 0 ? (
+                        <MasterDataEmptyLink href="/materials/catalog" resourceLabel="วัตถุดิบ" />
+                      ) : (
+                        <Select value={item.materialId} onValueChange={(v) => handleBomMaterialChange(item.key, v)}>
+                          <SelectTrigger {...a11y}><SelectValue placeholder="เลือกวัตถุดิบ" /></SelectTrigger>
+                          <SelectContent>
+                            {materialOptionsFor(item.key).map((material) => (
+                              <SelectItem key={material.id} value={material.id}>
+                                {material.code} · {material.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )
                     )}
-                    <p className="text-xs text-fg-muted">วัตถุดิบที่เลือกในรายการอื่นแล้วจะไม่แสดงซ้ำที่นี่</p>
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor={`wizard-bom-quantity-${item.key}`}>จำนวน</Label>
+                  </FormField>
+                  <FormField label="จำนวน">
                     <Input
                       id={`wizard-bom-quantity-${item.key}`}
                       type="number"
@@ -1164,7 +1167,7 @@ export function ProductsWizardView({
                       value={item.quantity}
                       onChange={(e) => updateBomItem(item.key, { quantity: e.target.value })}
                     />
-                  </div>
+                  </FormField>
                   <div className="flex flex-col gap-1.5">
                     <Label>หน่วย</Label>
                     <MasterDataSelect
@@ -1176,8 +1179,7 @@ export function ProductsWizardView({
                       resourceLabel="หน่วยนับ"
                     />
                   </div>
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor={`wizard-bom-wastage-${item.key}`}>เปอร์เซ็นต์สูญเสีย (ไม่บังคับ)</Label>
+                  <FormField label="เปอร์เซ็นต์สูญเสีย (ไม่บังคับ)">
                     <Input
                       id={`wizard-bom-wastage-${item.key}`}
                       type="number"
@@ -1187,15 +1189,14 @@ export function ProductsWizardView({
                       value={item.wastagePercent}
                       onChange={(e) => updateBomItem(item.key, { wastagePercent: e.target.value })}
                     />
-                  </div>
-                  <div className="flex flex-col gap-1.5 sm:col-span-3">
-                    <Label htmlFor={`wizard-bom-remark-${item.key}`}>หมายเหตุ (ไม่บังคับ)</Label>
+                  </FormField>
+                  <FormField label="หมายเหตุ (ไม่บังคับ)" className="sm:col-span-3">
                     <Input
                       id={`wizard-bom-remark-${item.key}`}
                       value={item.remark}
                       onChange={(e) => updateBomItem(item.key, { remark: e.target.value })}
                     />
-                  </div>
+                  </FormField>
                   <div className="flex items-center gap-2 sm:col-span-4">
                     <Checkbox
                       id={`wizard-bom-scrap-${item.key}`}
@@ -1285,16 +1286,12 @@ export function ProductsWizardView({
                   onChange={handleImageChange}
                 />
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="wizard-code">รหัส</Label>
-                    <Input id="wizard-code" placeholder="PRD-0231" aria-invalid={!!errors.code} aria-describedby={errors.code ? "wizard-code-error" : undefined} {...register("code")} />
-                    {errors.code && <p id="wizard-code-error" className="text-xs text-danger">{errors.code.message}</p>}
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="wizard-name">ชื่อสินค้า</Label>
-                    <Input id="wizard-name" placeholder="Rear Seat Frame Assembly" aria-invalid={!!errors.name} aria-describedby={errors.name ? "wizard-name-error" : undefined} {...register("name")} />
-                    {errors.name && <p id="wizard-name-error" className="text-xs text-danger">{errors.name.message}</p>}
-                  </div>
+                  <FormField label="รหัส" error={errors.code?.message}>
+                    <Input id="wizard-code" placeholder="PRD-0231" {...register("code")} />
+                  </FormField>
+                  <FormField label="ชื่อสินค้า" error={errors.name?.message}>
+                    <Input id="wizard-name" placeholder="Rear Seat Frame Assembly" {...register("name")} />
+                  </FormField>
                 </div>
               </div>
             )}
@@ -1351,26 +1348,21 @@ export function ProductsWizardView({
 
             {step.id === "stock" && (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="wizard-packing">จำนวนต่อแพ็ก</Label>
+                <FormField label="จำนวนต่อแพ็ก">
                   <Input id="wizard-packing" type="number" min="1" placeholder="1" {...register("packing")} />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="wizard-lotSize">ขนาดล็อต</Label>
+                </FormField>
+                <FormField label="ขนาดล็อต">
                   <Input id="wizard-lotSize" type="number" min="1" placeholder="1" {...register("lotSize")} />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="wizard-safetyStock">สต็อกปลอดภัย</Label>
+                </FormField>
+                <FormField label="สต็อกปลอดภัย">
                   <Input id="wizard-safetyStock" type="number" min="0" placeholder="อัตโนมัติจากขนาดล็อต" {...register("safetyStock")} />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="wizard-minStock">สต็อกขั้นต่ำ</Label>
+                </FormField>
+                <FormField label="สต็อกขั้นต่ำ">
                   <Input id="wizard-minStock" type="number" min="0" placeholder="อัตโนมัติจากจำนวนต่อแพ็ก" {...register("minStock")} />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="wizard-scale">มาตราส่วน</Label>
+                </FormField>
+                <FormField label="มาตราส่วน">
                   <Input id="wizard-scale" placeholder="1:4" {...register("scale")} />
-                </div>
+                </FormField>
               </div>
             )}
 

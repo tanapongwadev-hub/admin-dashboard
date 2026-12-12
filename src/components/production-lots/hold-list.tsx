@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -33,7 +34,9 @@ function ReleaseDialog({ hold, lineId, onClose, onDone }: { hold: HoldView; line
   }
   return <Dialog open onOpenChange={(open) => !open && !busy && onClose()}><DialogContent className="max-w-sm">
     <DialogHeader><DialogTitle>ยืนยันซ่อมเสร็จ</DialogTitle><DialogDescription>ชิ้นงาน {hold.qty} ชิ้นจะกลับไปรอผลิตที่ขั้นตอน {hold.stepCode} {hold.stepName}</DialogDescription></DialogHeader>
-    <div className="px-6"><Label htmlFor="release-remark">หมายเหตุ (ไม่บังคับ)</Label><Input id="release-remark" maxLength={500} value={remark} onChange={(e) => setRemark(e.target.value)} /></div>
+    <FormField label="หมายเหตุ (ไม่บังคับ)" className="px-6">
+      <Input id="release-remark" maxLength={500} value={remark} onChange={(e) => setRemark(e.target.value)} />
+    </FormField>
     <DialogFooter><Button type="button" variant="ghost" disabled={busy} onClick={onClose}>ยกเลิก</Button><Button type="button" disabled={busy} onClick={() => void submit()}>{busy ? "กำลังบันทึก…" : "ยืนยันซ่อมเสร็จ"}</Button></DialogFooter>
   </DialogContent></Dialog>;
 }

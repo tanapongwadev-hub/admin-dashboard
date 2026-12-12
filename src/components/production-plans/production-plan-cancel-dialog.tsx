@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
 import { Ban } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { ProductionPlan } from "@/lib/api/production-plans";
 
@@ -44,8 +44,7 @@ export function ProductionPlanCancelDialog({
             </div>
           </div>
         </DialogHeader>
-        <div className="space-y-1.5 px-6 py-5">
-          <Label htmlFor="cancel-plan-reason">เหตุผลการยกเลิก</Label>
+        <FormField label="เหตุผลการยกเลิก" className="px-6 py-5">
           <Textarea
             id="cancel-plan-reason"
             value={reason}
@@ -54,7 +53,7 @@ export function ProductionPlanCancelDialog({
             rows={4}
             required
           />
-        </div>
+        </FormField>
         <DialogFooter>
           <Button
             type="button"

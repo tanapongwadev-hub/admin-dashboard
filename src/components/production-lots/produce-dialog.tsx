@@ -1,5 +1,7 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
+import { DatePicker } from "@/components/ui/date-picker";
 import { FieldError } from "@/components/ui/field-error";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -690,8 +692,15 @@ export function ProduceDialog({
                   ))}
                 </RadioGroup>
                 {row.type === "REPAIR" && <div className="grid gap-2 sm:grid-cols-2">
-                  <div><Label htmlFor={`repairer-${row.key}`}>ผู้รับไปซ่อม</Label><Input id={`repairer-${row.key}`} value={row.repairerName} maxLength={120} aria-invalid={!!(attempted && defectErrors[`${i}.repairerName`])} aria-describedby={attempted && defectErrors[`${i}.repairerName`] ? `repairer-error-${row.key}` : undefined} onChange={(e) => setRejects((rows) => rows.map((r) => r.key === row.key ? { ...r, repairerName: e.target.value } : r))} /><FieldError id={`repairer-error-${row.key}`} message={attempted ? defectErrors[`${i}.repairerName`] : undefined} /></div>
-                  <div><Label htmlFor={`due-${row.key}`}>กำหนดเสร็จ</Label><Input id={`due-${row.key}`} type="date" min={today} value={row.dueDate} aria-invalid={!!(attempted && defectErrors[`${i}.dueDate`])} aria-describedby={attempted && defectErrors[`${i}.dueDate`] ? `due-error-${row.key}` : undefined} onChange={(e) => setRejects((rows) => rows.map((r) => r.key === row.key ? { ...r, dueDate: e.target.value } : r))} /><FieldError id={`due-error-${row.key}`} message={attempted ? defectErrors[`${i}.dueDate`] : undefined} /></div>
+                  <FormField
+                    label="ผู้รับไปซ่อม"
+                    error={attempted ? defectErrors[`${i}.repairerName`] : undefined}
+                  >
+                    <Input id={`repairer-${row.key}`} value={row.repairerName} maxLength={120} onChange={(e) => setRejects((rows) => rows.map((r) => r.key === row.key ? { ...r, repairerName: e.target.value } : r))} />
+                  </FormField>
+                  <FormField label="กำหนดเสร็จ" error={attempted ? defectErrors[`${i}.dueDate`] : undefined}>
+                    <DatePicker id={`due-${row.key}`} min={today} value={row.dueDate} onChange={(value) => setRejects((rows) => rows.map((r) => r.key === row.key ? { ...r, dueDate: value } : r))} />
+                  </FormField>
                 </div>}
                 </div>
               ))}
@@ -712,10 +721,9 @@ export function ProduceDialog({
             </div>}
             {shortfalls.length > 0 && <div role="alert" className="rounded-md border border-danger p-3 text-sm text-danger">สต็อกไม่เพียงพอ{shortfalls.map((row) => <p key={row.materialId}>{row.materialCode} ต้องการ {row.required} มี {row.available} ขาด {row.shortage}</p>)}</div>}
 
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="pd-remark">หมายเหตุ (ไม่บังคับ)</Label>
+            <FormField label="หมายเหตุ (ไม่บังคับ)">
               <Input id="pd-remark" value={remark} maxLength={500} onChange={(e) => setRemark(e.target.value)} />
-            </div>
+            </FormField>
             <p id="pd-hint" role={over ? "alert" : undefined} className={over ? "text-xs text-danger" : "text-xs text-fg-secondary"}>
               {over
                 ? `รวม ${total} ชิ้น เกินงานที่รอ (${step.waitingQty} ชิ้น)`

@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
 import { Loader2 } from "lucide-react";
 import {
@@ -11,7 +12,6 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { MaterialsDisbursement } from "@/lib/api/materials-disbursement";
 
@@ -60,8 +60,7 @@ export function MaterialsDisbursementCancelDialog({
                 {disbursement.status === "confirmed" ? " — ระบบจะคืนสต็อกให้อัตโนมัติ" : ""}
               </DialogDescription>
             </DialogHeader>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="md-cancel-reason">เหตุผลการยกเลิก</Label>
+            <FormField label="เหตุผลการยกเลิก">
               <Textarea
                 id="md-cancel-reason"
                 value={reason}
@@ -70,7 +69,7 @@ export function MaterialsDisbursementCancelDialog({
                 disabled={isSubmitting}
                 rows={3}
               />
-            </div>
+            </FormField>
             <DialogFooter>
               <Button variant="outline" disabled={isSubmitting} onClick={() => onOpenChange(false)}>
                 ปิด

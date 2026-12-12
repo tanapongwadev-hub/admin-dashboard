@@ -1,4 +1,5 @@
 "use client";
+import { FormField } from "@/components/ui/form-field";
 import { PageTitle } from "@/components/ui/page-title";
 
 import * as React from "react";
@@ -294,27 +295,28 @@ export default function LoginPage() {
                     onSubmit={handleDepartmentSubmit}
                     className="flex flex-col gap-4"
                   >
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="department">แผนก</Label>
-                      <Select
-                        value={selectedDepartment}
-                        onValueChange={setSelectedDepartment}
-                      >
-                        <SelectTrigger id="department" className="h-10">
-                          <SelectValue placeholder="เลือกแผนก" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {departmentStep.departments.map((dept) => (
-                            <SelectItem
-                              key={dept.userDepartmentRoleId}
-                              value={dept.userDepartmentRoleId}
-                            >
-                              {dept.departmentName} — {dept.roleCode}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
+                    <FormField id="department" label="แผนก">
+                      {(control) => (
+                        <Select
+                          value={selectedDepartment}
+                          onValueChange={setSelectedDepartment}
+                        >
+                          <SelectTrigger {...control} className="h-10">
+                            <SelectValue placeholder="เลือกแผนก" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {departmentStep.departments.map((dept) => (
+                              <SelectItem
+                                key={dept.userDepartmentRoleId}
+                                value={dept.userDepartmentRoleId}
+                              >
+                                {dept.departmentName} — {dept.roleCode}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </FormField>
 
                     <Button
                       type="submit"
@@ -340,27 +342,27 @@ export default function LoginPage() {
                     className="flex flex-col gap-4"
                     noValidate
                   >
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="username">ชื่อผู้ใช้</Label>
-                      <div className="relative">
-                        <User
-                          aria-hidden
-                          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted"
-                        />
-                        <Input
-                          id="username"
-                          name="username"
-                          type="text"
-                          placeholder="ชื่อผู้ใช้ของคุณ"
-                          autoComplete="username"
-                          autoCapitalize="none"
-                          autoCorrect="off"
-                          spellCheck={false}
-                          required
-                          className="h-10 pl-9"
-                        />
-                      </div>
-                    </div>
+                    <FormField id="username" label="ชื่อผู้ใช้">
+                      {(a11y) => (
+                        <div className="relative">
+                          <User
+                            aria-hidden
+                            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted"
+                          />
+                          <Input {...a11y}
+                            name="username"
+                            type="text"
+                            placeholder="ชื่อผู้ใช้ของคุณ"
+                            autoComplete="username"
+                            autoCapitalize="none"
+                            autoCorrect="off"
+                            spellCheck={false}
+                            required
+                            className="h-10 pl-9"
+                          />
+                        </div>
+                      )}
+                    </FormField>
 
                     <div className="flex flex-col gap-1.5">
                       <div className="flex items-baseline justify-between">

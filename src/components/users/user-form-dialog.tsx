@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -15,8 +16,6 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { FieldError } from "@/components/ui/field-error";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import type { DepartmentOption, UserDetail, UserRow } from "@/lib/api/users";
 import type { RoleSummary } from "@/lib/api/permission-access";
@@ -156,134 +155,106 @@ export function UserFormDialog({
           >
             {!isEdit && (
               <>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="user-username">ชื่อผู้ใช้ (ใช้เข้าสู่ระบบ)</Label>
+                <FormField label="ชื่อผู้ใช้ (ใช้เข้าสู่ระบบ)" error={errors.username?.message}>
                   <Input
                     id="user-username"
                     autoComplete="off"
                     autoCapitalize="none"
                     spellCheck={false}
-                    aria-invalid={!!errors.username}
-                    aria-describedby={errors.username ? "user-username-error" : undefined}
                     {...register("username")}
                   />
-                  <FieldError id="user-username-error" message={errors.username?.message} />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="user-password">รหัสผ่านเริ่มต้น</Label>
+                </FormField>
+                <FormField label="รหัสผ่านเริ่มต้น" error={errors.password?.message}>
                   <Input
                     id="user-password"
                     type="password"
                     autoComplete="new-password"
-                    aria-invalid={!!errors.password}
-                    aria-describedby={errors.password ? "user-password-error" : undefined}
                     {...register("password")}
                   />
-                  <FieldError id="user-password-error" message={errors.password?.message} />
-                </div>
+                </FormField>
               </>
             )}
 
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="user-first-name">ชื่อ</Label>
+            <FormField label="ชื่อ" error={errors.firstName?.message}>
               <Input
                 id="user-first-name"
-                aria-invalid={!!errors.firstName}
-                aria-describedby={errors.firstName ? "user-first-name-error" : undefined}
                 {...register("firstName")}
               />
-              <FieldError id="user-first-name-error" message={errors.firstName?.message} />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="user-last-name">นามสกุล</Label>
+            </FormField>
+            <FormField label="นามสกุล" error={errors.lastName?.message}>
               <Input
                 id="user-last-name"
-                aria-invalid={!!errors.lastName}
-                aria-describedby={errors.lastName ? "user-last-name-error" : undefined}
                 {...register("lastName")}
               />
-              <FieldError id="user-last-name-error" message={errors.lastName?.message} />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="user-email">{isEdit ? "อีเมล (เว้นว่าง = คงค่าเดิม)" : "อีเมล (ไม่บังคับ)"}</Label>
+            </FormField>
+            <FormField
+              label={isEdit ? "อีเมล (เว้นว่าง = คงค่าเดิม)" : "อีเมล (ไม่บังคับ)"}
+              error={errors.email?.message}
+            >
               <Input
                 id="user-email"
                 type="email"
-                aria-invalid={!!errors.email}
-                aria-describedby={errors.email ? "user-email-error" : undefined}
                 {...register("email")}
               />
-              <FieldError id="user-email-error" message={errors.email?.message} />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="user-telephone">{isEdit ? "เบอร์โทร (เว้นว่าง = คงค่าเดิม)" : "เบอร์โทร (ไม่บังคับ)"}</Label>
+            </FormField>
+            <FormField label={isEdit ? "เบอร์โทร (เว้นว่าง = คงค่าเดิม)" : "เบอร์โทร (ไม่บังคับ)"}>
               <Input id="user-telephone" type="tel" {...register("telephone")} />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="user-employee-code">รหัสพนักงาน (ไม่บังคับ)</Label>
+            </FormField>
+            <FormField label="รหัสพนักงาน (ไม่บังคับ)" error={errors.employeeCode?.message}>
               <Input
                 id="user-employee-code"
-                aria-invalid={!!errors.employeeCode}
-                aria-describedby={errors.employeeCode ? "user-employee-code-error" : undefined}
                 {...register("employeeCode")}
               />
-              <FieldError id="user-employee-code-error" message={errors.employeeCode?.message} />
-            </div>
+            </FormField>
 
             {!isEdit && (
               <>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="user-department">แผนก</Label>
-                  <Controller
-                    control={control}
-                    name="departmentId"
-                    render={({ field }) => (
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger
-                          id="user-department"
-                          aria-invalid={!!errors.departmentId}
-                          aria-describedby={errors.departmentId ? "user-department-error" : undefined}
-                        >
-                          <SelectValue placeholder="เลือกแผนก" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {departments.map((department) => (
-                            <SelectItem key={department.id} value={department.id}>
-                              {department.nameEn} · {department.nameTh}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-                  <FieldError id="user-department-error" message={errors.departmentId?.message} />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="user-role">Role</Label>
-                  <Controller
-                    control={control}
-                    name="roleId"
-                    render={({ field }) => (
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger
-                          id="user-role"
-                          aria-invalid={!!errors.roleId}
-                          aria-describedby={errors.roleId ? "user-role-error" : undefined}
-                        >
-                          <SelectValue placeholder="เลือก role" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {roles.map((role) => (
-                            <SelectItem key={role.id} value={role.id}>
-                              {role.nameTh}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-                  <FieldError id="user-role-error" message={errors.roleId?.message} />
-                </div>
+                <FormField id="user-department" label="แผนก" error={errors.departmentId?.message}>
+                  {(a11y) => (
+                    <Controller
+                      control={control}
+                      name="departmentId"
+                      render={({ field }) => (
+                        <Select value={field.value} onValueChange={field.onChange}>
+                          <SelectTrigger {...a11y}
+                          >
+                            <SelectValue placeholder="เลือกแผนก" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {departments.map((department) => (
+                              <SelectItem key={department.id} value={department.id}>
+                                {department.nameEn} · {department.nameTh}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                  )}
+                </FormField>
+                <FormField id="user-role" label="Role" error={errors.roleId?.message}>
+                  {(a11y) => (
+                    <Controller
+                      control={control}
+                      name="roleId"
+                      render={({ field }) => (
+                        <Select value={field.value} onValueChange={field.onChange}>
+                          <SelectTrigger {...a11y}
+                          >
+                            <SelectValue placeholder="เลือก role" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {roles.map((role) => (
+                              <SelectItem key={role.id} value={role.id}>
+                                {role.nameTh}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                  )}
+                </FormField>
               </>
             )}
           </fieldset>

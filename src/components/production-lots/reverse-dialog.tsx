@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import { Loader2, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -13,7 +14,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { LineBoard } from "@/lib/api/production-lots";
 
@@ -73,8 +73,7 @@ export function ReverseDialog({
               {target.label} — ชิ้นงานจะกลับไปรอที่ขั้นตอนเดิม ประวัติเดิมยังเก็บไว้ครบ กลับรายการได้เฉพาะเมื่อชิ้นงานชุดนี้ยังไม่ถูกส่งต่อหรือแพ็ก
             </DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col gap-1.5 px-6">
-            <Label htmlFor="rv-reason">เหตุผล</Label>
+          <FormField label="เหตุผล" className="px-6">
             <Textarea
               id="rv-reason"
               value={reason}
@@ -84,7 +83,7 @@ export function ReverseDialog({
               placeholder="เช่น บันทึกจำนวนผิด"
               autoFocus
             />
-          </div>
+          </FormField>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>
               ยกเลิก

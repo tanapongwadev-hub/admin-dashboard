@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -126,8 +127,7 @@ export function EditProduceDialog({
               </p>
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="ep-good">จำนวนดี (ชิ้น)</Label>
+            <FormField label="จำนวนดี (ชิ้น)">
               <Input
                 id="ep-good"
                 type="number"
@@ -136,10 +136,9 @@ export function EditProduceDialog({
                 max={entry.maxQty}
                 value={good}
                 onChange={(e) => setGood(e.target.value)}
-                aria-describedby="ep-hint"
                 autoFocus
               />
-            </div>
+            </FormField>
 
             <DayShiftFields idPrefix="ep" date={date} shift={shift} onDate={setDate} onShift={setShift} />
 
@@ -201,12 +200,10 @@ export function EditProduceDialog({
               ))}
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="ep-remark">หมายเหตุ (ไม่บังคับ)</Label>
+            <FormField label="หมายเหตุ (ไม่บังคับ)">
               <Input id="ep-remark" value={remark} maxLength={500} onChange={(e) => setRemark(e.target.value)} />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="ep-reason">เหตุผลที่แก้ไข</Label>
+            </FormField>
+            <FormField label="เหตุผลที่แก้ไข">
               <Textarea
                 id="ep-reason"
                 value={reason}
@@ -215,7 +212,7 @@ export function EditProduceDialog({
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="เช่น บันทึกจำนวนผิด"
               />
-            </div>
+            </FormField>
             {over ? (
               <FieldError id="ep-hint" message={`รวม ${total} ชิ้น เกินที่บันทึกได้ (${entry.maxQty} ชิ้น)`} />
             ) : (

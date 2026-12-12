@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/incompatible-library -- Subscription-based RHF/TanStack components explicitly opt out of React Compiler via "use no memo" below. */
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -277,11 +278,12 @@ export function MaterialProcessingFormDialog({ source, lookups, onClose, onSaved
                     {destinations.length === 0 && <p className="text-xs text-danger">กรุณาสร้าง Material ปลายทางแยกในหน้าวัสดุก่อน</p>}
                   </div>
                   {numericField("packingQuantity", "จำนวนชิ้นต่อกล่อง", "ชิ้น / กล่อง", "กล่องสุดท้ายรับเข้าเท่าจำนวนชิ้นที่เหลือ")}
-                  <div className="space-y-2">
-                    <Label htmlFor="mp-remark">หมายเหตุ <span className="font-normal text-fg-muted">(ถ้ามี)</span></Label>
-                    <Input id="mp-remark" className="h-11 text-base sm:text-sm" placeholder="เช่น รายละเอียดการตัดหรือรอบแปรรูป" {...form.register("remark")} maxLength={1000} aria-invalid={!!form.formState.errors.remark} aria-describedby={form.formState.errors.remark ? "mp-remark-error" : undefined} />
-                    {form.formState.errors.remark && <FieldError id="mp-remark-error" message={form.formState.errors.remark.message} />}
-                  </div>
+                  <FormField
+                    label={<>หมายเหตุ <span className="font-normal text-fg-muted">(ถ้ามี)</span></>}
+                    error={form.formState.errors.remark?.message}
+                  >
+                    <Input id="mp-remark" className="h-11 text-base sm:text-sm" placeholder="เช่น รายละเอียดการตัดหรือรอบแปรรูป" {...form.register("remark")} maxLength={1000} />
+                  </FormField>
                 </section>
               </fieldset>
 

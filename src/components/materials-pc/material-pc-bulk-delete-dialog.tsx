@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, Link2, Loader2, Trash2 } from "lucide-react";
@@ -7,7 +8,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { checkMaterialDeletionAction, deleteMaterialPermanentlyAction } from "@/app/(dashboard)/materials/catalog/actions";
 import type { Material } from "@/lib/api/materials";
 import { CONNECTION_ERROR_MESSAGE } from "@/lib/user-error";
@@ -114,10 +114,9 @@ export function MaterialPcBulkDeleteDialog({ materials, onClose, onDone }: {
 
           {!checking && deletable.length > 0 && <div className="space-y-3">
             <div className="flex items-start gap-2 text-sm text-fg-secondary"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" /><p>{deletable.length} รายการจะถูกลบออกจากทะเบียนวัสดุถาวร และกู้คืนไม่ได้</p></div>
-            <div className="space-y-2">
-              <Label htmlFor="material-bulk-delete-word">พิมพ์ “{CONFIRM_WORD}” เพื่อยืนยัน</Label>
+            <FormField label={<>พิมพ์ “{CONFIRM_WORD}” เพื่อยืนยัน</>}>
               <Input id="material-bulk-delete-word" className="h-11" autoComplete="off" value={word} onChange={(event) => setWord(event.target.value)} disabled={pending} />
-            </div>
+            </FormField>
           </div>}
           {error && <p role="alert" className="whitespace-pre-line break-words rounded-lg border border-danger/20 bg-danger-soft p-3 text-sm text-danger-fg">{error}</p>}
         </div>

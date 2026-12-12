@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/incompatible-library -- Subscription-based RHF/TanStack components explicitly opt out of React Compiler via "use no memo" below. */
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
 import Image from "next/image";
 import { useForm } from "react-hook-form";
@@ -347,16 +348,12 @@ export function ProductsFormDialog({
               />
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="code">รหัส</Label>
+              <FormField label="รหัส" error={errors.code?.message}>
                 <Input id="code" placeholder="PRD-0231" {...register("code")} />
-                {errors.code && <p className="text-xs text-danger">{errors.code.message}</p>}
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="name">ชื่อสินค้า</Label>
+              </FormField>
+              <FormField label="ชื่อสินค้า" error={errors.name?.message}>
                 <Input id="name" placeholder="Rear Seat Frame Assembly" {...register("name")} />
-                {errors.name && <p className="text-xs text-danger">{errors.name.message}</p>}
-              </div>
+              </FormField>
 
               <div className="flex flex-col gap-1.5">
                 <Label>หน่วย</Label>
@@ -402,28 +399,23 @@ export function ProductsFormDialog({
                 {errors.processLineId && <p className="text-xs text-danger">{errors.processLineId.message}</p>}
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="packing">จำนวนต่อแพ็ก</Label>
+              <FormField label="จำนวนต่อแพ็ก">
                 <Input id="packing" type="number" min="1" placeholder="1" {...register("packing")} />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="lotSize">ขนาดล็อต</Label>
+              </FormField>
+              <FormField label="ขนาดล็อต">
                 <Input id="lotSize" type="number" min="1" placeholder="1" {...register("lotSize")} />
-              </div>
+              </FormField>
 
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="safetyStock">สต็อกปลอดภัย</Label>
+              <FormField label="สต็อกปลอดภัย">
                 <Input id="safetyStock" type="number" min="0" placeholder="อัตโนมัติจากขนาดล็อต" {...register("safetyStock")} />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="minStock">สต็อกขั้นต่ำ</Label>
+              </FormField>
+              <FormField label="สต็อกขั้นต่ำ">
                 <Input id="minStock" type="number" min="0" placeholder="อัตโนมัติจากจำนวนต่อแพ็ก" {...register("minStock")} />
-              </div>
+              </FormField>
 
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="scale">มาตราส่วน</Label>
+              <FormField label="มาตราส่วน">
                 <Input id="scale" placeholder="1:4" {...register("scale")} />
-              </div>
+              </FormField>
             </div>
           </div>
 

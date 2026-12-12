@@ -1,11 +1,13 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import { useRef } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { Plus, Trash2 } from "lucide-react";
 import { z } from "zod";
 import { toast } from "sonner";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -163,27 +165,23 @@ export function ProductionPlanFormDialog({
         >
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-6 py-5">
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="plan-title">ชื่อแผน</Label>
-                {/* Read-only: the title is always the system-built one (see fillTitleFrom). */}
+              <FormField
+                label="ชื่อแผน"
+                hint={<>{plan
+                    ? "ชื่อแผนแก้ไขไม่ได้"
+                    : `ระบบตั้งชื่อให้อัตโนมัติเป็น รหัส ชื่อ วันที่ เวลา ของ${targetLabel}รายการแรก แก้ไขเองไม่ได้`}</>}
+              >
                 <Input
                   id="plan-title"
                   {...form.register("title")}
                   readOnly
                   placeholder={plan ? "ไม่มีชื่อแผน" : `เลือก${targetLabel}รายการแรกเพื่อตั้งชื่อ`}
-                  aria-describedby="plan-title-hint"
                   className="cursor-default bg-surface-2 text-fg-secondary"
                 />
-                <p id="plan-title-hint" className="text-xs text-fg-muted">
-                  {plan
-                    ? "ชื่อแผนแก้ไขไม่ได้"
-                    : `ระบบตั้งชื่อให้อัตโนมัติเป็น รหัส ชื่อ วันที่ เวลา ของ${targetLabel}รายการแรก แก้ไขเองไม่ได้`}
-                </p>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="plan-remark">หมายเหตุรวม</Label>
+              </FormField>
+              <FormField label="หมายเหตุรวม">
                 <Input id="plan-remark" {...form.register("remark")} />
-              </div>
+              </FormField>
             </div>
             <div className="flex items-center justify-between">
               <div>
@@ -249,32 +247,31 @@ export function ProductionPlanFormDialog({
                         </p>
                       )}
                     </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor={`plan-qty-${index}`}>จำนวนผลิต</Label>
+                    <FormField label="จำนวนผลิต">
                       <Input
                         id={`plan-qty-${index}`}
                         type="number"
                         min="1"
                         step="1"
                         {...form.register(`lines.${index}.quantity`)}
-                        aria-invalid={
-                          !!form.formState.errors.lines?.[index]?.quantity
-                        }
                       />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor={`plan-date-${index}`}>
-                        วันที่ต้องการใช้
-                      </Label>
-                      <Input
-                        id={`plan-date-${index}`}
-                        type="date"
-                        {...form.register(`lines.${index}.needByDate`)}
-                        aria-invalid={
-                          !!form.formState.errors.lines?.[index]?.needByDate
-                        }
-                      />
-                    </div>
+                    </FormField>
+                    <FormField id={`plan-date-${index}`} label="วันที่ต้องการใช้">
+                      {(a11y) => (
+                        <Controller
+                          control={form.control}
+                          name={`lines.${index}.needByDate`}
+                          render={({ field }) => (
+                            <DatePicker {...a11y}
+                              ref={field.ref}
+                              value={field.value ?? ""}
+                              onChange={field.onChange}
+                              onBlur={field.onBlur}
+                            />
+                          )}
+                        />
+                      )}
+                    </FormField>
                     <Button
                       type="button"
                       variant="ghost"
@@ -290,16 +287,13 @@ export function ProductionPlanFormDialog({
                       <Trash2 className="size-4" />
                     </Button>
                   </div>
-                  <div className="mt-3 space-y-1.5">
-                    <Label htmlFor={`plan-line-remark-${index}`}>
-                      หมายเหตุรายการ
-                    </Label>
+                  <FormField label="หมายเหตุรายการ" className="mt-3">
                     <Textarea
                       id={`plan-line-remark-${index}`}
                       rows={2}
                       {...form.register(`lines.${index}.remark`)}
                     />
-                  </div>
+                  </FormField>
                 </fieldset>
               ))}
             </div>

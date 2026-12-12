@@ -1,6 +1,6 @@
 "use client";
 
-import { FieldError } from "@/components/ui/field-error";
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -16,7 +16,6 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import type { UserRow } from "@/lib/api/users";
 import { resetPasswordAction } from "@/app/(dashboard)/system/users/actions";
 import { userDisplayName } from "./user-row-actions";
@@ -69,34 +68,22 @@ export function UserPasswordDialog({
             </DialogDescription>
           </DialogHeader>
           <fieldset disabled={isSubmitting} className="flex flex-col gap-4 px-6 py-5">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="reset-password">รหัสผ่านใหม่</Label>
+            <FormField label="รหัสผ่านใหม่" error={errors.password?.message}>
               <Input
                 id="reset-password"
                 type="password"
                 autoComplete="new-password"
-                aria-invalid={!!errors.password}
-                aria-describedby={errors.password ? "reset-password-error" : undefined}
                 {...register("password")}
               />
-              {errors.password && (
-                <FieldError id="reset-password-error" message={errors.password.message} />
-              )}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="reset-password-confirm">ยืนยันรหัสผ่านใหม่</Label>
+            </FormField>
+            <FormField label="ยืนยันรหัสผ่านใหม่" error={errors.confirm?.message}>
               <Input
                 id="reset-password-confirm"
                 type="password"
                 autoComplete="new-password"
-                aria-invalid={!!errors.confirm}
-                aria-describedby={errors.confirm ? "reset-password-confirm-error" : undefined}
                 {...register("confirm")}
               />
-              {errors.confirm && (
-                <FieldError id="reset-password-confirm-error" message={errors.confirm.message} />
-              )}
-            </div>
+            </FormField>
           </fieldset>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

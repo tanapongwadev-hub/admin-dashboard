@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/incompatible-library -- Subscription-based RHF/TanStack components explicitly opt out of React Compiler via "use no memo" below. */
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
 import Image from "next/image";
 import { useForm, type FieldErrors } from "react-hook-form";
@@ -731,228 +732,230 @@ export function MaterialPcFormDialog({
                     <FieldError id="code-error" message={errors.code.message} />
                   )}
                 </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="name">ชื่อ <span className="text-danger">*</span></Label>
+                <FormField label="ชื่อ" required error={errors.name?.message}>
                   <Input
                     id="name"
                     placeholder={isRawMaterial ? "เช่น ท่อเหล็ก 6 เมตร" : "Hex Bolt M8x40"}
-                    aria-invalid={errors.name ? true : undefined}
-                    aria-describedby={errors.name ? "name-error" : undefined}
                     {...register("name")}
                   />
-                  {errors.name && (
-                    <FieldError id="name-error" message={errors.name.message} />
+                </FormField>
+                <FormField
+                  id="materialTypeId"
+                  label="ประเภทวัสดุ"
+                  required
+                  error={errors.materialTypeId?.message}
+                >
+                  {(a11y) => (
+                    lookups.materialTypes.length === 0 ? (
+                      <MasterDataEmptyLink href="/master-data/material-types" resourceLabel="ประเภทวัสดุ" />
+                    ) : (
+                      <Select value={watch("materialTypeId") === NONE ? "" : watch("materialTypeId")} onValueChange={(v) => setValue("materialTypeId", v, { shouldValidate: true })}>
+                        <SelectTrigger {...a11y}><SelectValue placeholder="เลือกประเภทวัสดุ" /></SelectTrigger>
+                        <SelectContent>
+                          {lookups.materialTypes.map((item) => (
+                            <SelectItem key={item.id} value={item.id}>{item.nameTh || item.code}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )
                   )}
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="materialTypeId">ประเภทวัสดุ <span className="text-danger">*</span></Label>
-                  {lookups.materialTypes.length === 0 ? (
-                    <MasterDataEmptyLink href="/master-data/material-types" resourceLabel="ประเภทวัสดุ" />
-                  ) : (
-                    <Select value={watch("materialTypeId") === NONE ? "" : watch("materialTypeId")} onValueChange={(v) => setValue("materialTypeId", v, { shouldValidate: true })}>
-                      <SelectTrigger id="materialTypeId" aria-required="true" aria-invalid={errors.materialTypeId ? true : undefined} aria-describedby={errors.materialTypeId ? "materialTypeId-error" : undefined}><SelectValue placeholder="เลือกประเภทวัสดุ" /></SelectTrigger>
-                      <SelectContent>
-                        {lookups.materialTypes.map((item) => (
-                          <SelectItem key={item.id} value={item.id}>{item.nameTh || item.code}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                  {errors.materialTypeId && <FieldError id="materialTypeId-error" message={errors.materialTypeId.message} />}
-                </div>
+                </FormField>
               </div>
             </FormSection>
             <FormSection title="การนับและจัดเก็บ">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="locationType">ที่ตั้งวัสดุ <span className="text-danger">*</span></Label>
-                  <Select value={watch("locationType")} onValueChange={(value) => { if (value === "internal" || value === "external") setValue("locationType", value, { shouldValidate: true, shouldDirty: true }); }}>
-                    <SelectTrigger id="locationType" aria-required="true" aria-invalid={!!errors.locationType} aria-describedby={errors.locationType ? "locationType-error" : undefined}><SelectValue /></SelectTrigger>
-                    <SelectContent><SelectItem value="internal">ภายใน</SelectItem><SelectItem value="external">ภายนอก</SelectItem></SelectContent>
-                  </Select>
-                  {errors.locationType && <FieldError id="locationType-error" message={errors.locationType.message} />}
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="unitId">หน่วย <span className="text-danger">*</span></Label>
-                  {lookups.units.length === 0 ? (
-                    <MasterDataEmptyLink href="/master-data/units" resourceLabel="หน่วยนับ" />
-                  ) : (
-                    <Select value={watch("unitId")} onValueChange={(v) => setValue("unitId", v, { shouldValidate: true })}>
-                      <SelectTrigger id="unitId" aria-invalid={errors.unitId ? true : undefined} aria-describedby={errors.unitId ? "unitId-error" : undefined}>
-                        <SelectValue placeholder="เลือกหน่วย" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {lookups.units.map((unit) => (
-                          <SelectItem key={unit.id} value={unit.id}>{unit.nameTh || unit.nameEn || unit.code}</SelectItem>
-                        ))}
-                      </SelectContent>
+                <FormField
+                  id="locationType"
+                  label="ที่ตั้งวัสดุ"
+                  required
+                  error={errors.locationType?.message}
+                >
+                  {(control) => (
+                    <Select value={watch("locationType")} onValueChange={(value) => { if (value === "internal" || value === "external") setValue("locationType", value, { shouldValidate: true, shouldDirty: true }); }}>
+                      <SelectTrigger {...control}><SelectValue /></SelectTrigger>
+                      <SelectContent><SelectItem value="internal">ภายใน</SelectItem><SelectItem value="external">ภายนอก</SelectItem></SelectContent>
                     </Select>
                   )}
-                  {errors.unitId && (
-                    <FieldError id="unitId-error" message={errors.unitId.message} />
+                </FormField>
+                <FormField id="unitId" label="หน่วย" required error={errors.unitId?.message}>
+                  {(a11y) => (
+                    lookups.units.length === 0 ? (
+                      <MasterDataEmptyLink href="/master-data/units" resourceLabel="หน่วยนับ" />
+                    ) : (
+                      <Select value={watch("unitId")} onValueChange={(v) => setValue("unitId", v, { shouldValidate: true })}>
+                        <SelectTrigger {...a11y}>
+                          <SelectValue placeholder="เลือกหน่วย" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {lookups.units.map((unit) => (
+                            <SelectItem key={unit.id} value={unit.id}>{unit.nameTh || unit.nameEn || unit.code}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )
                   )}
-                </div>
-                {!isRawMaterial && <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="packingQuantity">จำนวนต่อแพ็ก <span className="text-danger">*</span></Label>
-                  <Input id="packingQuantity" type="number" min="1" {...register("packingQuantity")} aria-required="true" aria-invalid={!!errors.packingQuantity} aria-describedby={errors.packingQuantity ? "packingQuantity-error" : undefined} />
-                  {errors.packingQuantity && <FieldError id="packingQuantity-error" message={errors.packingQuantity.message} />}
-                </div>}
+                </FormField>
+                {!isRawMaterial && <FormField
+                                     label="จำนวนต่อแพ็ก"
+                                     required
+                                     error={errors.packingQuantity?.message}
+                                   >
+                                     <Input id="packingQuantity" type="number" min="1" {...register("packingQuantity")} />
+                                   </FormField>}
               {!isRawMaterial && <>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="minimumStock">สต็อกขั้นต่ำ</Label>
-                  <Input id="minimumStock" type="number" min="0" step="0.0001" aria-invalid={errors.minimumStock ? true : undefined} {...register("minimumStock")} />
-                  {errors.minimumStock && <FieldError message={errors.minimumStock.message} />}
-                </div>
+                <FormField label="สต็อกขั้นต่ำ" error={errors.minimumStock?.message}>
+                  <Input id="minimumStock" type="number" min="0" step="0.0001" {...register("minimumStock")} />
+                </FormField>
               </>}
               </div>
             </FormSection>
             <FormSection title="ซัพพลายเออร์">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="addSupplierId">ซัพพลายเออร์ <span className="text-danger">*</span></Label>
-                {lookups.suppliers.length === 0 ? (
-                  <MasterDataEmptyLink href="/master-data/suppliers" resourceLabel="ซัพพลายเออร์" />
-                ) : (
-                  <>
-                    {/* Picking an option adds it straight away — there is no separate
-                        "add" button to forget. The select always returns to its placeholder. */}
-                    <Select
-                      value=""
-                      onValueChange={(id) => {
-                        if (id) setSupplierIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
-                      }}
-                      disabled={availableSuppliers.length === 0}
-                    >
-                      <SelectTrigger id="addSupplierId" aria-required="true" aria-invalid={supplierError ? true : undefined} aria-describedby={supplierError ? "supplier-hint supplier-error" : "supplier-hint"}>
-                        <SelectValue
-                          placeholder={availableSuppliers.length === 0 ? "เลือกครบทุกรายแล้ว" : "เลือกซัพพลายเออร์เพื่อเพิ่มเข้ารายการ..."}
-                        />
-                      </SelectTrigger>
-                      <SelectContent searchPlaceholder="ค้นหาซัพพลายเออร์...">
-                        {availableSuppliers.map((s) => (
-                          <SelectItem key={s.id} value={s.id}>{s.nameEn ?? s.code}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <p id="supplier-hint" className="text-xs text-fg-muted">
-                      เลือกแล้วระบบจะเพิ่มเข้ารายการด้านล่างทันที เลือกได้หลายราย
-                    </p>
-                    {supplierError && <FieldError id="supplier-error" message={supplierError} />}
-                    <div
-                      className={cn(
-                        "rounded-md border p-3",
-                        selectedSuppliers.length > 0 ? "border-border bg-surface-2/50" : "border-dashed border-warning/60 bg-warning-soft",
-                      )}
-                      aria-live="polite"
-                    >
-                      {selectedSuppliers.length === 0 ? (
-                        <p className="flex items-center gap-1.5 text-xs font-medium text-warning-fg">
-                          <CircleAlert className="h-3.5 w-3.5 shrink-0" />
-                          ยังไม่มีซัพพลายเออร์ในรายการ — ต้องมีอย่างน้อย 1 รายจึงจะรับเข้าวัตถุดิบนี้ได้
-                        </p>
-                      ) : (
-                        <>
-                          <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-fg-secondary">
-                            <Check className="h-3.5 w-3.5 text-success" />
-                            ซัพพลายเออร์ที่เลือกแล้ว ({selectedSuppliers.length})
+              <FormField id="addSupplierId" label="ซัพพลายเออร์" required>
+                {(a11y) => (
+                  lookups.suppliers.length === 0 ? (
+                    <MasterDataEmptyLink href="/master-data/suppliers" resourceLabel="ซัพพลายเออร์" />
+                  ) : (
+                    <>
+                      {/* Picking an option adds it straight away — there is no separate
+                          "add" button to forget. The select always returns to its placeholder. */}
+                      <Select
+                        value=""
+                        onValueChange={(id) => {
+                          if (id) setSupplierIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+                        }}
+                        disabled={availableSuppliers.length === 0}
+                      >
+                        <SelectTrigger {...a11y}>
+                          <SelectValue
+                            placeholder={availableSuppliers.length === 0 ? "เลือกครบทุกรายแล้ว" : "เลือกซัพพลายเออร์เพื่อเพิ่มเข้ารายการ..."}
+                          />
+                        </SelectTrigger>
+                        <SelectContent searchPlaceholder="ค้นหาซัพพลายเออร์...">
+                          {availableSuppliers.map((s) => (
+                            <SelectItem key={s.id} value={s.id}>{s.nameEn ?? s.code}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p id="supplier-hint" className="text-xs text-fg-muted">
+                        เลือกแล้วระบบจะเพิ่มเข้ารายการด้านล่างทันที เลือกได้หลายราย
+                      </p>
+                      {supplierError && <FieldError id="supplier-error" message={supplierError} />}
+                      <div
+                        className={cn(
+                          "rounded-md border p-3",
+                          selectedSuppliers.length > 0 ? "border-border bg-surface-2/50" : "border-dashed border-warning/60 bg-warning-soft",
+                        )}
+                        aria-live="polite"
+                      >
+                        {selectedSuppliers.length === 0 ? (
+                          <p className="flex items-center gap-1.5 text-xs font-medium text-warning-fg">
+                            <CircleAlert className="h-3.5 w-3.5 shrink-0" />
+                            ยังไม่มีซัพพลายเออร์ในรายการ — ต้องมีอย่างน้อย 1 รายจึงจะรับเข้าวัตถุดิบนี้ได้
                           </p>
-                          <ul className="flex flex-wrap gap-1.5">
-                            {selectedSuppliers.map((s) => (
-                              <li
-                                key={s.id}
-                                className="inline-flex items-center gap-1.5 rounded-md border border-primary/25 bg-primary-soft px-2.5 py-1 text-sm text-primary"
-                              >
-                                {s.nameEn ?? s.code}
-                                <button
-                                  type="button"
-                                  aria-label={`ลบ ${s.nameEn ?? s.code}`}
-                                  title="นำออกจากรายการ"
-                                  onClick={() => setSupplierIds((prev) => prev.filter((id) => id !== s.id))}
-                                  className="rounded-sm text-primary/70 hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        ) : (
+                          <>
+                            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-fg-secondary">
+                              <Check className="h-3.5 w-3.5 text-success" />
+                              ซัพพลายเออร์ที่เลือกแล้ว ({selectedSuppliers.length})
+                            </p>
+                            <ul className="flex flex-wrap gap-1.5">
+                              {selectedSuppliers.map((s) => (
+                                <li
+                                  key={s.id}
+                                  className="inline-flex items-center gap-1.5 rounded-md border border-primary/25 bg-primary-soft px-2.5 py-1 text-sm text-primary"
                                 >
-                                  <X className="h-3.5 w-3.5" />
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        </>
-                      )}
-                    </div>
-                  </>
+                                  {s.nameEn ?? s.code}
+                                  <button
+                                    type="button"
+                                    aria-label={`ลบ ${s.nameEn ?? s.code}`}
+                                    title="นำออกจากรายการ"
+                                    onClick={() => setSupplierIds((prev) => prev.filter((id) => id !== s.id))}
+                                    className="rounded-sm text-primary/70 hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                  >
+                                    <X className="h-3.5 w-3.5" />
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          </>
+                        )}
+                      </div>
+                    </>
+                  )
                 )}
-              </div>
+              </FormField>
             </FormSection>
             {!isRawMaterial && (
               <FormSection title="การจัดส่งและการผลิต">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="deliveryTypeId">ประเภทการจัดส่ง</Label>
-                  {lookups.deliveryTypes.length === 0 ? (
-                    <MasterDataEmptyLink href="/master-data/delivery-types" resourceLabel="ประเภทการจัดส่ง" />
-                  ) : (
-                    <Select value={watch("deliveryTypeId")} onValueChange={(v) => setValue("deliveryTypeId", v, { shouldValidate: true })}>
-                      <SelectTrigger id="deliveryTypeId"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={NONE}>ไม่ระบุ</SelectItem>
-                        {lookups.deliveryTypes.map((item) => (
-                          <SelectItem key={item.id} value={item.id}>{item.nameEn ?? item.code}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                <FormField id="deliveryTypeId" label="ประเภทการจัดส่ง">
+                  {(a11y) => (
+                    lookups.deliveryTypes.length === 0 ? (
+                      <MasterDataEmptyLink href="/master-data/delivery-types" resourceLabel="ประเภทการจัดส่ง" />
+                    ) : (
+                      <Select value={watch("deliveryTypeId")} onValueChange={(v) => setValue("deliveryTypeId", v, { shouldValidate: true })}>
+                        <SelectTrigger {...a11y}><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={NONE}>ไม่ระบุ</SelectItem>
+                          {lookups.deliveryTypes.map((item) => (
+                            <SelectItem key={item.id} value={item.id}>{item.nameEn ?? item.code}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )
                   )}
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="modelId">รุ่น</Label>
-                  {lookups.models.length === 0 ? (
-                    <MasterDataEmptyLink href="/master-data/material-models" resourceLabel="รุ่นวัสดุ" />
-                  ) : (
-                    <Select value={watch("modelId")} onValueChange={(v) => setValue("modelId", v, { shouldValidate: true })}>
-                      <SelectTrigger id="modelId"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={NONE}>ไม่ระบุ</SelectItem>
-                        {lookups.models.map((item) => (
-                          <SelectItem key={item.id} value={item.id}>{item.nameEn ?? item.code}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                </FormField>
+                <FormField id="modelId" label="รุ่น">
+                  {(a11y) => (
+                    lookups.models.length === 0 ? (
+                      <MasterDataEmptyLink href="/master-data/material-models" resourceLabel="รุ่นวัสดุ" />
+                    ) : (
+                      <Select value={watch("modelId")} onValueChange={(v) => setValue("modelId", v, { shouldValidate: true })}>
+                        <SelectTrigger {...a11y}><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={NONE}>ไม่ระบุ</SelectItem>
+                          {lookups.models.map((item) => (
+                            <SelectItem key={item.id} value={item.id}>{item.nameEn ?? item.code}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )
                   )}
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="loadingPointId">จุดขึ้นสินค้า</Label>
-                  {lookups.loadingPoints.length === 0 ? (
-                    <MasterDataEmptyLink href="/master-data/loading-points" resourceLabel="จุดขึ้นสินค้า" />
-                  ) : (
-                    <Select value={watch("loadingPointId")} onValueChange={(v) => setValue("loadingPointId", v, { shouldValidate: true })}>
-                      <SelectTrigger id="loadingPointId"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={NONE}>ไม่ระบุ</SelectItem>
-                        {lookups.loadingPoints.map((item) => (
-                          <SelectItem key={item.id} value={item.id}>{item.nameEn ?? item.code}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                </FormField>
+                <FormField id="loadingPointId" label="จุดขึ้นสินค้า">
+                  {(a11y) => (
+                    lookups.loadingPoints.length === 0 ? (
+                      <MasterDataEmptyLink href="/master-data/loading-points" resourceLabel="จุดขึ้นสินค้า" />
+                    ) : (
+                      <Select value={watch("loadingPointId")} onValueChange={(v) => setValue("loadingPointId", v, { shouldValidate: true })}>
+                        <SelectTrigger {...a11y}><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={NONE}>ไม่ระบุ</SelectItem>
+                          {lookups.loadingPoints.map((item) => (
+                            <SelectItem key={item.id} value={item.id}>{item.nameEn ?? item.code}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )
                   )}
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="processLineName">สายการผลิต</Label>
+                </FormField>
+                <FormField label="สายการผลิต">
                   <Input id="processLineName" placeholder="Cutting Line 1" {...register("processLineName")} />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="scale">มาตราส่วน</Label>
+                </FormField>
+                <FormField label="มาตราส่วน">
                   <Input id="scale" placeholder="1:4" {...register("scale")} />
-                </div>
+                </FormField>
               </div>
               </FormSection>
             )}
             <FormSection title="รายละเอียดเพิ่มเติม">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="specification">{isRawMaterial ? "ขนาด / ข้อมูลจำเพาะก่อนแปรรูป" : "ข้อมูลจำเพาะ"}</Label>
+                <FormField label={isRawMaterial ? "ขนาด / ข้อมูลจำเพาะก่อนแปรรูป" : "ข้อมูลจำเพาะ"}>
                   <Textarea id="specification" rows={3} {...register("specification")} />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="description">รายละเอียด</Label>
+                </FormField>
+                <FormField label="รายละเอียด">
                   <Textarea id="description" rows={3} {...register("description")} />
-                </div>
+                </FormField>
               </div>
             </FormSection>
             {isRawMaterial && <div className="mt-5 border-t border-border pt-4">{materialImagePicker}</div>}
@@ -968,49 +971,65 @@ export function MaterialPcFormDialog({
                 {material?.processingMaterial && !material.processingMaterial.isActive && <p role="alert" className="text-xs text-danger">วัสดุปลายทางถูกปิดใช้งาน กรุณาเปิดใช้งานก่อนบันทึก</p>}
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5"><Label htmlFor="outputCode">รหัสหลังแปรรูป <span className="text-danger">*</span></Label><Input id="outputCode" placeholder="เช่น MAT-0231-CUT" {...register("outputCode")} aria-required="true" aria-invalid={!!errors.outputCode || outputCodeCheck.status === "duplicate"} aria-describedby={`outputCode-check${errors.outputCode ? " outputCode-error" : ""}`} /><MaterialCodeFeedback id="outputCode-check" check={errors.outputCode ? { status: "idle" } : outputCodeCheck} />{errors.outputCode && <FieldError id="outputCode-error" message={errors.outputCode.message} />}</div>
-                  <div className="space-y-1.5"><Label htmlFor="outputName">ชื่อหลังแปรรูป <span className="text-danger">*</span></Label><Input id="outputName" placeholder="ชื่อชิ้นงานที่ตัดแล้ว" {...register("outputName")} aria-required="true" aria-invalid={!!errors.outputName} aria-describedby={errors.outputName ? "outputName-error" : undefined} />{errors.outputName && <FieldError id="outputName-error" message={errors.outputName.message} />}</div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="outputLocationType">ที่ตั้งวัสดุ <span className="text-danger">*</span></Label>
-                    <Select value={watch("outputLocationType")} onValueChange={(value) => { if (value === "internal" || value === "external") setValue("outputLocationType", value, { shouldValidate: true, shouldDirty: true }); }}>
-                      <SelectTrigger id="outputLocationType" aria-required="true" aria-invalid={!!errors.outputLocationType} aria-describedby={errors.outputLocationType ? "outputLocationType-error" : undefined}><SelectValue /></SelectTrigger>
-                      <SelectContent><SelectItem value="internal">ภายใน</SelectItem><SelectItem value="external">ภายนอก</SelectItem></SelectContent>
-                    </Select>
-                    {errors.outputLocationType && <FieldError id="outputLocationType-error" message={errors.outputLocationType.message} />}
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="outputUnitId">หน่วยหลังแปรรูป <span className="text-danger">*</span></Label>
-                    {lookups.units.length === 0 ? <MasterDataEmptyLink href="/master-data/units" resourceLabel="หน่วยนับ" /> : <Select value={watch("outputUnitId")} onValueChange={(value) => setValue("outputUnitId", value, { shouldValidate: true })}><SelectTrigger id="outputUnitId" aria-required="true" aria-invalid={!!errors.outputUnitId} aria-describedby={errors.outputUnitId ? "outputUnitId-error" : undefined}><SelectValue placeholder="เลือกหน่วยชิ้นงาน" /></SelectTrigger><SelectContent>{lookups.units.map((unit) => <SelectItem key={unit.id} value={unit.id}>{unit.nameTh || unit.nameEn || unit.code}</SelectItem>)}</SelectContent></Select>}
-                    {errors.outputUnitId && <FieldError id="outputUnitId-error" message={errors.outputUnitId.message} />}
-                  </div>
+                  <FormField label="ชื่อหลังแปรรูป" required error={errors.outputName?.message}>
+                    <Input id="outputName" placeholder="ชื่อชิ้นงานที่ตัดแล้ว" {...register("outputName")} />
+                  </FormField>
+                  <FormField
+                    id="outputLocationType"
+                    label="ที่ตั้งวัสดุ"
+                    required
+                    error={errors.outputLocationType?.message}
+                  >
+                    {(control) => (
+                      <Select value={watch("outputLocationType")} onValueChange={(value) => { if (value === "internal" || value === "external") setValue("outputLocationType", value, { shouldValidate: true, shouldDirty: true }); }}>
+                        <SelectTrigger {...control}><SelectValue /></SelectTrigger>
+                        <SelectContent><SelectItem value="internal">ภายใน</SelectItem><SelectItem value="external">ภายนอก</SelectItem></SelectContent>
+                      </Select>
+                    )}
+                  </FormField>
+                  <FormField
+                    id="outputUnitId"
+                    label="หน่วยหลังแปรรูป"
+                    required
+                    error={errors.outputUnitId?.message}
+                  >
+                    {(a11y) => (
+                      lookups.units.length === 0 ? <MasterDataEmptyLink href="/master-data/units" resourceLabel="หน่วยนับ" /> : <Select value={watch("outputUnitId")} onValueChange={(value) => setValue("outputUnitId", value, { shouldValidate: true })}><SelectTrigger {...a11y}><SelectValue placeholder="เลือกหน่วยชิ้นงาน" /></SelectTrigger><SelectContent>{lookups.units.map((unit) => <SelectItem key={unit.id} value={unit.id}>{unit.nameTh || unit.nameEn || unit.code}</SelectItem>)}</SelectContent></Select>
+                    )}
+                  </FormField>
                   <div className="space-y-1.5"><Label htmlFor="ratio">ตัดได้กี่ชิ้นต่อ 1 หน่วยต้นทาง <span className="text-danger">*</span></Label><Input id="ratio" type="number" inputMode="numeric" min="1" step="1" {...register("ratio")} aria-required="true" aria-invalid={!!errors.ratio} aria-describedby="ratio-hint ratio-error" /><p id="ratio-hint" className="text-xs text-fg-muted">ตัวอย่าง: ท่อ 1 เส้น ตัดได้ 100 ชิ้น</p>{errors.ratio && <FieldError id="ratio-error" message={errors.ratio.message} />}</div>
-                  <div className="space-y-1.5"><Label htmlFor="outputPackingQuantity">จำนวนชิ้นต่อกล่อง <span className="text-danger">*</span></Label><Input id="outputPackingQuantity" type="number" inputMode="numeric" min="1" max="1000000" step="1" {...register("outputPackingQuantity")} aria-required="true" aria-invalid={!!errors.outputPackingQuantity} aria-describedby={errors.outputPackingQuantity ? "outputPackingQuantity-error" : undefined} />{errors.outputPackingQuantity && <FieldError id="outputPackingQuantity-error" message={errors.outputPackingQuantity.message} />}</div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="outputModelId">รุ่น</Label>
-                    {lookups.models.length === 0 ? <MasterDataEmptyLink href="/master-data/material-models" resourceLabel="รุ่นวัสดุ" /> : <Select value={watch("outputModelId")} onValueChange={(value) => setValue("outputModelId", value, { shouldValidate: true, shouldDirty: true })}>
-                      <SelectTrigger id="outputModelId" aria-invalid={!!errors.outputModelId} aria-describedby={errors.outputModelId ? "outputModelId-error" : undefined}><SelectValue /></SelectTrigger>
-                      <SelectContent><SelectItem value={NONE}>ไม่ระบุ</SelectItem>{lookups.models.map((item) => <SelectItem key={item.id} value={item.id}>{item.nameTh || item.nameEn || item.code}</SelectItem>)}</SelectContent>
-                    </Select>}
-                    {errors.outputModelId && <FieldError id="outputModelId-error" message={errors.outputModelId.message} />}
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="outputLoadingPointId">จุดขึ้นสินค้า</Label>
-                    {lookups.loadingPoints.length === 0 ? <MasterDataEmptyLink href="/master-data/loading-points" resourceLabel="จุดขึ้นสินค้า" /> : <Select value={watch("outputLoadingPointId")} onValueChange={(value) => setValue("outputLoadingPointId", value, { shouldValidate: true, shouldDirty: true })}>
-                      <SelectTrigger id="outputLoadingPointId" aria-invalid={!!errors.outputLoadingPointId} aria-describedby={errors.outputLoadingPointId ? "outputLoadingPointId-error" : undefined}><SelectValue /></SelectTrigger>
-                      <SelectContent><SelectItem value={NONE}>ไม่ระบุ</SelectItem>{lookups.loadingPoints.map((item) => <SelectItem key={item.id} value={item.id}>{item.nameTh || item.nameEn || item.code}</SelectItem>)}</SelectContent>
-                    </Select>}
-                    {errors.outputLoadingPointId && <FieldError id="outputLoadingPointId-error" message={errors.outputLoadingPointId.message} />}
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="outputProcessLineName">สายการผลิต</Label>
-                    <Input id="outputProcessLineName" maxLength={255} {...register("outputProcessLineName")} aria-invalid={!!errors.outputProcessLineName} aria-describedby={errors.outputProcessLineName ? "outputProcessLineName-error" : undefined} />
-                    {errors.outputProcessLineName && <FieldError id="outputProcessLineName-error" message={errors.outputProcessLineName.message} />}
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="outputScale">มาตราส่วน</Label>
-                    <Input id="outputScale" maxLength={255} {...register("outputScale")} aria-invalid={!!errors.outputScale} aria-describedby={errors.outputScale ? "outputScale-error" : undefined} />
-                    {errors.outputScale && <FieldError id="outputScale-error" message={errors.outputScale.message} />}
-                  </div>
-                  <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="outputSpecification">ขนาด / ข้อมูลจำเพาะหลังแปรรูป</Label><Textarea id="outputSpecification" rows={3} placeholder="เช่น ความยาวชิ้นงานหลังตัด 60 มม." {...register("outputSpecification")} /></div>
+                  <FormField label="จำนวนชิ้นต่อกล่อง" required error={errors.outputPackingQuantity?.message}>
+                    <Input id="outputPackingQuantity" type="number" inputMode="numeric" min="1" max="1000000" step="1" {...register("outputPackingQuantity")} />
+                  </FormField>
+                  <FormField id="outputModelId" label="รุ่น" error={errors.outputModelId?.message}>
+                    {(a11y) => (
+                      lookups.models.length === 0 ? <MasterDataEmptyLink href="/master-data/material-models" resourceLabel="รุ่นวัสดุ" /> : <Select value={watch("outputModelId")} onValueChange={(value) => setValue("outputModelId", value, { shouldValidate: true, shouldDirty: true })}>
+                        <SelectTrigger {...a11y}><SelectValue /></SelectTrigger>
+                        <SelectContent><SelectItem value={NONE}>ไม่ระบุ</SelectItem>{lookups.models.map((item) => <SelectItem key={item.id} value={item.id}>{item.nameTh || item.nameEn || item.code}</SelectItem>)}</SelectContent>
+                      </Select>
+                    )}
+                  </FormField>
+                  <FormField
+                    id="outputLoadingPointId"
+                    label="จุดขึ้นสินค้า"
+                    error={errors.outputLoadingPointId?.message}
+                  >
+                    {(a11y) => (
+                      lookups.loadingPoints.length === 0 ? <MasterDataEmptyLink href="/master-data/loading-points" resourceLabel="จุดขึ้นสินค้า" /> : <Select value={watch("outputLoadingPointId")} onValueChange={(value) => setValue("outputLoadingPointId", value, { shouldValidate: true, shouldDirty: true })}>
+                        <SelectTrigger {...a11y}><SelectValue /></SelectTrigger>
+                        <SelectContent><SelectItem value={NONE}>ไม่ระบุ</SelectItem>{lookups.loadingPoints.map((item) => <SelectItem key={item.id} value={item.id}>{item.nameTh || item.nameEn || item.code}</SelectItem>)}</SelectContent>
+                      </Select>
+                    )}
+                  </FormField>
+                  <FormField label="สายการผลิต" error={errors.outputProcessLineName?.message}>
+                    <Input id="outputProcessLineName" maxLength={255} {...register("outputProcessLineName")} />
+                  </FormField>
+                  <FormField label="มาตราส่วน" error={errors.outputScale?.message}>
+                    <Input id="outputScale" maxLength={255} {...register("outputScale")} />
+                  </FormField>
+                  <FormField label="ขนาด / ข้อมูลจำเพาะหลังแปรรูป" className="sm:col-span-2">
+                    <Textarea id="outputSpecification" rows={3} placeholder="เช่น ความยาวชิ้นงานหลังตัด 60 มม." {...register("outputSpecification")} />
+                  </FormField>
                 </div>
                 <div className="border-t border-border pt-4">
                   <MaterialImagePicker

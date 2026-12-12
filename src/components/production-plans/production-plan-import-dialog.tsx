@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
 import { FileSpreadsheet, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -14,7 +15,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
 export function ProductionPlanImportDialog({
@@ -58,8 +58,7 @@ export function ProductionPlanImportDialog({
         </DialogHeader>
         <form onSubmit={submit}>
           <div className="space-y-4 px-6 py-5">
-            <div className="space-y-1.5">
-              <Label htmlFor="plan-file">ไฟล์ Excel (.xlsx)</Label>
+            <FormField label="ไฟล์ Excel (.xlsx)">
               <Input
                 id="plan-file"
                 name="file"
@@ -67,20 +66,18 @@ export function ProductionPlanImportDialog({
                 accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 required
               />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="import-title">ชื่อแผน</Label>
+            </FormField>
+            <FormField label="ชื่อแผน">
               <Input id="import-title" name="title" maxLength={255} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="import-remark">หมายเหตุ</Label>
+            </FormField>
+            <FormField label="หมายเหตุ">
               <Textarea
                 id="import-remark"
                 name="remark"
                 maxLength={2000}
                 rows={3}
               />
-            </div>
+            </FormField>
             <p className="text-xs text-fg-muted">
               ไฟล์หนึ่งไฟล์จะสร้างหนึ่งแผนแบบร่าง
               ทุกแถวต้องอ้างถึงสินค้าที่ใช้งานและมี ACTIVE BOM

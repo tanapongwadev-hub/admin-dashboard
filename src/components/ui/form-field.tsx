@@ -25,6 +25,7 @@ export function FormField({
   hint,
   error,
   className,
+  id: idProp,
   children,
 }: {
   label: React.ReactNode;
@@ -32,10 +33,12 @@ export function FormField({
   hint?: React.ReactNode;
   error?: string | null;
   className?: string;
+  /** For a nested control whose id is used elsewhere */
+  id?: string;
   children: React.ReactElement<{ id?: string }> | ((control: FieldControlProps) => React.ReactNode);
 }) {
   const generatedId = React.useId();
-  const id = (typeof children !== "function" && children.props.id) || generatedId;
+  const id = idProp || (typeof children !== "function" && children.props.id) || generatedId;
   const messageId = error || hint ? `${id}-message` : undefined;
   const control: FieldControlProps = {
     id,

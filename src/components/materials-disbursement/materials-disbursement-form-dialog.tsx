@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@/components/ui/form-field";
 import * as React from "react";
 import { toast } from "sonner";
 import { IssueReportInlineForm } from "@/components/issue-reports/issue-report-inline-form";
@@ -13,6 +14,7 @@ import {
   Boxes,
   Loader2,
 } from "lucide-react";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Badge } from "@/components/ui/badge";
 import { FieldError } from "@/components/ui/field-error";
 import {
@@ -360,32 +362,28 @@ export function MaterialsDisbursementFormDialog({
           {/* Form column */}
           <div className="min-w-0 space-y-5 md:overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="md-type">ประเภทการจ่ายออก</Label>
-                <Select value={disbursementType} onValueChange={(v) => setDisbursementType(v as DisbursementType)}>
-                  <SelectTrigger id="md-type"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {lookups.disbursementTypes.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="md-date">วันที่จ่ายออก</Label>
-                <Input
+              <FormField id="md-type" label="ประเภทการจ่ายออก">
+                {(control) => (
+                  <Select value={disbursementType} onValueChange={(v) => setDisbursementType(v as DisbursementType)}>
+                    <SelectTrigger {...control}><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {lookups.disbursementTypes.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </FormField>
+              <FormField label="วันที่จ่ายออก" error={errors.date}>
+                <DatePicker
                   id="md-date"
-                  type="date"
                   value={disbursementDate}
                   max={todayIso()}
-                  onChange={(e) => setDisbursementDate(e.target.value)}
-                  aria-invalid={!!errors.date}
-                  aria-describedby={errors.date ? "md-date-error" : undefined}
+                  onChange={(value) => setDisbursementDate(value)}
                 />
-                <FieldError id="md-date-error" message={errors.date} />
-              </div>
+              </FormField>
             </div>
 
             {disbursementType === "stock_cut" ? (
