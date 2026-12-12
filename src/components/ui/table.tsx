@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { GripVertical } from "lucide-react";
 import { ColumnSettings, useColumnLayout } from "@/components/ui/column-settings";
 import { cn } from "@/lib/utils";
@@ -87,6 +88,16 @@ function headerLabels(children: React.ReactNode): string[] {
   });
 }
 
+// The nearest filter toolbar no other table has taken, within this page or dialog.
+function findColumnSlot(from: HTMLElement) {
+  for (let node = from.parentElement; node; node = node.parentElement) {
+    const slot = node.querySelector<HTMLElement>("[data-column-slot]");
+    if (slot) return slot.dataset.taken ? null : slot;
+    if (node.matches("main, [role=dialog]")) break;
+  }
+  return null;
+}
+
 const Table = React.forwardRef<HTMLTableElement, TableProps>(
   ({ className, containerClassName, reorderable = false, children, ...props }, ref) => {
     const labels = reorderable ? headerLabels(children) : [];
@@ -95,6 +106,22 @@ const Table = React.forwardRef<HTMLTableElement, TableProps>(
     const dragged = React.useRef<number | null>(null);
     const tableRef = React.useRef<HTMLTableElement | null>(null);
     React.useImperativeHandle(ref, () => tableRef.current as HTMLTableElement);
+
+    const [toolbarSlot, setToolbarSlot] = React.useState<HTMLElement | null>(null);
+    const hasMenu = names.length > 1;
+    const claimSlot = React.useCallback(
+      (container: HTMLDivElement | null) => {
+        const slot = container && hasMenu ? findColumnSlot(container) : null;
+        if (!slot) return;
+        slot.dataset.taken = "true";
+        setToolbarSlot(slot);
+        return () => {
+          delete slot.dataset.taken;
+          setToolbarSlot(null);
+        };
+      },
+      [hasMenu],
+    );
 
     // Saved order first; columns added since keep their place among the rest.
     const rank = (name: string) => {
@@ -150,12 +177,17 @@ const Table = React.forwardRef<HTMLTableElement, TableProps>(
 
     return (
       <ColumnOrderContext.Provider value={columns}>
-        {names.length > 1 && (
-          <div className="flex justify-end px-3 py-1">
-            <ColumnSettings columns={ordered} layout={choice} onChange={setChoice} />
-          </div>
-        )}
+        {hasMenu &&
+          (toolbarSlot ? (
+            createPortal(<ColumnSettings columns={ordered} layout={choice} onChange={setChoice} />, toolbarSlot)
+          ) : (
+            // No toolbar to sit in (dialogs, summary tables): keep it above the table.
+            <div className="flex justify-end px-3 py-1">
+              <ColumnSettings columns={ordered} layout={choice} onChange={setChoice} />
+            </div>
+          ))}
         <div
+          ref={claimSlot}
           data-slot="table-container"
           role="region"
           aria-label="ตารางข้อมูล เลื่อนแนวนอนเพื่อดูคอลัมน์เพิ่มเติม"

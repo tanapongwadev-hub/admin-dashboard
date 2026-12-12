@@ -128,6 +128,7 @@ export function ProductsTotalsTable({
           />
           แสดงเฉพาะสินค้าที่มีความเคลื่อนไหว
         </Label>
+        <div data-column-slot className="ml-auto empty:hidden" />
       </div>
       {rows.length === 0 ? (
         <Empty>{all.length === 0 ? "ยังไม่มีสินค้า" : "ไม่พบสินค้าตามเงื่อนไข"}</Empty>

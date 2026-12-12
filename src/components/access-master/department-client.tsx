@@ -224,7 +224,8 @@ export function DepartmentClient({ departments }: { departments: Department[] })
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <div data-column-slot className="empty:hidden" />
         <Button onClick={() => setForm(null)}><Plus className="mr-1.5 size-4" aria-hidden />เพิ่มแผนก</Button>
       </div>
       <div className="overflow-x-auto rounded-lg border border-border bg-surface">

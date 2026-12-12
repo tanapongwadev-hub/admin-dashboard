@@ -197,7 +197,10 @@ export function RoleClient({ roles }: { roles: RoleSummary[] }) {
         <Button asChild variant="outline" size="sm">
           <Link href="/system/permissions?tab=roles"><KeyRound className="mr-1.5 size-4" aria-hidden />ตั้งค่า action ของ role</Link>
         </Button>
-        <Button onClick={() => setForm(null)}><Plus className="mr-1.5 size-4" aria-hidden />เพิ่ม role</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div data-column-slot className="empty:hidden" />
+          <Button onClick={() => setForm(null)}><Plus className="mr-1.5 size-4" aria-hidden />เพิ่ม role</Button>
+        </div>
       </div>
       <div className="overflow-x-auto rounded-lg border border-border bg-surface">
         <Table reorderable>

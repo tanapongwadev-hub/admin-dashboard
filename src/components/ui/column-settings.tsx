@@ -96,7 +96,7 @@ export function ColumnSettings(props: ColumnSettingsProps) {
   const trigger = (
     <button
       type="button"
-      className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md border border-transparent px-2 text-xs font-medium text-fg-secondary hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:border-primary data-[state=open]:bg-primary-soft pointer-coarse:min-h-11"
+      className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border-strong bg-surface px-3 text-xs font-medium text-fg-secondary hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:border-primary data-[state=open]:bg-primary-soft pointer-coarse:min-h-11"
     >
       <Columns3 className="size-3.5" aria-hidden="true" />
       คอลัมน์

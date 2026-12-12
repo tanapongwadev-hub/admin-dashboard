@@ -473,9 +473,11 @@ export function DataTableToolbar({
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
             {children}
           </div>
-          {right && (
-            <div className="flex flex-wrap items-center gap-2">{right}</div>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {right}
+            {/* A reorderable table below puts its column menu here */}
+            <div data-column-slot className="empty:hidden" />
+          </div>
         </div>
       </FilterPanelSlot.Provider>
       <div ref={setPanelSlot} className="empty:hidden" />

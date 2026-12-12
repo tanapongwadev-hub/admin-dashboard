@@ -139,9 +139,12 @@ export function UsersClient({
             พบ {meta.totalItems.toLocaleString("th-TH")} คน
           </p>
         </div>
-        <Button className="gap-1.5" onClick={() => openForm(null)}>
-          <Plus className="size-4" /> เพิ่มผู้ใช้
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div data-column-slot className="empty:hidden" />
+          <Button className="gap-1.5" onClick={() => openForm(null)}>
+            <Plus className="size-4" /> เพิ่มผู้ใช้
+          </Button>
+        </div>
       </div>
 
       {users.items.length === 0 ? (
