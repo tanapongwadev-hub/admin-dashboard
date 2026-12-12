@@ -202,7 +202,7 @@ export function RoleClient({ roles }: { roles: RoleSummary[] }) {
         <Button onClick={() => setForm(null)}><Plus className="mr-1.5 size-4" aria-hidden />เพิ่ม role</Button>
       </div>
       <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-        <Table>
+        <Table reorderable>
           <TableHeader>
             <TableRow>
               <TableHead>รหัส</TableHead>
@@ -211,7 +211,7 @@ export function RoleClient({ roles }: { roles: RoleSummary[] }) {
               <TableHead className="text-right">action</TableHead>
               <TableHead className="text-right">ผู้ใช้</TableHead>
               <TableHead>สถานะ</TableHead>
-              <TableHead className="w-12"><span className="sr-only">การจัดการ</span></TableHead>
+              <TableHead pinned className="w-12"><span className="sr-only">การจัดการ</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -232,7 +232,7 @@ export function RoleClient({ roles }: { roles: RoleSummary[] }) {
                 <TableCell className="text-right tabular-nums">{role.actionCodes.length}</TableCell>
                 <TableCell className="text-right tabular-nums">{role.userCount}</TableCell>
                 <TableCell><Badge variant={role.isActive ? "success" : "neutral"} dot>{role.isActive ? "ใช้งาน" : "ปิดใช้งาน"}</Badge></TableCell>
-                <TableCell><RowActionsMenu itemLabel={role.nameTh} actions={actionsFor(role)} /></TableCell>
+                <TableCell pinned><RowActionsMenu itemLabel={role.nameTh} actions={actionsFor(role)} /></TableCell>
               </TableRow>
             ))}
           </TableBody>

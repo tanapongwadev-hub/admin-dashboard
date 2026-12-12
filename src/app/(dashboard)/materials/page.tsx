@@ -91,22 +91,17 @@ export default async function MaterialsDashboardPage({
   ]);
 
   const inventorySummary = inventoryPages?.[0].summary ?? null;
-  const criticalMaterials = inventoryPages
-    ? [...inventoryPages[0].items, ...inventoryPages[1].items].slice(0, 6)
-    : [];
-
-  const initialTab = params.tab === "analytics" || Boolean(params.from || params.to) ? "analytics" : "overview";
 
   return (
     <MaterialsDashboardView
       inventorySummary={inventorySummary}
       materialTotal={inventorySummary?.total ?? materialList?.meta.totalItems ?? 0}
-      criticalMaterials={criticalMaterials}
+      outOfStockMaterials={inventoryPages?.[0].items ?? []}
+      lowStockMaterials={inventoryPages?.[1].items ?? []}
       recentReceivings={receivingList?.items ?? []}
       receivingTotal={receivingList?.meta.totalItems ?? null}
       overview={overview}
       today={today}
-      initialTab={initialTab}
       canViewMaterials={canViewMaterials}
       canViewStock={canViewStock}
       canViewReceiving={canViewReceiving}

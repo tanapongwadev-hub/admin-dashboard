@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import type { SalesOrderDetail, SalesOrderLine, SalesShortfall } from "@/lib/api/sales";
 import { formatThaiDate, formatThaiDateTime } from "@/lib/filters/sales-filters";
@@ -187,45 +188,47 @@ export function SalesOrderDetailsDialog({
                   เหตุผลยกเลิก: {order.cancelReason}
                 </p>
               )}
-              <table className="mt-4 w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border text-left text-xs text-fg-muted">
-                    <th className="py-2 pr-2">#</th>
-                    <th className="py-2 pr-2">สินค้า</th>
-                    <th className="py-2 pr-2 text-right">สั่ง</th>
-                    <th className="py-2 pr-2 text-right">ส่งแล้ว</th>
-                    <th className="py-2 text-right">ค้างส่ง</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {order.lines.map((line) => (
-                    <tr key={line.id} className="border-b border-border last:border-0">
-                      <td className="py-2 pr-2 text-fg-muted">{line.lineNo}</td>
-                      <td className="py-2 pr-2">
-                        <span className="font-mono text-xs text-fg-muted">{line.product.code}</span>
-                        <span className="block text-fg">{line.product.name}</span>
-                        {deliveryInfo(line) && (
-                          <span className="block text-xs text-fg-secondary">
-                            {deliveryInfo(line)}
-                          </span>
-                        )}
-                        {line.remark && (
-                          <span className="block text-xs text-fg-muted">{line.remark}</span>
-                        )}
-                      </td>
-                      <td className="py-2 pr-2 text-right tabular-nums">
-                        {Number(line.quantity).toLocaleString("th-TH", { maximumFractionDigits: 0 })}
-                      </td>
-                      <td className="py-2 pr-2 text-right tabular-nums text-success-fg">
-                        {Number(line.shippedQuantity).toLocaleString("th-TH", { maximumFractionDigits: 0 })}
-                      </td>
-                      <td className="py-2 text-right font-semibold tabular-nums">
-                        {Number(line.quantity - line.shippedQuantity).toLocaleString("th-TH", { maximumFractionDigits: 0 })}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="mt-4 overflow-hidden rounded-lg border border-border">
+                <Table reorderable>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>#</TableHead>
+                      <TableHead>สินค้า</TableHead>
+                      <TableHead className="text-right">สั่ง</TableHead>
+                      <TableHead className="text-right">ส่งแล้ว</TableHead>
+                      <TableHead className="text-right">ค้างส่ง</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {order.lines.map((line) => (
+                      <TableRow key={line.id}>
+                        <TableCell className="text-fg-muted">{line.lineNo}</TableCell>
+                        <TableCell>
+                          <span className="font-mono text-xs text-fg-muted">{line.product.code}</span>
+                          <span className="block text-fg">{line.product.name}</span>
+                          {deliveryInfo(line) && (
+                            <span className="block text-xs text-fg-secondary">
+                              {deliveryInfo(line)}
+                            </span>
+                          )}
+                          {line.remark && (
+                            <span className="block text-xs text-fg-muted">{line.remark}</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {Number(line.quantity).toLocaleString("th-TH", { maximumFractionDigits: 0 })}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums text-success-fg">
+                          {Number(line.shippedQuantity).toLocaleString("th-TH", { maximumFractionDigits: 0 })}
+                        </TableCell>
+                        <TableCell className="text-right font-semibold tabular-nums">
+                          {Number(line.quantity - line.shippedQuantity).toLocaleString("th-TH", { maximumFractionDigits: 0 })}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
               {order.remark && (
                 <p className="mt-4 whitespace-pre-line text-sm text-fg-secondary">
                   หมายเหตุ: {order.remark}

@@ -271,7 +271,7 @@ export function IssueReportsClient({
         <>
           {/* Tablet and up: one scannable row per report, the problem leads. */}
           <div className="hidden overflow-x-auto rounded-md border border-border bg-surface md:block">
-            <Table>
+            <Table reorderable>
               <TableHeader>
                 <TableRow>
                   <TableHead>ปัญหา</TableHead>
@@ -279,7 +279,7 @@ export function IssueReportsClient({
                   <TableHead>ความรุนแรง</TableHead>
                   <TableHead>สถานะ</TableHead>
                   <TableHead>ผู้แจ้ง / วันที่</TableHead>
-                  {canUpdate && <TableHead className="w-28" />}
+                  {canUpdate && <TableHead pinned className="w-28" />}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -309,7 +309,7 @@ export function IssueReportsClient({
                       <div className="text-fg-muted">{formatDateTime(report.createdAt)}</div>
                     </TableCell>
                     {canUpdate && (
-                      <TableCell>
+                      <TableCell pinned>
                         <Button
                           type="button"
                           variant="outline"

@@ -44,12 +44,14 @@ export function NotificationsMenu() {
         <div className="flex items-center justify-between px-3 py-2.5 border-b border-border">
           <p className="text-sm font-semibold text-fg">การแจ้งเตือน</p>
           {unread > 0 && (
-            <button
+            <Button
+              type="button"
+              variant="link"
               onClick={() => setItems((prev) => prev.map((n) => ({ ...n, read: true })))}
-              className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+              className="gap-1 text-xs font-medium"
             >
-              <Check className="h-3 w-3" /> ทำเครื่องหมายว่าอ่านแล้วทั้งหมด
-            </button>
+              <Check className="size-3" /> ทำเครื่องหมายว่าอ่านแล้วทั้งหมด
+            </Button>
           )}
         </div>
         <div className="max-h-80 overflow-y-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

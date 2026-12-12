@@ -227,14 +227,14 @@ export function DepartmentClient({ departments }: { departments: Department[] })
         <Button onClick={() => setForm(null)}><Plus className="mr-1.5 size-4" aria-hidden />เพิ่มแผนก</Button>
       </div>
       <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-        <Table>
+        <Table reorderable>
           <TableHeader>
             <TableRow>
               <TableHead>รหัส</TableHead>
               <TableHead>ชื่อ</TableHead>
               <TableHead>กลุ่ม</TableHead>
               <TableHead>สถานะ</TableHead>
-              <TableHead className="w-12"><span className="sr-only">การจัดการ</span></TableHead>
+              <TableHead pinned className="w-12"><span className="sr-only">การจัดการ</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -254,7 +254,7 @@ export function DepartmentClient({ departments }: { departments: Department[] })
                   </TableCell>
                   <TableCell className="text-fg-secondary">{parent ? `${parent.nameEn} · ${parent.nameTh}` : <Badge variant="info">กลุ่ม</Badge>}</TableCell>
                   <TableCell><Badge variant={department.isActive ? "success" : "neutral"} dot>{department.isActive ? "ใช้งาน" : "ปิดใช้งาน"}</Badge></TableCell>
-                  <TableCell><RowActionsMenu itemLabel={department.nameTh} actions={actionsFor(department)} /></TableCell>
+                  <TableCell pinned><RowActionsMenu itemLabel={department.nameTh} actions={actionsFor(department)} /></TableCell>
                 </TableRow>
               );
             })}

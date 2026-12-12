@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ScanInput, type ScanResult } from "@/components/ui/scan-input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { SalesJobOrderDetail, SalesPickLine } from "@/lib/api/sales";
 import { formatThaiDate, formatThaiDateTime } from "@/lib/filters/sales-filters";
 import { SalesJobOrderStatusBadge, SalesOrderStatusBadge } from "./sales-badges";
@@ -260,63 +261,63 @@ export function SalesJobOrderDetailView({
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold text-fg">กล่องที่จองไว้ (FIFO)</h2>
-        <div className="scroll-cue-x overflow-x-auto rounded-lg border border-border bg-surface">
-          <table className="w-full min-w-[760px] text-sm">
-            <thead className="bg-surface-2 text-left text-xs text-fg-muted">
-              <tr>
-                <th className="px-3 py-2">QR กล่อง</th>
-                <th className="px-3 py-2">Lot ผลิต</th>
-                <th className="px-3 py-2 text-right">ในกล่อง</th>
-                <th className="px-3 py-2 text-right">จอง</th>
-                <th className="px-3 py-2 text-right">ตัดแล้ว</th>
-                <th className="px-3 py-2">สถานะ</th>
-              </tr>
-            </thead>
-            <tbody>
+        <div className="overflow-hidden rounded-lg border border-border bg-surface">
+          <Table reorderable className="min-w-[760px]">
+            <TableHeader>
+              <TableRow>
+                <TableHead>QR กล่อง</TableHead>
+                <TableHead>Lot ผลิต</TableHead>
+                <TableHead className="text-right">ในกล่อง</TableHead>
+                <TableHead className="text-right">จอง</TableHead>
+                <TableHead className="text-right">ตัดแล้ว</TableHead>
+                <TableHead>สถานะ</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {groups.map((group) => (
                 <React.Fragment key={group.product.id}>
-                  <tr className="border-t border-border bg-surface-2/60">
-                    <td colSpan={6} className="px-3 py-2">
+                  <TableRow className="bg-surface-2/60 hover:bg-surface-2/60">
+                    <TableCell colSpan={6} className="py-2">
                       <span className="font-mono text-xs text-fg-muted">{group.product.code}</span>{" "}
                       <span className="font-medium text-fg">{group.product.name}</span>
                       <span className="ml-2 text-xs text-fg-secondary">
                         ตัดแล้ว {Number(group.issued).toLocaleString("th-TH", { maximumFractionDigits: 0 })} / จอง{" "}
                         {Number(group.reserved).toLocaleString("th-TH", { maximumFractionDigits: 0 })} {group.product.unitName ?? ""}
                       </span>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                   {group.lines.map((line) => {
                     const state = lineState(line);
                     return (
-                      <tr key={line.id} className="border-t border-border">
-                        <td className="px-3 py-2">
+                      <TableRow key={line.id}>
+                        <TableCell className="py-2">
                           <span className="font-mono text-xs text-fg">{line.package.qrCode}</span>
                           <span className="block text-xs text-fg-muted">กล่อง {line.package.boxNo}</span>
-                        </td>
-                        <td className="px-3 py-2 text-xs text-fg-secondary">
+                        </TableCell>
+                        <TableCell className="py-2 text-xs text-fg-secondary">
                           {line.package.lotNo}
                           <span className="block text-fg-muted">
                             ผลิต {formatThaiDate(line.package.productionDate)}
                           </span>
-                        </td>
-                        <td className="px-3 py-2 text-right tabular-nums">{line.package.currentQty}</td>
-                        <td className="px-3 py-2 text-right tabular-nums font-semibold">{line.reservedQty}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{line.issuedQty}</td>
-                        <td className="px-3 py-2">
+                        </TableCell>
+                        <TableCell className="py-2 text-right tabular-nums">{line.package.currentQty}</TableCell>
+                        <TableCell className="py-2 text-right font-semibold tabular-nums">{line.reservedQty}</TableCell>
+                        <TableCell className="py-2 text-right tabular-nums">{line.issuedQty}</TableCell>
+                        <TableCell className="py-2">
                           <Badge variant={state.variant}>{state.label}</Badge>
                           {line.pickedAt && (
                             <span className="mt-0.5 block text-xs text-fg-muted">
                               {line.pickedByName || "—"} · {formatThaiDateTime(line.pickedAt)}
                             </span>
                           )}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     );
                   })}
                 </React.Fragment>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       </section>
 

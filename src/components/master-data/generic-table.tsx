@@ -109,7 +109,7 @@ export function GenericMasterDataTable<TEntity extends BaseMasterEntity>({
   return (
     <div className="flex flex-col gap-3">
       <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-        <Table className="min-w-[40rem]">
+        <Table reorderable className="min-w-[40rem]">
           <TableHeader>
             <TableRow>
               <TableHead className="w-[16%]">รหัส</TableHead>
@@ -121,7 +121,7 @@ export function GenericMasterDataTable<TEntity extends BaseMasterEntity>({
                 </TableHead>
               ))}
               <TableHead className="w-[12%]">สถานะ</TableHead>
-              <TableHead className="w-[8%] text-right">การจัดการ</TableHead>
+              <TableHead pinned className="w-[8%] text-right">การจัดการ</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -140,7 +140,7 @@ export function GenericMasterDataTable<TEntity extends BaseMasterEntity>({
                     {entity.isActive ? "ใช้งาน" : "ไม่ใช้งาน"}
                   </Badge>
                 </TableCell>
-                <TableCell className="text-right">
+                <TableCell pinned className="text-right">
                   <RowActionsMenu
                     itemLabel={entity.nameTh}
                     actions={getGenericRowActions(entity, canEdit, canDelete, { onEdit, onToggleStatus, onViewDetails, onPermanentDelete })}

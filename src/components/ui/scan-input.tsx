@@ -4,6 +4,7 @@ import * as React from "react";
 import { CheckCircle2, Loader2, QrCode, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
 export type ScanResult = { ok: boolean; message: string };
@@ -93,10 +94,10 @@ export function ScanInput({
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      <label htmlFor={id} className="flex items-center gap-2 text-sm font-medium text-fg">
+      <Label htmlFor={id} className="flex items-center gap-2 text-sm font-medium text-fg">
         <QrCode className="size-4 text-primary" aria-hidden />
         {label}
-      </label>
+      </Label>
       {/* No <form>: this field also sits inside dialog forms, and forms cannot nest. */}
       <div className="flex flex-col gap-2 sm:flex-row">
         <Input

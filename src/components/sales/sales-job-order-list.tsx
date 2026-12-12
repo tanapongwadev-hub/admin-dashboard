@@ -2,6 +2,15 @@
 
 import Link from "next/link";
 import { PackageCheck } from "lucide-react";
+import { DataTableEmpty, DataTableShell } from "@/components/ui/data-table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import type { PageMeta, SalesJobOrderListRow } from "@/lib/api/sales";
 import {
   formatThaiDate,
@@ -27,29 +36,30 @@ export function SalesJobOrderList({
         dateLabel="วันที่สร้าง"
         totalItems={meta.totalItems}
       />
-      {jobOrders.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border py-16 text-center">
-          <PackageCheck className="size-8 text-fg-muted" />
-          <p className="font-medium text-fg">ยังไม่มีใบจัดงานขาย</p>
-          <p className="text-sm text-fg-muted">ใบจัดงานถูกสร้างอัตโนมัติเมื่อยืนยันออเดอร์ขาย</p>
-        </div>
-      ) : (
-        <div className="scroll-cue-x overflow-x-auto rounded-lg border border-border bg-surface">
-          <table className="w-full min-w-[860px] text-sm">
-            <thead className="bg-surface-2 text-left text-xs text-fg-muted">
-              <tr>
-                <th className="px-3 py-2.5">ใบจัดงาน</th>
-                <th className="px-3 py-2.5">ออเดอร์ / ลูกค้า</th>
-                <th className="px-3 py-2.5">กำหนดส่ง</th>
-                <th className="px-3 py-2.5 text-right">หยิบแล้ว</th>
-                <th className="px-3 py-2.5 text-right">ตัดสต็อก / จอง</th>
-                <th className="px-3 py-2.5">สถานะ</th>
-              </tr>
-            </thead>
-            <tbody>
+      <DataTableShell>
+        {jobOrders.length === 0 ? (
+          <DataTableEmpty
+            icon={PackageCheck}
+            title="ยังไม่มีใบจัดงานขาย"
+            description="ใบจัดงานถูกสร้างอัตโนมัติเมื่อยืนยันออเดอร์ขาย"
+            borderTop={false}
+          />
+        ) : (
+          <Table reorderable className="min-w-[860px]">
+            <TableHeader>
+              <TableRow>
+                <TableHead>ใบจัดงาน</TableHead>
+                <TableHead>ออเดอร์ / ลูกค้า</TableHead>
+                <TableHead>กำหนดส่ง</TableHead>
+                <TableHead className="text-right">หยิบแล้ว</TableHead>
+                <TableHead className="text-right">ตัดสต็อก / จอง</TableHead>
+                <TableHead>สถานะ</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {jobOrders.map((job) => (
-                <tr key={job.id} className="border-t border-border">
-                  <td className="px-3 py-3">
+                <TableRow key={job.id}>
+                  <TableCell>
                     <Link
                       href={`/sales/job-orders/${job.id}`}
                       className="font-mono font-medium text-primary hover:underline"
@@ -59,30 +69,31 @@ export function SalesJobOrderList({
                     <span className="block text-xs text-fg-muted">
                       {formatThaiDateTime(job.createdAt)}
                     </span>
-                  </td>
-                  <td className="px-3 py-3">
+                  </TableCell>
+                  <TableCell>
                     <span className="font-mono text-xs text-fg-muted">{job.salesOrder.code}</span>
                     <span className="block text-fg">{job.customer.nameTh}</span>
-                  </td>
-                  <td className="px-3 py-3 text-fg-secondary">
+                  </TableCell>
+                  <TableCell className="text-fg-secondary">
                     {formatThaiDate(job.salesOrder.dueDate)}
-                  </td>
-                  <td className="px-3 py-3 text-right tabular-nums">
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
                     {job.pickedCount}/{job.boxCount} กล่อง
-                  </td>
-                  <td className="px-3 py-3 text-right tabular-nums font-semibold">
-                    {Number(job.issuedQty).toLocaleString("th-TH", { maximumFractionDigits: 0 })} / {Number(job.reservedQty).toLocaleString("th-TH", { maximumFractionDigits: 0 })}
-                  </td>
-                  <td className="px-3 py-3">
+                  </TableCell>
+                  <TableCell className="text-right font-semibold tabular-nums">
+                    {Number(job.issuedQty).toLocaleString("th-TH", { maximumFractionDigits: 0 })} /{" "}
+                    {Number(job.reservedQty).toLocaleString("th-TH", { maximumFractionDigits: 0 })}
+                  </TableCell>
+                  <TableCell>
                     <SalesJobOrderStatusBadge status={job.status} />
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <SalesPagination meta={meta} />
+            </TableBody>
+          </Table>
+        )}
+        <SalesPagination meta={meta} embedded />
+      </DataTableShell>
     </div>
   );
 }

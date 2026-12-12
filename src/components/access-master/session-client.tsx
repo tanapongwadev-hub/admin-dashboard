@@ -44,7 +44,7 @@ export function SessionClient({ page, nowIso }: { page: SessionsPage; nowIso: st
   return (
     <div className="flex flex-col gap-4">
       <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-        <Table>
+        <Table reorderable>
           <TableHeader>
             <TableRow>
               <TableHead>ผู้ใช้</TableHead>
@@ -53,7 +53,7 @@ export function SessionClient({ page, nowIso }: { page: SessionsPage; nowIso: st
               <TableHead>หมดอายุ</TableHead>
               <TableHead>IP</TableHead>
               <TableHead>สถานะ</TableHead>
-              <TableHead className="w-28"><span className="sr-only">การจัดการ</span></TableHead>
+              <TableHead pinned className="w-28"><span className="sr-only">การจัดการ</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -77,7 +77,7 @@ export function SessionClient({ page, nowIso }: { page: SessionsPage; nowIso: st
                   <TableCell className="whitespace-nowrap text-fg-secondary">{fmt(session.expiresAt)}</TableCell>
                   <TableCell className="font-mono text-xs text-fg-muted">{session.ipAddress ?? "—"}</TableCell>
                   <TableCell><Badge variant={state.variant} dot>{state.label}</Badge></TableCell>
-                  <TableCell>
+                  <TableCell pinned>
                     {state.label === "ใช้งานอยู่" && (
                       <Button size="sm" variant="danger" onClick={() => setTarget(session)}>
                         <Ban className="mr-1 size-3.5" aria-hidden />ยกเลิก

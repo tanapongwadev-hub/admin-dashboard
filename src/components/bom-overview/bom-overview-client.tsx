@@ -4,7 +4,22 @@ import * as React from "react";
 import { ChevronDown, ChevronRight, Waypoints, Workflow } from "lucide-react";
 import { CENTER_SIZE, DiagramNode, NODE_SIZE, useRadialPositions } from "@/components/products/products-bom-diagram";
 import { Badge } from "@/components/ui/badge";
+import {
+  DataTableEmpty,
+  DataTableFooter,
+  DataTableLineTabs,
+  DataTableShell,
+  DataTableToolbar,
+} from "@/components/ui/data-table";
 import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import type { BomOverview, BomOverviewOwner } from "@/lib/api/bom-overview";
 import { cn } from "@/lib/utils";
 
@@ -160,10 +175,6 @@ export function BomOverviewClient({ overview }: { overview: BomOverview }) {
     return only === "all" || (only === "both" ? both : !both);
   });
 
-  const tabs: Array<{ id: Scope; label: string }> = [
-    { id: "products", label: `สินค้า (${overview.products.length})` },
-    { id: "materials", label: `วัสดุ (${overview.materials.length})` },
-  ];
   const filters: Array<{ id: typeof only; label: string }> = [
     { id: "all", label: "ทั้งหมด" },
     { id: "both", label: "มีครบทั้งคู่" },
@@ -171,102 +182,120 @@ export function BomOverviewClient({ overview }: { overview: BomOverview }) {
   ];
 
   return (
-    <section className="rounded-lg border border-border bg-surface" aria-label="รายการ BOM และ Workflow">
-      <div role="tablist" aria-label="ประเภท" className="flex flex-nowrap overflow-x-auto border-b border-border bg-surface-2">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={scope === t.id}
-            onClick={() => {
-              setScope(t.id);
-              setOpenId(null);
-            }}
-            className={cn(
-              "min-h-14 min-w-max flex-1 border-b-2 border-r border-r-border px-5 text-sm font-medium last:border-r-0 focus-visible:outline-2 focus-visible:outline-ring",
-              scope === t.id ? "border-b-primary bg-primary-soft font-semibold text-primary" : "border-b-transparent text-fg-secondary hover:bg-surface"
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+    <DataTableShell aria-label="รายการ BOM และ Workflow">
+      <DataTableLineTabs<Scope>
+        ariaLabel="ประเภท"
+        borderTop={false}
+        value={scope}
+        onValueChange={(next) => {
+          setScope(next);
+          setOpenId(null);
+        }}
+        tabs={[
+          { value: "products", label: "สินค้า", count: overview.products.length },
+          { value: "materials", label: "วัสดุ", count: overview.materials.length },
+        ]}
+      />
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
-        <Input aria-label="ค้นหารายการ" placeholder="ค้นหารหัสหรือชื่อ" className="h-8 w-full sm:w-64" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <div className="flex items-center gap-1" role="group" aria-label="กรองตามความครบถ้วน">
-          {filters.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              aria-pressed={only === f.id}
-              onClick={() => setOnly(f.id)}
-              className={cn(
-                "rounded-full border px-3 py-1 text-xs font-medium",
-                only === f.id ? "border-primary bg-primary-soft text-primary" : "border-border text-fg-secondary hover:bg-surface-2"
-              )}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-        <p className="text-xs text-fg-muted">พบ {rows.length} รายการ</p>
-      </div>
+      <DataTableToolbar
+        right={
+          <div className="flex items-center gap-1" role="group" aria-label="กรองตามความครบถ้วน">
+            {filters.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={only === f.id}
+                onClick={() => setOnly(f.id)}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-xs font-medium",
+                  only === f.id
+                    ? "border-primary bg-primary-soft text-primary"
+                    : "border-border text-fg-secondary hover:bg-surface-2",
+                )}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        }
+      >
+        <Input
+          aria-label="ค้นหารายการ"
+          placeholder="ค้นหารหัสหรือชื่อ"
+          className="h-8 w-full sm:w-64"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </DataTableToolbar>
 
       {rows.length === 0 ? (
-        <p className="px-4 py-10 text-center text-sm text-fg-muted">ไม่พบรายการ</p>
+        <DataTableEmpty title="ไม่พบรายการ" description="ลองปรับคำค้นหาหรือตัวกรองความครบถ้วน" />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border bg-surface-2 text-left text-xs font-semibold text-fg-secondary">
-                <th className="w-10 px-3 py-2" aria-label="ขยาย" />
-                <th className="px-3 py-2">รหัส</th>
-                <th className="px-3 py-2">ชื่อ</th>
-                <th className="px-3 py-2">BOM</th>
-                <th className="px-3 py-2">Workflow</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((o) => {
-                const open = openId === o.id;
-                return (
-                  <React.Fragment key={o.id}>
-                    <tr className={cn("border-b border-border hover:bg-surface-2/60", open && "bg-surface-2/60")}>
-                      <td className="px-3 py-2">
-                        <button
-                          type="button"
-                          aria-expanded={open}
-                          aria-label={`${open ? "ซ่อน" : "ดู"}รายละเอียด ${o.code}`}
-                          onClick={() => setOpenId(open ? null : o.id)}
-                          className="rounded p-1 text-fg-muted hover:bg-surface-2 hover:text-fg"
-                        >
-                          {open ? <ChevronDown className="size-4" aria-hidden="true" /> : <ChevronRight className="size-4" aria-hidden="true" />}
-                        </button>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2 font-medium text-fg">
-                        {o.code}
-                        {!o.isActive && <Badge variant="neutral" className="ml-2">ปิดใช้งาน</Badge>}
-                      </td>
-                      <td className="px-3 py-2 text-fg-secondary">{o.name}</td>
-                      <td className="px-3 py-2"><StatusChip label="BOM" versions={o.boms} /></td>
-                      <td className="px-3 py-2"><StatusChip label="Workflow" versions={o.workflows} /></td>
-                    </tr>
-                    {open && (
-                      <tr className="border-b border-border">
-                        <td colSpan={5} className="p-0">
-                          <OwnerDetail owner={o} />
-                        </td>
-                      </tr>
-                    )}
-                  </React.Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <Table reorderable>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-10" aria-label="ขยาย" />
+              <TableHead>รหัส</TableHead>
+              <TableHead>ชื่อ</TableHead>
+              <TableHead>BOM</TableHead>
+              <TableHead>Workflow</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((o) => {
+              const open = openId === o.id;
+              return (
+                <React.Fragment key={o.id}>
+                  <TableRow className={cn(open && "bg-surface-2/60")}>
+                    <TableCell className="py-2">
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        aria-label={`${open ? "ซ่อน" : "ดู"}รายละเอียด ${o.code}`}
+                        onClick={() => setOpenId(open ? null : o.id)}
+                        className="rounded p-1 text-fg-muted hover:bg-surface-2 hover:text-fg"
+                      >
+                        {open ? (
+                          <ChevronDown className="size-4" aria-hidden="true" />
+                        ) : (
+                          <ChevronRight className="size-4" aria-hidden="true" />
+                        )}
+                      </button>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap py-2 font-medium text-fg">
+                      {o.code}
+                      {!o.isActive && (
+                        <Badge variant="neutral" className="ml-2">
+                          ปิดใช้งาน
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="py-2 text-fg-secondary">{o.name}</TableCell>
+                    <TableCell className="py-2">
+                      <StatusChip label="BOM" versions={o.boms} />
+                    </TableCell>
+                    <TableCell className="py-2">
+                      <StatusChip label="Workflow" versions={o.workflows} />
+                    </TableCell>
+                  </TableRow>
+                  {open && (
+                    <TableRow>
+                      <TableCell colSpan={5} className="p-0 first:pl-0 last:pr-0">
+                        <OwnerDetail owner={o} />
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </React.Fragment>
+              );
+            })}
+          </TableBody>
+        </Table>
       )}
-    </section>
+      <DataTableFooter
+        shownCount={rows.length}
+        totalItems={overview[scope].length}
+        itemLabel="รายการ"
+      />
+    </DataTableShell>
   );
 }

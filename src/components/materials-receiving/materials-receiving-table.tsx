@@ -380,7 +380,7 @@ export function MaterialsReceivingCollection({
   if (view === "table") {
     return (
       <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-        <Table className="min-w-[52rem]">
+        <Table reorderable className="min-w-[52rem]">
           <TableHeader>
             <TableRow>
               <TableHead>วัสดุ</TableHead>
@@ -388,7 +388,7 @@ export function MaterialsReceivingCollection({
               <TableHead>จำนวน</TableHead>
               <TableHead>วันที่รับเข้า</TableHead>
               <TableHead>สถานะ</TableHead>
-              <TableHead className="text-right">การจัดการ</TableHead>
+              <TableHead pinned className="text-right">การจัดการ</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -447,7 +447,7 @@ export function MaterialsReceivingCollection({
                   <TableCell>
                     <Badge variant={statusDisplay.variant}>{statusDisplay.label}</Badge>
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell pinned className="text-right">
                     <RowActionsMenu actions={actions} itemLabel={receiving.internalLotNo} />
                   </TableCell>
                 </TableRow>

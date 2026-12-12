@@ -2,10 +2,13 @@
 
 import { DataTableFooter } from "@/components/ui/data-table";
 import * as React from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, Download, Eye, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, Eye } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ProductMovementsDialog } from "./product-movements-dialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { SearchInput } from "@/components/ui/search-input";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Empty, Panel, nf } from "@/components/materials-dashboard/materials-movement-overview";
 import type { ProductsOverview } from "@/lib/api/products-dashboard";
@@ -103,33 +106,34 @@ export function ProductsTotalsTable({
       }
     >
       <div className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-3">
-        <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-fg-muted" aria-hidden="true" />
-          <label htmlFor="products-totals-search" className="sr-only">ค้นหาสินค้า</label>
-          <input
-            id="products-totals-search"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
+        <SearchInput
+          id="products-totals-search"
+          srLabel="ค้นหาสินค้า"
+          value={search}
+          onChange={(v) => {
+            setSearch(v);
+            setPage(1);
+          }}
+          placeholder="ค้นหารหัส / ชื่อสินค้า"
+          className="w-full sm:w-64"
+        />
+        <Label htmlFor="products-totals-hide-empty" className="flex cursor-pointer items-center gap-2 text-xs font-normal text-fg-secondary">
+          <Checkbox
+            id="products-totals-hide-empty"
+            checked={hideEmpty}
+            onCheckedChange={(val) => {
+              setHideEmpty(val === true);
               setPage(1);
             }}
-            placeholder="ค้นหารหัส / ชื่อสินค้า"
-            className="h-9 w-full rounded-md border border-border-strong bg-surface pl-8 pr-2 text-sm text-fg"
           />
-        </div>
-        <label className="flex items-center gap-2 text-xs text-fg-secondary">
-          <input type="checkbox" checked={hideEmpty} onChange={(e) => {
-              setHideEmpty(e.target.checked);
-              setPage(1);
-            }} className="size-3.5 accent-[var(--primary)]" />
           แสดงเฉพาะสินค้าที่มีความเคลื่อนไหว
-        </label>
+        </Label>
       </div>
       {rows.length === 0 ? (
         <Empty>{all.length === 0 ? "ยังไม่มีสินค้า" : "ไม่พบสินค้าตามเงื่อนไข"}</Empty>
       ) : (
         <div className="overflow-x-auto">
-          <Table>
+          <Table reorderable>
             <TableHeader>
               <TableRow>
                 <SortHead k="code" sort={sort} onToggle={toggle} right={false}>สินค้า</SortHead>
@@ -140,7 +144,7 @@ export function ProductsTotalsTable({
                 <SortHead k="net" sort={sort} onToggle={toggle}>สุทธิ</SortHead>
                 <SortHead k="balance" sort={sort} onToggle={toggle}>คงเหลือ</SortHead>
                 <TableHead>สถานะ</TableHead>
-                <TableHead className="w-10"><span className="sr-only">รายละเอียด</span></TableHead>
+                <TableHead pinned className="w-10"><span className="sr-only">รายละเอียด</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -163,7 +167,7 @@ export function ProductsTotalsTable({
                       {nf.format(r.balance)} <span className="text-xs text-fg-muted">{r.unit ?? ""}</span>
                     </TableCell>
                     <TableCell><Badge variant={st.variant}>{st.label}</Badge></TableCell>
-                    <TableCell>
+                    <TableCell pinned>
                       <Button variant="ghost" size="icon" aria-label={`ดูรายละเอียดรับเข้า–จ่ายออกของ ${r.code}`} title="ดูรายละเอียด" onClick={() => setDetail({ code: r.code, name: r.name })}>
                         <Eye className="size-4" aria-hidden="true" />
                       </Button>
@@ -182,7 +186,7 @@ export function ProductsTotalsTable({
                 <TableCell className="text-right font-semibold tabular-nums">{nf.format(sum("net"))}</TableCell>
                 <TableCell className="text-right font-semibold tabular-nums">{nf.format(sum("balance"))}</TableCell>
                 <TableCell />
-                <TableCell />
+                <TableCell pinned />
               </TableRow>
             </TableFooter>
           </Table>

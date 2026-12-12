@@ -958,33 +958,39 @@ export function ProductsWizardView({
                       </span>
                     </div>
                     <div className="flex shrink-0 items-center gap-0.5">
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="icon"
                         onClick={() => moveWorkflowStep(item.key, "up")}
                         disabled={index === 0}
                         aria-label={`เลื่อนขั้นตอนที่ ${index + 1} ขึ้น`}
-                        className="rounded-md p-1 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:pointer-events-none disabled:opacity-30"
+                        className="size-7 text-fg-muted hover:text-fg disabled:opacity-30 pointer-coarse:size-9"
                       >
-                        <ChevronUp className="h-3.5 w-3.5" />
-                      </button>
-                      <button
+                        <ChevronUp className="size-3.5" />
+                      </Button>
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="icon"
                         onClick={() => moveWorkflowStep(item.key, "down")}
                         disabled={index === workflowSteps.length - 1}
                         aria-label={`เลื่อนขั้นตอนที่ ${index + 1} ลง`}
-                        className="rounded-md p-1 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:pointer-events-none disabled:opacity-30"
+                        className="size-7 text-fg-muted hover:text-fg disabled:opacity-30 pointer-coarse:size-9"
                       >
-                        <ChevronDown className="h-3.5 w-3.5" />
-                      </button>
-                      <button
+                        <ChevronDown className="size-3.5" />
+                      </Button>
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="icon"
                         onClick={() => removeWorkflowStep(item.key)}
                         disabled={workflowSteps.length === 1}
                         aria-label={`ลบขั้นตอนที่ ${index + 1}`}
-                        className="rounded-md p-1 text-fg-muted transition-colors hover:bg-danger-soft hover:text-danger-fg disabled:pointer-events-none disabled:opacity-40"
+                        className="size-7 text-fg-muted hover:bg-danger-soft hover:text-danger-fg disabled:opacity-40 pointer-coarse:size-9"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                        <Trash2 className="size-3.5" />
+                      </Button>
                     </div>
                   </div>
                   <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2">
@@ -1117,15 +1123,17 @@ export function ProductsWizardView({
                       {selectedMaterial ? `${selectedMaterial.code} · ${selectedMaterial.name}` : "ยังไม่ได้เลือกวัตถุดิบ"}
                     </span>
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon"
                     onClick={() => removeBomItem(item.key)}
                     disabled={bomItems.length === 1}
                     aria-label={`ลบรายการที่ ${index + 1}`}
-                    className="shrink-0 rounded-md p-1 text-fg-muted transition-colors hover:bg-danger-soft hover:text-danger-fg disabled:pointer-events-none disabled:opacity-40"
+                    className="size-7 shrink-0 text-fg-muted hover:bg-danger-soft hover:text-danger-fg disabled:opacity-40 pointer-coarse:size-9"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                    <Trash2 className="size-3.5" />
+                  </Button>
                 </div>
                 <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-4">
                   <div className="flex flex-col gap-1.5 sm:col-span-2">

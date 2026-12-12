@@ -8,6 +8,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ProductsBulkDeleteDialog } from "@/components/products/products-bulk-delete-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DataTableEmpty,
+  DataTableFooter,
+  DataTableShell,
+} from "@/components/ui/data-table";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { RowActionsMenu, type RowAction } from "@/components/ui/row-actions-menu";
 import { ProductsImagePreview } from "@/components/products/products-image-preview";
@@ -22,6 +27,7 @@ import { cn, formatNumber } from "@/lib/utils";
 
 interface ProductsCollectionProps {
   products: Product[];
+  totalItems?: number;
   stockByProductId?: Record<string, string>;
   onViewStock?: (product: Product) => void;
   view: ViewMode;
@@ -446,6 +452,7 @@ function ProductListItem({
 // =====================================================================
 export function ProductsCollection({
   products,
+  totalItems,
   stockByProductId,
   onViewStock,
   view,
@@ -479,17 +486,6 @@ export function ProductsCollection({
 
   return (
     <div className="@container">
-      {view === "table" && canDelete && selected.size > 0 && (
-        <div className="mb-2 flex items-center justify-between rounded-md border border-primary/30 bg-primary-soft px-3 py-2 text-sm text-primary">
-          <span>เลือกแล้ว {selected.size} รายการ</span>
-          <div className="flex items-center gap-1">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setBulkDeleteOpen(true)} className="h-7 gap-1 px-2 text-danger hover:text-danger">
-              <Trash2 className="size-3.5" aria-hidden="true" />ลบที่เลือก
-            </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setSelected(new Set())} className="h-7 px-2 text-primary hover:text-primary">ล้างการเลือก</Button>
-          </div>
-        </div>
-      )}
       {bulkDeleteOpen && (
         <ProductsBulkDeleteDialog
           products={products.filter((p) => selected.has(p.id))}
@@ -498,77 +494,100 @@ export function ProductsCollection({
         />
       )}
       {view === "table" ? (
-        <div className="max-h-[68vh] overflow-auto rounded-md border border-border bg-surface">
-          <Table>
-            <TableHeader className="sticky top-0 z-20 bg-surface shadow-[0_1px_0_0_var(--border)]">
-              <TableRow>
-                {canDelete && (
-                  <TableHead className="w-11 min-w-11">
-                    <Checkbox aria-label="เลือกสินค้าทั้งหมดในหน้านี้" checked={allSelected ? true : someSelected ? "indeterminate" : false} onCheckedChange={(checked) => toggleAll(checked === true)} />
-                  </TableHead>
-                )}
-                <TableHead>
-                  <span className="sr-only">รูปภาพ</span>
-                </TableHead>
-                <TableHead>รหัส</TableHead>
-                <TableHead>สินค้า</TableHead>
-                <TableHead>รุ่น</TableHead>
-                <TableHead>ลูกค้า</TableHead>
-                <TableHead>หน่วย</TableHead>
-                <TableHead className="text-right">สินค้าคงเหลือ</TableHead>
-                <TableHead>สต็อกขั้นต่ำ / ปลอดภัย</TableHead>
-                <TableHead>สถานะ</TableHead>
-                <TableHead className="text-right">การจัดการ</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {products.map((product) => (
-                <TableRow key={product.id} data-state={selected.has(product.id) ? "selected" : undefined}>
+        <DataTableShell>
+          <div className="max-h-[68vh] overflow-auto bg-surface">
+            <Table reorderable>
+              <TableHeader className="sticky top-0 z-20 bg-surface shadow-[0_1px_0_0_var(--border)]">
+                <TableRow>
                   {canDelete && (
-                    <TableCell>
-                      <Checkbox aria-label={`เลือก ${product.code}`} checked={selected.has(product.id)} onCheckedChange={(checked) => toggleOne(product.id, checked === true)} />
-                    </TableCell>
+                    <TableHead className="w-11 min-w-11">
+                      <Checkbox aria-label="เลือกสินค้าทั้งหมดในหน้านี้" checked={allSelected ? true : someSelected ? "indeterminate" : false} onCheckedChange={(checked) => toggleAll(checked === true)} />
+                    </TableHead>
                   )}
-                  <TableCell>
-                    <ProductThumbnail product={product} onPreview={setPreviewTarget} />
-                  </TableCell>
-                  <TableCell className="font-medium text-fg">{product.code}</TableCell>
-                  <TableCell>
-                    <button type="button" onClick={() => onViewDetails(product)} className="rounded-sm text-left font-medium text-fg hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                      {product.name}
-                    </button>
-                    <p className="mt-0.5 text-xs text-fg-muted">{productTypeLabel(product)}</p>
-                  </TableCell>
-                  <TableCell className="text-fg-muted">{modelLabel(product)}</TableCell>
-                  <TableCell className="text-fg-muted">{customerLabel(product)}</TableCell>
-                  <TableCell className="text-fg-muted">{unitLabel(product)}</TableCell>
-                  <TableCell className="text-right font-semibold tabular-nums text-fg">
-                    <button type="button" disabled={!onViewStock} onClick={() => onViewStock?.(product)} className="rounded-sm hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label={`ดูสต็อกสินค้า ${product.name}`}>
-                      {stockByProductId ? formatProductQuantity(stockByProductId[product.id] ?? "0") : "—"}
-                    </button>
-                  </TableCell>
-                  <TableCell className="text-fg-muted tabular-nums">
-                    {formatNumber(product.minStock)} / {formatNumber(product.safetyStock)}
-                  </TableCell>
-                  <TableCell>
-                    <ProductStatus product={product} />
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <ProductActions
-                      product={product}
-                      canEdit={canEdit}
-                      canDelete={canDelete}
-                      onEdit={onEdit}
-                      onToggleStatus={onToggleStatus}
-                      onViewDetails={onViewDetails}
-                      onViewStock={onViewStock}
-                    />
-                  </TableCell>
+                  <TableHead>
+                    <span className="sr-only">รูปภาพ</span>
+                  </TableHead>
+                  <TableHead>รหัส</TableHead>
+                  <TableHead>สินค้า</TableHead>
+                  <TableHead>รุ่น</TableHead>
+                  <TableHead>ลูกค้า</TableHead>
+                  <TableHead>หน่วย</TableHead>
+                  <TableHead className="text-right">สินค้าคงเหลือ</TableHead>
+                  <TableHead>สต็อกขั้นต่ำ / ปลอดภัย</TableHead>
+                  <TableHead>สถานะ</TableHead>
+                  <TableHead pinned className="text-right">การจัดการ</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+              </TableHeader>
+              <TableBody>
+                {products.map((product) => (
+                  <TableRow key={product.id} data-state={selected.has(product.id) ? "selected" : undefined}>
+                    {canDelete && (
+                      <TableCell>
+                        <Checkbox aria-label={`เลือก ${product.code}`} checked={selected.has(product.id)} onCheckedChange={(checked) => toggleOne(product.id, checked === true)} />
+                      </TableCell>
+                    )}
+                    <TableCell>
+                      <ProductThumbnail product={product} onPreview={setPreviewTarget} />
+                    </TableCell>
+                    <TableCell className="font-medium text-fg">{product.code}</TableCell>
+                    <TableCell>
+                      <button type="button" onClick={() => onViewDetails(product)} className="rounded-sm text-left font-medium text-fg hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                        {product.name}
+                      </button>
+                      <p className="mt-0.5 text-xs text-fg-muted">{productTypeLabel(product)}</p>
+                    </TableCell>
+                    <TableCell className="text-fg-muted">{modelLabel(product)}</TableCell>
+                    <TableCell className="text-fg-muted">{customerLabel(product)}</TableCell>
+                    <TableCell className="text-fg-muted">{unitLabel(product)}</TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums text-fg">
+                      <button type="button" disabled={!onViewStock} onClick={() => onViewStock?.(product)} className="rounded-sm hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label={`ดูสต็อกสินค้า ${product.name}`}>
+                        {stockByProductId ? formatProductQuantity(stockByProductId[product.id] ?? "0") : "—"}
+                      </button>
+                    </TableCell>
+                    <TableCell className="text-fg-muted tabular-nums">
+                      {formatNumber(product.minStock)} / {formatNumber(product.safetyStock)}
+                    </TableCell>
+                    <TableCell>
+                      <ProductStatus product={product} />
+                    </TableCell>
+                    <TableCell pinned className="text-right">
+                      <ProductActions
+                        product={product}
+                        canEdit={canEdit}
+                        canDelete={canDelete}
+                        onEdit={onEdit}
+                        onToggleStatus={onToggleStatus}
+                        onViewDetails={onViewDetails}
+                        onViewStock={onViewStock}
+                      />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <DataTableFooter
+            shownCount={products.length}
+            totalItems={totalItems ?? products.length}
+            itemLabel="รายการ"
+            selectedCount={canDelete ? selected.size : 0}
+            onClearSelection={() => setSelected(new Set())}
+            bulkActions={
+              canDelete ? (
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  onClick={() => setBulkDeleteOpen(true)}
+                  className="h-8 gap-1.5 px-2.5"
+                >
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                  ลบที่เลือก
+                </Button>
+              ) : null
+            }
+          />
+        </DataTableShell>
       ) : view === "list" ? (
         <ul className="flex flex-col gap-2" aria-label="รายการสินค้าแบบแถว">
           {products.map((product) => (
@@ -620,11 +639,14 @@ export function ProductsTable({
 }) {
   if (products.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border bg-surface px-4 py-16 text-center">
-        <span className="mb-3 flex size-12 items-center justify-center rounded-md bg-primary-soft text-primary"><Package className="size-6" aria-hidden="true" /></span>
-        <p className="text-sm font-medium text-fg">ไม่พบสินค้า</p>
-        <p className="text-sm text-fg-muted">ลองเปลี่ยนคำค้นหาหรือตัวกรองสินค้า</p>
-      </div>
+      <DataTableShell>
+        <DataTableEmpty
+          icon={Package}
+          title="ไม่พบสินค้า"
+          description="ลองเปลี่ยนคำค้นหาหรือตัวกรองสินค้า"
+          borderTop={false}
+        />
+      </DataTableShell>
     );
   }
 
@@ -632,6 +654,7 @@ export function ProductsTable({
     <div className="flex flex-col gap-3">
       <ProductsCollection
         products={products}
+        totalItems={totalItems}
         stockByProductId={stockByProductId}
         onViewStock={onViewStock}
         view={view}
@@ -641,7 +664,15 @@ export function ProductsTable({
         onToggleStatus={onToggleStatus}
         onViewDetails={onViewDetails}
       />
-      <p className="text-sm text-fg-muted">ทั้งหมด {totalItems} รายการ</p>
+      {view !== "table" && (
+        <DataTableFooter
+          shownCount={products.length}
+          totalItems={totalItems}
+          itemLabel="รายการ"
+          className="rounded-xl border border-border"
+          borderTop={false}
+        />
+      )}
     </div>
   );
 }

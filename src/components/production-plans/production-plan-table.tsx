@@ -173,7 +173,7 @@ export function ProductionPlanTable({
     );
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-surface">
-      <Table className="min-w-[48rem]">
+      <Table reorderable className="min-w-[48rem]">
         <TableHeader>
           <TableRow>
             <TableHead>เลขแผน</TableHead>
@@ -183,7 +183,7 @@ export function ProductionPlanTable({
             <TableHead>รายการผลิต</TableHead>
             <TableHead>จำนวนรวม</TableHead>
             <TableHead>วันที่ต้องการใช้</TableHead>
-            <TableHead className="w-14">
+            <TableHead pinned className="w-14">
               <span className="sr-only">การทำงาน</span>
             </TableHead>
           </TableRow>
@@ -246,7 +246,7 @@ export function ProductionPlanTable({
                     .toLocaleString("th-TH", { maximumFractionDigits: 0 })}
                 </TableCell>
                 <TableCell>{needBy(plan)}</TableCell>
-                <TableCell>
+                <TableCell pinned>
                   <RowActionsMenu actions={actions} itemLabel={plan.code} />
                 </TableCell>
               </TableRow>

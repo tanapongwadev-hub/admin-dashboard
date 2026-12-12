@@ -59,7 +59,7 @@ export function MaterialJobOrderTable({
     );
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-surface">
-      <Table className="min-w-[48rem]">
+      <Table reorderable className="min-w-[48rem]">
         <TableHeader>
           <TableRow>
             <TableHead>เลขใบจัดงาน</TableHead>
@@ -69,7 +69,7 @@ export function MaterialJobOrderTable({
             <TableHead>จำนวนกล่อง</TableHead>
             <TableHead>สถานะ</TableHead>
             <TableHead>อนุมัติเมื่อ</TableHead>
-            <TableHead className="w-24">
+            <TableHead pinned className="w-24">
               <span className="sr-only">การทำงาน</span>
             </TableHead>
           </TableRow>
@@ -99,7 +99,7 @@ export function MaterialJobOrderTable({
                 </Badge>
               </TableCell>
               <TableCell>{date(jobOrder.productionPlan?.approvedAt ?? null)}</TableCell>
-              <TableCell>
+              <TableCell pinned>
                 {canPrint && jobOrder.status !== "CANCELLED" && (
                   <Button
                     asChild

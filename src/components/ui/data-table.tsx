@@ -121,11 +121,13 @@ export function DataTableHeader({
   title,
   description,
   actions,
+  as: Heading = "h2",
   className,
 }: {
   title: React.ReactNode;
   description?: React.ReactNode;
   actions?: React.ReactNode;
+  as?: "h1" | "h2";
   className?: string;
 }) {
   return (
@@ -137,7 +139,15 @@ export function DataTableHeader({
       )}
     >
       <div className="min-w-0">
-        <h2 className="text-base font-semibold leading-snug text-fg">{title}</h2>
+        <Heading
+          className={
+            Heading === "h1"
+              ? "text-xl font-semibold leading-tight tracking-tight text-fg"
+              : "text-base font-semibold leading-snug text-fg"
+          }
+        >
+          {title}
+        </Heading>
         {description && (
           <p className="mt-0.5 text-sm text-fg-muted">{description}</p>
         )}
@@ -317,6 +327,7 @@ export function DataTableLineTabs<TValue extends string = string>({
   value,
   onValueChange,
   ariaLabel = "หมวดหมู่ตาราง",
+  panelId,
   borderTop = true,
   className,
 }: {
@@ -324,9 +335,37 @@ export function DataTableLineTabs<TValue extends string = string>({
   value: TValue;
   onValueChange: (next: TValue) => void;
   ariaLabel?: string;
+  panelId?: string;
   borderTop?: boolean;
   className?: string;
 }) {
+  const tabRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
+
+  function handleKeyDown(e: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    const enabledIndices = tabs
+      .map((t, i) => (t.disabled ? -1 : i))
+      .filter((i) => i >= 0);
+    if (enabledIndices.length === 0) return;
+    const pos = enabledIndices.indexOf(index);
+    let targetIdx: number | undefined;
+    if (e.key === "ArrowRight") {
+      targetIdx = enabledIndices[(pos + 1) % enabledIndices.length];
+    } else if (e.key === "ArrowLeft") {
+      targetIdx =
+        enabledIndices[(pos - 1 + enabledIndices.length) % enabledIndices.length];
+    } else if (e.key === "Home") {
+      targetIdx = enabledIndices[0];
+    } else if (e.key === "End") {
+      targetIdx = enabledIndices[enabledIndices.length - 1];
+    }
+    if (targetIdx !== undefined) {
+      e.preventDefault();
+      const nextTab = tabs[targetIdx];
+      tabRefs.current[targetIdx]?.focus();
+      onValueChange(nextTab.value);
+    }
+  }
+
   return (
     <div
       data-slot="datatable-tabs"
@@ -341,18 +380,24 @@ export function DataTableLineTabs<TValue extends string = string>({
         aria-label={ariaLabel}
         className="inline-flex h-11 min-w-max items-center gap-5"
       >
-        {tabs.map((tab) => {
+        {tabs.map((tab, index) => {
           const active = tab.value === value;
           const Icon = tab.icon;
           return (
             <button
               key={tab.value}
+              ref={(el) => {
+                tabRefs.current[index] = el;
+              }}
               type="button"
               role="tab"
               aria-selected={active}
+              aria-controls={panelId}
+              tabIndex={active ? 0 : -1}
               disabled={tab.disabled}
               title={tab.title}
               onClick={() => onValueChange(tab.value)}
+              onKeyDown={(e) => handleKeyDown(e, index)}
               className={cn(
                 "relative inline-flex h-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap px-0.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
                 active
@@ -609,7 +654,7 @@ export function DataTableFooter({
   onClearSelection,
   bulkActions,
   note,
-  showPageNumbers = false,
+  showPageNumbers = true,
   borderTop = true,
   className,
 }: {
@@ -724,7 +769,7 @@ export function DataTableFooter({
               <SelectTrigger className="h-8 w-[72px]">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent searchable={false}>
                 {pageSizeOptions.map((size) => (
                   <SelectItem key={size} value={String(size)}>
                     {size}
@@ -809,6 +854,36 @@ export function DataTableFooter({
                 <ChevronLeft className="size-3.5" />
                 <span className="hidden sm:inline">ก่อนหน้า</span>
               </Button>
+            )}
+            {showPageNumbers && page !== undefined && totalPages !== undefined && (
+              <div className="hidden items-center gap-1 sm:flex">
+                {pageNumbers(currentPage, safeTotalPages).map((item, index) => {
+                  if (item === "gap") {
+                    return (
+                      <span key={`gap-${index}`} className="px-1 text-fg-muted" aria-hidden>
+                        …
+                      </span>
+                    );
+                  }
+                  if (item === currentPage) {
+                    return (
+                      <Button key={item} type="button" variant="primary" size="sm" className="h-8 min-w-8 px-2" aria-current="page">
+                        {item}
+                      </Button>
+                    );
+                  }
+                  // Same address as prev/next, with only the page number changed.
+                  const url = new URL(nextHref ?? prevHref ?? "/", "http://local");
+                  url.searchParams.set("page", String(item));
+                  return (
+                    <Button key={item} asChild variant="outline" size="sm" className="h-8 min-w-8 px-2">
+                      <Link href={`${url.pathname}${url.search}`} aria-label={`ไปหน้า ${item}`}>
+                        {item}
+                      </Link>
+                    </Button>
+                  );
+                })}
+              </div>
             )}
             {nextHref ? (
               <Button asChild variant="outline" size="sm" className="h-8 px-2.5">
@@ -938,7 +1013,7 @@ export function DataTable<TData, TValue>({
 
   return (
     <div className="flex min-w-0 flex-col">
-      <Table>
+      <Table reorderable>
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow key={headerGroup.id}>
@@ -1091,7 +1166,7 @@ export function DataTable<TData, TValue>({
               <SelectTrigger className="h-8 w-[70px]">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent searchable={false}>
                 {[10, 20, 50].map((n) => (
                   <SelectItem key={n} value={String(n)}>
                     {n}
@@ -1163,24 +1238,18 @@ export function SelectHeaderCheckbox({
   checked,
   indeterminate,
   onChange,
+  ariaLabel = "เลือกทั้งหมด",
 }: {
   checked: boolean;
   indeterminate?: boolean;
   onChange: (v: boolean) => void;
+  ariaLabel?: string;
 }) {
-  const ref = React.useRef<HTMLInputElement>(null);
-  React.useEffect(() => {
-    if (ref.current) ref.current.indeterminate = !!indeterminate;
-  }, [indeterminate]);
   return (
-    <input
-      ref={ref}
-      type="checkbox"
-      className={cn(
-        "h-4 w-4 rounded border-border-strong accent-[color:var(--primary)]",
-      )}
-      checked={checked}
-      onChange={(e) => onChange(e.target.checked)}
+    <Checkbox
+      aria-label={ariaLabel}
+      checked={indeterminate ? "indeterminate" : checked}
+      onCheckedChange={(val) => onChange(val === true)}
     />
   );
 }

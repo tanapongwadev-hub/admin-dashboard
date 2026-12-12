@@ -84,7 +84,7 @@ export default async function SalesProcessPage({
         />
       ) : (
         <div className="scroll-cue-x overflow-x-auto rounded-lg border border-border bg-surface">
-          <Table>
+          <Table reorderable>
             <TableHeader>
               <TableRow>
                 <TableHead>ออเดอร์ขาย</TableHead>
@@ -92,7 +92,7 @@ export default async function SalesProcessPage({
                 <TableHead className="text-right">จำนวน (ชิ้น)</TableHead>
                 <TableHead>วันที่สั่ง</TableHead>
                 <TableHead>กำหนดส่ง</TableHead>
-                <TableHead className="text-right">
+                <TableHead pinned className="text-right">
                   <span className="sr-only">การจัดการ</span>
                 </TableHead>
               </TableRow>
@@ -114,7 +114,7 @@ export default async function SalesProcessPage({
                   </TableCell>
                   <TableCell className="text-sm text-fg-secondary">{formatThaiDate(order.orderDate)}</TableCell>
                   <TableCell className="text-sm text-fg-secondary">{formatThaiDate(order.dueDate)}</TableCell>
-                  <TableCell className="text-right">
+                  <TableCell pinned className="text-right">
                     <div className="flex items-center justify-end gap-1">
                       {can("SALES_ORDER_CONFIRM") && (
                         <ConfirmSaleButton orderId={order.id} orderCode={order.code} version={order.version} />
@@ -144,7 +144,7 @@ export default async function SalesProcessPage({
         />
       ) : (
         <div className="scroll-cue-x overflow-x-auto rounded-lg border border-border bg-surface">
-          <Table>
+          <Table reorderable>
             <TableHeader>
               <TableRow>
                 <TableHead>ใบจัดงานขาย</TableHead>
@@ -152,7 +152,7 @@ export default async function SalesProcessPage({
                 <TableHead className="text-right">ตัดสต็อก / จอง (ชิ้น)</TableHead>
                 <TableHead>สถานะ</TableHead>
                 <TableHead>กำหนดส่ง</TableHead>
-                <TableHead className="text-right">
+                <TableHead pinned className="text-right">
                   <span className="sr-only">การจัดการ</span>
                 </TableHead>
               </TableRow>
@@ -180,7 +180,7 @@ export default async function SalesProcessPage({
                   <TableCell className="text-sm text-fg-secondary">
                     {formatThaiDate(job.salesOrder.dueDate)}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell pinned className="text-right">
                     <Button asChild variant="outline" size="sm">
                       <Link href={`${BASE}/${job.id}`} aria-label={`ดูรายละเอียด ${job.code}`}>
                         <Eye className="size-4" aria-hidden />

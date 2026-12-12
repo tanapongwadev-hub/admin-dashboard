@@ -6,9 +6,11 @@ import { toast } from "sonner";
 import { listHoldsAction, releaseRepairHoldAction } from "@/app/(dashboard)/production/products/orders/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { HoldView, LineBoard } from "@/lib/api/production-lots";
 import type { MaterialJobOrderStatus } from "@/lib/api/production-plans";
 import { STATUS as JOB_ORDER_STATUS } from "@/components/material-job-orders/job-order-table";
@@ -52,11 +54,41 @@ export function HoldList({ lineId, canRelease, refreshKey, visibleStepCode, onBo
   }, [lineId, refreshKey]);
   const visible = holds.filter((hold) => (!visibleStepCode || hold.stepCode === visibleStepCode) && (showClosed || hold.status === "OPEN"));
   if (!holds.length && !error) return null;
-  return <section className="mt-4 rounded-md border border-border p-3"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">งานพัก</h3><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showClosed} onChange={(event) => setShowClosed(event.target.checked)} />แสดงที่ปิดแล้ว</label></div>
+  return <section className="mt-4 rounded-md border border-border p-3"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">งานพัก</h3><Label htmlFor={`hold-closed-${lineId}`} className="flex cursor-pointer items-center gap-2 text-sm font-normal"><Checkbox id={`hold-closed-${lineId}`} checked={showClosed} onCheckedChange={(val) => setShowClosed(val === true)} />แสดงที่ปิดแล้ว</Label></div>
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-    <div className="overflow-x-auto"><table className="mt-2 w-full text-left text-sm"><thead><tr><th>รหัส</th><th>ขั้นตอน</th><th>ประเภท</th><th>จำนวน</th><th>สาเหตุ</th><th>ผู้ซ่อม / กำหนดเสร็จ</th><th>ใบจัดงาน</th><th>สถานะ</th><th><span className="sr-only">การทำงาน</span></th></tr></thead><tbody>
-      {visible.map((hold) => <tr key={hold.id} className="border-t border-border"><td>{hold.code}</td><td>{hold.stepCode} {hold.stepName}</td><td>{hold.holdType === "REPAIR" ? "รอซ่อม" : "รออะไหล่"}</td><td>{hold.qty}</td><td>{hold.reasonName}</td><td className={hold.overdue ? "text-danger-fg" : ""}>{hold.repairerName ?? "—"} {hold.dueDate ?? ""} {hold.overdue && "เลยกำหนด"}</td><td>{hold.jobOrder ? <Link className="text-primary hover:underline" href={`/job-orders/${hold.jobOrder.id}`}>{hold.jobOrder.code} · {jobOrderStatusLabel(hold.jobOrder.status)}</Link> : "—"}</td><td><Badge variant={hold.status === "OPEN" ? "warning" : "neutral"}>{hold.status === "OPEN" ? "เปิด" : hold.status === "RELEASED" ? "ปล่อยแล้ว" : "ยกเลิก"}</Badge></td><td>{canRelease && hold.status === "OPEN" && hold.holdType === "REPAIR" && <Button type="button" size="sm" variant="outline" onClick={() => setSelected(hold)}>ซ่อมเสร็จ</Button>}</td></tr>)}
-    </tbody></table>{visible.length === 0 && <p className="py-3 text-sm text-fg-muted">ไม่มีงานพักที่ตรงกับตัวกรอง</p>}</div>
+    <div className="mt-2 rounded-md border border-border">
+      <Table reorderable>
+        <TableHeader>
+          <TableRow>
+            <TableHead>รหัส</TableHead>
+            <TableHead>ขั้นตอน</TableHead>
+            <TableHead>ประเภท</TableHead>
+            <TableHead>จำนวน</TableHead>
+            <TableHead>สาเหตุ</TableHead>
+            <TableHead>ผู้ซ่อม / กำหนดเสร็จ</TableHead>
+            <TableHead>ใบจัดงาน</TableHead>
+            <TableHead>สถานะ</TableHead>
+            <TableHead pinned><span className="sr-only">การทำงาน</span></TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {visible.map((hold) => (
+            <TableRow key={hold.id}>
+              <TableCell>{hold.code}</TableCell>
+              <TableCell>{hold.stepCode} {hold.stepName}</TableCell>
+              <TableCell>{hold.holdType === "REPAIR" ? "รอซ่อม" : "รออะไหล่"}</TableCell>
+              <TableCell className="tabular-nums">{hold.qty}</TableCell>
+              <TableCell>{hold.reasonName}</TableCell>
+              <TableCell className={hold.overdue ? "text-danger-fg" : ""}>{hold.repairerName ?? "—"} {hold.dueDate ?? ""} {hold.overdue && "เลยกำหนด"}</TableCell>
+              <TableCell>{hold.jobOrder ? <Link className="text-primary hover:underline" href={`/job-orders/${hold.jobOrder.id}`}>{hold.jobOrder.code} · {jobOrderStatusLabel(hold.jobOrder.status)}</Link> : "—"}</TableCell>
+              <TableCell><Badge variant={hold.status === "OPEN" ? "warning" : "neutral"}>{hold.status === "OPEN" ? "เปิด" : hold.status === "RELEASED" ? "ปล่อยแล้ว" : "ยกเลิก"}</Badge></TableCell>
+              <TableCell pinned>{canRelease && hold.status === "OPEN" && hold.holdType === "REPAIR" && <Button type="button" size="sm" variant="outline" onClick={() => setSelected(hold)}>ซ่อมเสร็จ</Button>}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {visible.length === 0 && <p className="px-4 py-3 text-sm text-fg-muted">ไม่มีงานพักที่ตรงกับตัวกรอง</p>}
+    </div>
     {selected && <ReleaseDialog key={selected.id} hold={selected} lineId={lineId} onClose={() => setSelected(null)} onDone={onBoard} />}
   </section>;
 }

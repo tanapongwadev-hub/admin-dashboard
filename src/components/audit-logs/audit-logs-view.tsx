@@ -147,7 +147,7 @@ export function AuditLogsView({ auditLogs }: { auditLogs: PaginatedAuditLogs }) 
         </div>
       ) : (
         <div className="overflow-hidden rounded-lg border border-border bg-surface">
-          <Table>
+          <Table reorderable>
             <TableHeader>
               <TableRow>
                 <TableHead>เวลาเกิดเหตุการณ์</TableHead>

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, Link2, Loader2, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { checkMaterialDeletionAction, deleteMaterialPermanentlyAction } from "@/app/(dashboard)/materials/catalog/actions";
@@ -106,8 +107,8 @@ export function MaterialPcBulkDeleteDialog({ materials, onClose, onDone }: {
 
           {!checking && <p className="text-sm text-fg-secondary">ลบได้ <span className="font-semibold text-success">{deletable.length}</span> รายการ{kept.length > 0 && <> · ข้าม <span className="font-semibold text-warning-fg">{kept.length}</span> รายการ (ยังมีข้อมูลอ้างอิง ให้ใช้ปิดใช้งานแทน)</>}</p>}
 
-          {!checking && withBom.length > 0 && <label className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning-soft p-3 text-sm text-fg">
-            <input type="checkbox" className="mt-0.5 size-4" checked={includeBom} disabled={pending} onChange={(event) => setIncludeBom(event.target.checked)} />
+          {!checking && withBom.length > 0 && <label htmlFor="bulk-delete-include-bom" className="flex cursor-pointer items-start gap-2 rounded-lg border border-warning/30 bg-warning-soft p-3 text-sm text-fg">
+            <Checkbox id="bulk-delete-include-bom" className="mt-0.5" checked={includeBom} disabled={pending} onCheckedChange={(val) => setIncludeBom(val === true)} />
             <span>ลบ BOM, Workflow และรายการส่วนประกอบที่อ้างอิงวัสดุ {withBom.length} รายการด้วย (ใน BOM วัสดุ/สินค้าอื่น) (ลบถาวร กู้คืนไม่ได้)</span>
           </label>}
 

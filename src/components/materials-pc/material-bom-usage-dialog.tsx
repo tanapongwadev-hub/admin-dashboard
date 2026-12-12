@@ -5,6 +5,7 @@ import { Loader2, PackageSearch } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatNumber } from "@/lib/utils";
 import { listBomUsageByMaterialAction, listOwnMaterialBomsAction } from "@/app/(dashboard)/materials/catalog/actions";
 import type { Material } from "@/lib/api/materials";
@@ -156,43 +157,43 @@ export function MaterialBomUsageView({ material }: { material: Material }) {
 
             {/* Desktop: table — Product Code / Product Name / BOM / Qty */}
             <div className="hidden overflow-hidden rounded-lg border border-border sm:block">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border bg-surface-2 text-left text-xs uppercase tracking-wide text-fg-muted">
-                    <th className="px-4 py-2.5 font-medium">Product Code</th>
-                    <th className="px-4 py-2.5 font-medium">Product Name</th>
-                    <th className="px-4 py-2.5 font-medium">BOM</th>
-                    <th className="px-4 py-2.5 font-medium">จำนวน</th>
-                  </tr>
-                </thead>
-                <tbody>
+              <Table reorderable>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Product Code</TableHead>
+                    <TableHead>Product Name</TableHead>
+                    <TableHead>BOM</TableHead>
+                    <TableHead>จำนวน</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {usage.map((row) => {
                     const status = BOM_STATUS_DISPLAY[row.bomStatus];
                     return (
-                      <tr key={row.bomItemId} className="border-b border-border last:border-b-0">
-                        <td className="px-4 py-2.5 font-mono text-xs text-fg-muted">{row.productCode}</td>
-                        <td className="px-4 py-2.5 text-fg">{row.productName}</td>
-                        <td className="px-4 py-2.5">
+                      <TableRow key={row.bomItemId}>
+                        <TableCell className="font-mono text-xs text-fg-muted">{row.productCode}</TableCell>
+                        <TableCell className="text-fg">{row.productName}</TableCell>
+                        <TableCell>
                           <div className="flex items-center gap-1.5">
                             <span className="font-mono text-xs text-fg-secondary">{row.bomVersion}</span>
                             <Badge variant={status.variant}>
                               {status.label}
                             </Badge>
                           </div>
-                        </td>
-                        <td className="px-4 py-2.5 tabular-nums text-fg-secondary">
+                        </TableCell>
+                        <TableCell className="tabular-nums text-fg-secondary">
                           {formatNumber(row.quantity)} {row.unitNameTh}
                           {row.isScrap && (
                             <Badge variant="outline" className="ml-1.5 px-1.5 py-0 text-xs">
                               เศษ
                             </Badge>
                           )}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     );
                   })}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </>
         )}

@@ -134,7 +134,7 @@ export async function ProcessOrdersPageContent({
         />
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-          <Table>
+          <Table reorderable>
             <TableHeader>
               <TableRow>
                 <TableHead>แผนการผลิต</TableHead>
@@ -142,7 +142,7 @@ export async function ProcessOrdersPageContent({
                 <TableHead className="text-right">จำนวนที่ต้องผลิต</TableHead>
                 <TableHead>ใบจัดงาน</TableHead>
                 <TableHead>จ่ายออกครบเมื่อ</TableHead>
-                <TableHead className="text-right">
+                <TableHead pinned className="text-right">
                   <span className="sr-only">การจัดการ</span>
                 </TableHead>
               </TableRow>
@@ -200,7 +200,7 @@ export async function ProcessOrdersPageContent({
                   <TableCell className="text-sm text-fg-secondary">
                     {plan.issuedAt ? formatDate(plan.issuedAt) : "—"}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell pinned className="text-right">
                     <div className="flex items-center justify-end gap-1">
                       {can("PRODUCTION_ORDER_CREATE") && (
                         <CreateOrderButton planId={plan.id} planCode={plan.code} targetType={targetType} />
@@ -244,7 +244,7 @@ export async function ProcessOrdersPageContent({
         />
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-          <Table>
+          <Table reorderable>
             <TableHeader>
               <TableRow>
                 <TableHead>ใบสั่งผลิต</TableHead>
@@ -252,7 +252,7 @@ export async function ProcessOrdersPageContent({
                 <TableHead className="text-right">ผลิตแล้ว / แผน (ชิ้น)</TableHead>
                 <TableHead>สถานะ</TableHead>
                 <TableHead>สั่งผลิตเมื่อ</TableHead>
-                <TableHead className="text-right">
+                <TableHead pinned className="text-right">
                   <span className="sr-only">การจัดการ</span>
                 </TableHead>
               </TableRow>
@@ -300,7 +300,7 @@ export async function ProcessOrdersPageContent({
                   <TableCell className="text-sm text-fg-secondary">
                     {formatDate(order.createdAt)}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell pinned className="text-right">
                     <Button asChild variant="outline" size="sm">
                       <Link
                         href={`${basePath}/${order.id}`}

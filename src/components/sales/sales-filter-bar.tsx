@@ -8,8 +8,9 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FilterChip } from "@/components/ui/filter-chip";
 import { FilterDropdown } from "@/components/ui/filter-dropdown";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { SearchInput } from "@/components/ui/search-input";
-import { cn } from "@/lib/utils";
 import type { PageMeta } from "@/lib/api/sales";
 import {
   buildSalesChips,
@@ -84,8 +85,6 @@ export function SalesFilterBar({
 
   const chips = buildSalesChips(filters, { statusLabels, customers, products, dateLabel });
   const hasFilters = !!filters.search || chips.length > 0;
-  const dateInput =
-    "h-9 rounded-md border border-border-strong bg-surface px-2 text-sm text-fg pointer-coarse:min-h-11";
 
   return (
     <div className="flex flex-col gap-3">
@@ -135,27 +134,27 @@ export function SalesFilterBar({
             />
           )}
           <div className="grid w-full min-w-0 gap-1.5 sm:w-auto">
-            <label htmlFor={`${idPrefix}-date-from`} className="text-xs text-fg-muted">
+            <Label htmlFor={`${idPrefix}-date-from`} className="text-xs font-normal text-fg-muted">
               {dateLabel} ตั้งแต่
-            </label>
-            <input
+            </Label>
+            <Input
               id={`${idPrefix}-date-from`}
               type="date"
               value={filters.dateFrom}
               max={filters.dateTo || undefined}
               onChange={(e) => update({ dateFrom: e.target.value || null })}
-              className={cn(dateInput, "min-w-0 w-full sm:w-auto")}
+              className="w-full px-2 sm:w-auto"
             />
-            <label htmlFor={`${idPrefix}-date-to`} className="text-xs text-fg-muted">
+            <Label htmlFor={`${idPrefix}-date-to`} className="text-xs font-normal text-fg-muted">
               {dateLabel} ถึง
-            </label>
-            <input
+            </Label>
+            <Input
               id={`${idPrefix}-date-to`}
               type="date"
               value={filters.dateTo}
               min={filters.dateFrom || undefined}
               onChange={(e) => update({ dateTo: e.target.value || null })}
-              className={cn(dateInput, "min-w-0 w-full sm:w-auto")}
+              className="w-full px-2 sm:w-auto"
             />
           </div>
         </div>
@@ -200,7 +199,13 @@ export function SalesFilterBar({
   );
 }
 
-export function SalesPagination({ meta }: { meta: PageMeta }) {
+export function SalesPagination({
+  meta,
+  embedded = false,
+}: {
+  meta: PageMeta;
+  embedded?: boolean;
+}) {
   const { navigate } = useUrlNavigation();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -217,8 +222,8 @@ export function SalesPagination({ meta }: { meta: PageMeta }) {
       totalItems={meta.totalItems}
       itemLabel="รายการ"
       onPageChange={go}
-      className="rounded-lg border border-border"
-      borderTop={false}
+      className={embedded ? undefined : "rounded-lg border border-border"}
+      borderTop={embedded}
     />
   );
 }

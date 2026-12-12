@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ProductionPlan } from "@/lib/api/production-plans";
 import { formatNumber } from "@/lib/utils";
 import {
@@ -207,31 +208,31 @@ export function ProductionPlanDetailsDialog({
                     package ที่กันตาม FIFO
                   </h3>
                   <div className="overflow-hidden rounded-lg border border-border">
-                    <table className="w-full text-sm">
-                      <thead className="bg-surface-2 text-left text-xs text-fg-muted">
-                        <tr>
-                          <th className="px-3 py-2">QR / Lot</th>
-                          <th className="px-3 py-2">จำนวนกัน</th>
-                          <th className="px-3 py-2">สถานะ</th>
-                        </tr>
-                      </thead>
-                      <tbody>
+                    <Table reorderable>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>QR / Lot</TableHead>
+                          <TableHead>จำนวนกัน</TableHead>
+                          <TableHead>สถานะ</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
                         {reservations.map((item) => (
-                          <tr key={item.id} className="border-t border-border">
-                            <td className="px-3 py-2 font-mono text-xs">
-                            {item.materialReceivingPackage?.lotDetailNo ||
-                              item.materialReceivingPackage?.id}
-                            </td>
-                            <td className="px-3 py-2 tabular-nums">
+                          <TableRow key={item.id}>
+                            <TableCell className="py-2 font-mono text-xs">
+                              {item.materialReceivingPackage?.lotDetailNo ||
+                                item.materialReceivingPackage?.id}
+                            </TableCell>
+                            <TableCell className="py-2 tabular-nums">
                               {formatNumber(Number(item.reservedQuantity))}
-                            </td>
-                            <td className="px-3 py-2">
+                            </TableCell>
+                            <TableCell className="py-2">
                               {item.releasedAt ? item.releaseType : "กันอยู่"}
-                            </td>
-                          </tr>
+                            </TableCell>
+                          </TableRow>
                         ))}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   </div>
                 </section>
               )}

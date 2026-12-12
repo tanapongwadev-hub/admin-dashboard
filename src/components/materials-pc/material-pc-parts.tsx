@@ -30,8 +30,6 @@ export interface MaterialCollectionProps {
   /** Precomputed flow metadata per material id. */
   flowById?: ReadonlyMap<string, MaterialFlowMeta>;
   groupRelated?: boolean;
-  /** Group table rows into collapsible Stock Health bands (Datatable 16 pattern). */
-  groupByStock?: boolean;
   /** When true, omits outer card border/padding so it sits seamlessly inside DataTableShell. */
   embedded?: boolean;
   collectionHeader?: ReactNode;

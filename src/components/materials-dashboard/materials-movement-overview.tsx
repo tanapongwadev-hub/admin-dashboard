@@ -19,6 +19,10 @@ import {
   Scale,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card } from "@/components/ui/card";
 import type { MaterialsOverview, MaterialsOverviewTop } from "@/lib/api/materials-dashboard";
@@ -54,7 +58,7 @@ export function RangePicker({ from, to, today }: { from: string; to: string; tod
   const [draft, setDraft] = React.useState({ from, to });
   const go = (range: { from: string; to: string }) => {
     if (!range.from || !range.to || range.from > range.to) return;
-    navigate(`${pathname}?from=${range.from}&to=${range.to}`);
+    navigate(`${pathname}?from=${range.from}&to=${range.to}`, { scroll: false });
   };
   const active = PRESETS.find((p) => {
     const r = p.range(today);
@@ -65,9 +69,11 @@ export function RangePicker({ from, to, today }: { from: string; to: string; tod
     <div className="flex flex-wrap items-end gap-2">
       <div className="flex flex-wrap gap-1" role="group" aria-label="ช่วงเวลาที่เลือกเร็ว">
         {PRESETS.map((preset) => (
-          <button
+          <Button
             key={preset.key}
             type="button"
+            variant="outline"
+            size="sm"
             aria-pressed={active === preset.key}
             onClick={() => {
               const r = preset.range(today);
@@ -75,40 +81,40 @@ export function RangePicker({ from, to, today }: { from: string; to: string; tod
               go(r);
             }}
             className={cn(
-              "h-9 rounded-md border px-3 text-xs font-medium transition-colors",
+              "h-9 px-3 text-xs font-medium",
               active === preset.key
-                ? "border-primary bg-primary-soft text-primary"
+                ? "border-primary bg-primary-soft text-primary hover:bg-primary-soft hover:text-primary"
                 : "border-border bg-surface text-fg-secondary hover:bg-surface-2",
             )}
           >
             {preset.label}
-          </button>
+          </Button>
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
-        <label className="flex items-center gap-1.5 text-xs text-fg-muted">
+        <Label className="flex items-center gap-1.5 text-xs font-normal text-fg-muted">
           จาก
-          <input
+          <Input
             type="date"
             value={draft.from}
             max={draft.to || undefined}
             onChange={(e) => setDraft((d) => ({ ...d, from: e.target.value }))}
             onBlur={() => go(draft)}
-            className="h-9 rounded-md border border-border-strong bg-surface px-2 text-sm text-fg"
+            className="w-auto px-2"
           />
-        </label>
-        <label className="flex items-center gap-1.5 text-xs text-fg-muted">
+        </Label>
+        <Label className="flex items-center gap-1.5 text-xs font-normal text-fg-muted">
           ถึง
-          <input
+          <Input
             type="date"
             value={draft.to}
             min={draft.from || undefined}
             max={today}
             onChange={(e) => setDraft((d) => ({ ...d, to: e.target.value }))}
             onBlur={() => go(draft)}
-            className="h-9 rounded-md border border-border-strong bg-surface px-2 text-sm text-fg"
+            className="w-auto px-2"
           />
-        </label>
+        </Label>
       </div>
     </div>
   );
@@ -234,10 +240,14 @@ export function DailyTable({ days, access }: { days: MaterialsOverview["daily"];
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-3 text-xs text-fg-secondary">
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={hideEmpty} onChange={(e) => setHideEmpty(e.target.checked)} className="size-3.5 accent-[var(--primary)]" />
+        <Label htmlFor="daily-hide-empty" className="flex cursor-pointer items-center gap-2 text-xs font-normal text-fg-secondary">
+          <Checkbox
+            id="daily-hide-empty"
+            checked={hideEmpty}
+            onCheckedChange={(val) => setHideEmpty(val === true)}
+          />
           ซ่อนวันที่ไม่มีรายการ · {hideEmpty ? "ซ่อนอยู่" : "มีวันที่ไม่มีรายการ"} {days.length - days.filter((d) => d.receivedDocs + d.disbursedDocs > 0).length} วัน
-        </label>
+        </Label>
         <span>แสดง {rows.length} จาก {days.length} วัน</span>
       </div>
       <div className="border-t border-border [&>div]:max-h-[22rem]">
@@ -371,7 +381,8 @@ export function MaterialsMovementOverview({
         <RangePicker key={`${range.from}-${range.to}`} from={range.from} to={range.to} today={today} />
       </div>
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="grid min-w-0 gap-4 @4xl:grid-cols-12">
+      <div className="grid grid-cols-2 content-start gap-3 @4xl:order-2 @4xl:col-span-3 @4xl:grid-cols-1">
         <Kpi
           label="เอกสารรับเข้า"
           value={access.receiving ? `${nf.format(totals.receivedDocs)} ใบ` : "—"}
@@ -402,6 +413,7 @@ export function MaterialsMovementOverview({
         />
       </div>
 
+      <div className="min-w-0 @4xl:col-span-9">
       <Panel
         title="แนวโน้มรายวัน"
         hint={trendMode === "table" ? "สรุปรายวันพร้อมยอดรวม" : metric === "docs" ? "จำนวนเอกสารรับเข้า–จ่ายออกแต่ละวัน" : "ปริมาณรวมทุกหน่วยและยอดสุทธิสะสม"}
@@ -458,6 +470,8 @@ export function MaterialsMovementOverview({
           )}
         </div>
       </Panel>
+      </div>
+      </div>
 
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
         {access.receiving && (

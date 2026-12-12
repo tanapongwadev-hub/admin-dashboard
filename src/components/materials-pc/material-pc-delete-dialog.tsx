@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { AlertTriangle, Ban, Check, CheckCircle2, Link2, Loader2, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -76,7 +77,7 @@ export function MaterialPcDeleteDialog({ material, onClose, onDeleted, onDeactiv
 
           {result?.status === "error" && <div role="alert" className="space-y-3 rounded-lg border border-danger/20 bg-danger-soft p-4"><p className="text-sm font-semibold text-danger">ตรวจสอบข้อมูลไม่สำเร็จ</p><p className="break-words text-sm text-fg-secondary">{result.message}</p><Button type="button" variant="outline" size="sm" onClick={() => { setResult(null); setAttempt((value) => value + 1); }}><RotateCcw className="size-3.5" aria-hidden="true" />ลองตรวจสอบอีกครั้ง</Button></div>}
 
-          {bomOption && check && <label className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning-soft p-3 text-sm text-fg"><input type="checkbox" className="mt-0.5 size-4" checked={includeBom} disabled={pending} onChange={(event) => setIncludeBom(event.target.checked)} /><span>วัสดุนี้มี BOM {check.ownBomCount ?? 0} เวอร์ชัน — ลบ BOM, Workflow และรายการส่วนประกอบที่อ้างอิงวัสดุนี้ใน BOM อื่นด้วย (ถาวร กู้คืนไม่ได้) (ถาวร กู้คืนไม่ได้)</span></label>}
+          {bomOption && check && <label htmlFor="delete-include-bom" className="flex cursor-pointer items-start gap-2 rounded-lg border border-warning/30 bg-warning-soft p-3 text-sm text-fg"><Checkbox id="delete-include-bom" className="mt-0.5" checked={includeBom} disabled={pending} onCheckedChange={(val) => setIncludeBom(val === true)} /><span>วัสดุนี้มี BOM {check.ownBomCount ?? 0} เวอร์ชัน — ลบ BOM, Workflow และรายการส่วนประกอบที่อ้างอิงวัสดุนี้ใน BOM อื่นด้วย (ถาวร กู้คืนไม่ได้) (ถาวร กู้คืนไม่ได้)</span></label>}
 
           {blocked && check && <section aria-labelledby="material-delete-blocked" className="overflow-hidden rounded-lg border border-warning/30">
             <div className="flex items-start gap-3 bg-warning-soft p-4"><Link2 className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" /><div><h3 id="material-delete-blocked" className="text-sm font-semibold text-fg">วัสดุนี้ยังลบถาวรไม่ได้</h3><p className="mt-1 text-xs leading-relaxed text-fg-secondary">พบข้อมูลอ้างอิง {check.blockers.length} ประเภทที่ต้องเก็บประวัติไว้</p></div></div>

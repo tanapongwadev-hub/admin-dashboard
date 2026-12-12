@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { MasterDataSelect, type MasterDataSelectOption } from "@/components/ui/master-data-select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { uploadProductImageAction } from "@/app/(dashboard)/engineering/products/actions";
 import { checkMaterialCodeAction } from "@/app/(dashboard)/materials/catalog/actions";
 import { deleteSetupDraftAction, runSetupAction, saveSetupDraftAction, checkProductCodeAction } from "@/app/(dashboard)/engineering/setup/actions";
@@ -729,19 +730,19 @@ export function SetupWizardClient({ materialLookups, productLookups, products, m
                   </label>
                   {data.bomEnabled && (
                     <>
-                      <div className="scroll-cue-x overflow-x-auto rounded-lg border border-border">
-                        <table className="w-full min-w-[44rem] text-sm">
-                          <thead className="bg-surface-2">
-                            <tr>
-                              <th className="px-3 py-2 text-left text-xs font-semibold text-fg-secondary w-10">#</th>
-                              <th className="px-3 py-2 text-left text-xs font-semibold text-fg-secondary">วัตถุดิบ</th>
-                              <th className="px-3 py-2 text-left text-xs font-semibold text-fg-secondary w-40">หน่วย</th>
-                              <th className="px-3 py-2 text-left text-xs font-semibold text-fg-secondary w-28">จำนวน</th>
-                              <th className="px-3 py-2 text-left text-xs font-semibold text-fg-secondary w-28">สูญเสีย %</th>
-                              <th className="px-3 py-2 text-left text-xs font-semibold text-fg-secondary w-12"><span className="sr-only">ลบ</span></th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-border">
+                      <div className="overflow-hidden rounded-lg border border-border">
+                        <Table reorderable className="min-w-[44rem]">
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead className="w-10">#</TableHead>
+                              <TableHead>วัตถุดิบ</TableHead>
+                              <TableHead className="w-40">หน่วย</TableHead>
+                              <TableHead className="w-28">จำนวน</TableHead>
+                              <TableHead className="w-28">สูญเสีย %</TableHead>
+                              <TableHead pinned className="w-12"><span className="sr-only">ลบ</span></TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
                             {data.bomRows.map((row, index) => {
                               const options: MasterDataSelectOption[] = [
                                 ...newMaterialOptions,
@@ -752,9 +753,9 @@ export function SetupWizardClient({ materialLookups, productLookups, products, m
                               const update = (patch: Partial<typeof row>) =>
                                 setData((d) => ({ ...d, bomRows: d.bomRows.map((r) => (r.key === row.key ? { ...r, ...patch } : r)) }));
                               return (
-                                <tr key={row.key} className="align-middle">
-                                  <td className="px-3 py-2 font-semibold text-fg-muted">{index + 1}</td>
-                                  <td className="min-w-[14rem] px-3 py-2">
+                                <TableRow key={row.key} className="align-middle">
+                                  <TableCell className="py-2 font-semibold text-fg-muted">{index + 1}</TableCell>
+                                  <TableCell className="min-w-[14rem] py-2">
                                     <MasterDataSelect
                                       options={options}
                                       value={row.materialId}
@@ -767,26 +768,26 @@ export function SetupWizardClient({ materialLookups, productLookups, products, m
                                       }}
                                       placeholder="เลือกวัตถุดิบ" href="/materials/catalog" resourceLabel="วัตถุดิบ"
                                     />
-                                  </td>
-                                  <td className="px-3 py-2">
+                                  </TableCell>
+                                  <TableCell className="py-2">
                                     <MasterDataSelect options={unitOptions} value={row.unitId} onValueChange={(v) => update({ unitId: v })} placeholder="หน่วย" href="/master-data/units" resourceLabel="หน่วย" />
-                                  </td>
-                                  <td className="px-3 py-2">
+                                  </TableCell>
+                                  <TableCell className="py-2">
                                     <Input aria-label={`จำนวน รายการที่ ${index + 1}`} type="number" min={0} step="any" value={row.quantity} onChange={(e) => update({ quantity: e.target.value })} />
-                                  </td>
-                                  <td className="px-3 py-2">
+                                  </TableCell>
+                                  <TableCell className="py-2">
                                     <Input aria-label={`สูญเสีย % รายการที่ ${index + 1}`} type="number" min={0} max={100} step="any" value={row.wastagePercent} onChange={(e) => update({ wastagePercent: e.target.value })} />
-                                  </td>
-                                  <td className="px-2 py-2">
+                                  </TableCell>
+                                  <TableCell pinned className="px-2 py-2">
                                     <Button type="button" size="icon" variant="ghost" aria-label="ลบรายการ" onClick={() => setData((d) => ({ ...d, bomRows: d.bomRows.filter((r) => r.key !== row.key) }))}>
                                       <Trash2 className="size-4" aria-hidden="true" />
                                     </Button>
-                                  </td>
-                                </tr>
+                                  </TableCell>
+                                </TableRow>
                               );
                             })}
-                          </tbody>
-                        </table>
+                          </TableBody>
+                        </Table>
                       </div>
                       <Button type="button" variant="outline" className="self-start" onClick={() => setData((d) => ({ ...d, bomRows: [...d.bomRows, { key: nextRowKey(), materialId: "", unitId: "", quantity: "", wastagePercent: "" }] }))}>
                         <Plus className="size-4" aria-hidden="true" /> เพิ่มรายการ
@@ -814,17 +815,17 @@ export function SetupWizardClient({ materialLookups, productLookups, products, m
                   {data.workflowEnabled && (
                     <>
                       {stepOptions.length === 0 && <Notice>ยังไม่มีข้อมูลกระบวนการผลิต หรือคุณไม่มีสิทธิ์ดู — ต้องมีที่ ข้อมูลพื้นฐาน › กระบวนการผลิต ก่อน</Notice>}
-                      <div className="scroll-cue-x overflow-x-auto rounded-lg border border-border">
-                        <table className="w-full min-w-[40rem] text-sm">
-                          <thead className="bg-surface-2">
-                            <tr>
-                              <th className="px-3 py-2 text-left text-xs font-semibold text-fg-secondary w-12">ลำดับ</th>
-                              <th className="px-3 py-2 text-left text-xs font-semibold text-fg-secondary">กระบวนการ</th>
-                              <th className="px-3 py-2 text-left text-xs font-semibold text-fg-secondary">รายละเอียด (ไม่บังคับ)</th>
-                              <th className="px-3 py-2 text-left text-xs font-semibold text-fg-secondary w-32"><span className="sr-only">จัดการ</span></th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-border">
+                      <div className="overflow-hidden rounded-lg border border-border">
+                        <Table reorderable className="min-w-[40rem]">
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead className="w-12">ลำดับ</TableHead>
+                              <TableHead>กระบวนการ</TableHead>
+                              <TableHead>รายละเอียด (ไม่บังคับ)</TableHead>
+                              <TableHead pinned className="w-32"><span className="sr-only">จัดการ</span></TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
                             {data.workflowRows.map((row, index) => {
                               const options = stepOptions.filter((o) => o.id === row.processStepId || !data.workflowRows.some((r) => r.processStepId === o.id));
                               const update = (patch: Partial<typeof row>) =>
@@ -838,17 +839,17 @@ export function SetupWizardClient({ materialLookups, productLookups, products, m
                                   return { ...d, workflowRows: rows };
                                 });
                               return (
-                                <tr key={row.key} className="align-middle">
-                                  <td className="px-3 py-2">
+                                <TableRow key={row.key} className="align-middle">
+                                  <TableCell className="py-2">
                                     <span className="flex size-7 items-center justify-center rounded-full bg-success-soft text-xs font-semibold text-success-fg">{index + 1}</span>
-                                  </td>
-                                  <td className="min-w-[14rem] px-3 py-2">
+                                  </TableCell>
+                                  <TableCell className="min-w-[14rem] py-2">
                                     <MasterDataSelect options={options} value={row.processStepId} onValueChange={(v) => update({ processStepId: v })} placeholder="เลือกกระบวนการ" href="/master-data/process-steps" resourceLabel="กระบวนการผลิต" />
-                                  </td>
-                                  <td className="px-3 py-2">
+                                  </TableCell>
+                                  <TableCell className="py-2">
                                     <Input aria-label={`รายละเอียด ขั้นตอนที่ ${index + 1}`} value={row.description} onChange={(e) => update({ description: e.target.value })} />
-                                  </td>
-                                  <td className="px-2 py-2">
+                                  </TableCell>
+                                  <TableCell pinned className="px-2 py-2">
                                     <div className="flex justify-end gap-1">
                                       <Button type="button" size="icon" variant="ghost" aria-label="เลื่อนขึ้น" disabled={index === 0} onClick={() => move(-1)}><ChevronUp className="size-4" aria-hidden="true" /></Button>
                                       <Button type="button" size="icon" variant="ghost" aria-label="เลื่อนลง" disabled={index === data.workflowRows.length - 1} onClick={() => move(1)}><ChevronDown className="size-4" aria-hidden="true" /></Button>
@@ -856,12 +857,12 @@ export function SetupWizardClient({ materialLookups, productLookups, products, m
                                         <Trash2 className="size-4" aria-hidden="true" />
                                       </Button>
                                     </div>
-                                  </td>
-                                </tr>
+                                  </TableCell>
+                                </TableRow>
                               );
                             })}
-                          </tbody>
-                        </table>
+                          </TableBody>
+                        </Table>
                       </div>
                       <Button type="button" variant="outline" className="self-start" onClick={() => setData((d) => ({ ...d, workflowRows: [...d.workflowRows, { key: nextRowKey(), processStepId: "", description: "" }] }))}>
                         <Plus className="size-4" aria-hidden="true" /> เพิ่มขั้นตอน

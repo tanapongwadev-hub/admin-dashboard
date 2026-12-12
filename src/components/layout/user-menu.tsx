@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, LogOut, Repeat, User } from "lucide-react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -76,13 +77,18 @@ export function UserMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" aria-label={`เมนูผู้ใช้ ${name}`} className="flex shrink-0 items-center gap-2 rounded-lg p-1 transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:pr-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11">
-          <UserAvatar name={name} color="chart-1" className="h-8 w-8" />
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label={`เมนูผู้ใช้ ${name}`}
+          className="h-auto shrink-0 items-center gap-2 rounded-lg p-1 font-normal sm:pr-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+        >
+          <UserAvatar name={name} color="chart-1" className="size-8" />
           <div className="hidden max-w-32 text-left leading-tight md:block 2xl:max-w-44">
             <p className="truncate text-sm font-medium text-fg" title={name}>{name}</p>
             <p className="truncate text-xs text-fg-muted" title={role}>{role}</p>
           </div>
-        </button>
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuLabel className="flex flex-col gap-0.5 px-2 py-1.5">

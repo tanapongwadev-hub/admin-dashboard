@@ -1,14 +1,16 @@
-# Handoff: UX โมดูลคลังวัสดุ และ DataTable กลาง
+# Handoff: ปรับทั้งโปรเจกต์ใช้ shadcn/ui, UX โมดูลคลังวัสดุ และ DataTable กลาง
 
 วันที่ 12 ธันวาคม 2026 — สำหรับ Antigravity และ Claude
 
 ## สถานะ
 
-- Commit `a72e76d` บน `development` push ขึ้น `origin` แล้ว ยังไม่ได้เปิด pull request เข้า `main`
+- การปรับทั้งโปรเจกต์ใช้ `shadcn/ui`, หน้า `/materials` และ `/materials/catalog` แบบใหม่ และรูปแบบตารางใหม่ (2026-12-12) commit และ push ขึ้น `origin/development` แล้ว ยังไม่ได้เปิด pull request เข้า `main`; typecheck, lint, test ผ่าน ยังไม่ได้รัน build
 ## ที่ทำในรอบนี้
 
+- **ปรับทั้งโปรเจกต์ใช้ `shadcn/ui`** (โดยคงธีม Navy Enterprise และฟีเจอร์เฉพาะโรงงานเดิม): เพิ่ม `components.json`, ติดตั้ง `class-variance-authority` + `@radix-ui/react-alert-dialog` + `@radix-ui/react-popover` + `@radix-ui/react-radio-group`, เชื่อม CSS tokens ของ shadcn เข้ากับ Navy Enterprise ใน `src/app/globals.css` (รวม `.on-navy`), อัปเกรด `src/components/ui/*` ทั้งชุดเป็น `cva` + `data-slot` พร้อมเพิ่ม `alert-dialog.tsx`, `popover.tsx`, `radio-group.tsx`, `command.tsx`, `sonner.tsx`, และย้าย native HTML controls (`<input>`, `<table>`, `<button>`, `cmdk`, `sonner`) ทั้งโปรเจกต์มาใช้ `@/components/ui/*`
 - ปรับ UX โมดูลคลังวัสดุต่อจาก Antigravity (บทสนทนา `ad70775d…`): ยืนยันก่อนทำรายการสำคัญ, สถานะระหว่างรอ, แท็บในหน้า dashboard วัสดุ และออกแบบหน้า catalog ใหม่
 - ตารางที่แบ่งหน้าใช้ `DataTableFooter` จาก `src/components/ui/data-table.tsx` ตัวเดียวกัน (callback หรือ link, เลือกขนาดหน้า, `showPageNumbers`, `note`) อย่าเขียนปุ่ม ก่อนหน้า/ถัดไป เอง
+- เก็บรายละเอียดเพิ่มเติมหลังตรวจรีวิว: เพิ่ม `as="h1"` ใน `DataTableHeader` สำหรับ `/materials/catalog`, เพิ่ม keyboard navigation (`ArrowLeft`/`ArrowRight`/`Home`/`End` + roving `tabIndex`) ใน `DataTableLineTabs`, แก้แนวหัวคอลัมน์สต็อกใน `material-pc-table.tsx`, ย้ายตาราง raw `<table>` และ `ProductsTable` มาใช้ `<Table>` / `DataTableShell` / `DataTableFooter` กลาง
 - รายละเอียดอยู่ใน `vault/การพัฒนาและสถานะการตรวจสอบ.md` (ส่วนวันที่ 12 ธ.ค. 2026)
 
 ## ผลตรวจก่อน commit

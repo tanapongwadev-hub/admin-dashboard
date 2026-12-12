@@ -14,6 +14,15 @@ import {
 import { BarChart3, Download, PackageCheck, ShoppingCart, Truck, Users } from "lucide-react";
 import { ChartCard } from "@/components/dashboard/chart-card";
 import { Button } from "@/components/ui/button";
+import { DataTableEmpty } from "@/components/ui/data-table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import type { SalesLookups, SalesReport } from "@/lib/api/sales";
 import {
   formatThaiDate,
@@ -209,69 +218,68 @@ export function SalesReportView({
         bodyClassName="px-0 py-0"
       >
         {report.items.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 py-14 text-center">
-            <BarChart3 className="size-8 text-fg-muted" />
-            <p className="text-sm text-fg-muted">ยังไม่มีรายการตัดสต็อกขายตามตัวกรองนี้</p>
-          </div>
+          <DataTableEmpty
+            icon={BarChart3}
+            title="ยังไม่มีรายการตัดสต็อกขายตามตัวกรองนี้"
+            borderTop={false}
+          />
         ) : (
-          <div className="scroll-cue-x overflow-x-auto">
-            <table className="w-full min-w-[920px] text-sm">
-              <thead className="bg-surface-2 text-left text-xs text-fg-muted">
-                <tr>
-                  <th className="px-4 py-2">เลขที่ DO</th>
-                  <th className="px-4 py-2">ออเดอร์ / ใบจัดงาน</th>
-                  <th className="px-4 py-2">ลูกค้า</th>
-                  <th className="px-4 py-2">สินค้า</th>
-                  <th className="px-4 py-2">กล่อง / Lot</th>
-                  <th className="px-4 py-2 text-right">จำนวน</th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.items.map((row) => (
-                  <tr key={row.id} className="border-t border-border align-top">
-                    <td className="px-4 py-2.5">
-                      <span className="font-mono font-medium text-fg">{row.issueNo}</span>
-                      <span className="block text-xs text-fg-muted">
-                        {formatThaiDateTime(row.issuedAt)} · {row.issuedByName || "—"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <span className="block font-mono text-xs text-fg">{row.salesOrder.code}</span>
-                      <Link
-                        href={`/sales/job-orders/${row.jobOrder.id}`}
-                        className="font-mono text-xs text-primary hover:underline"
-                      >
-                        {row.jobOrder.code}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <span className="block text-fg">{row.customer.nameTh}</span>
-                      <span className="text-xs text-fg-muted">{row.customer.code}</span>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <span className="block font-mono text-xs text-fg-muted">{row.product.code}</span>
-                      <span className="text-fg">{row.product.name}</span>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <Link
-                        href={`/reports/production?q=${encodeURIComponent(row.package.qrCode)}`}
-                        className="font-mono text-xs text-primary hover:underline"
-                      >
-                        {row.package.qrCode}
-                      </Link>
-                      <span className="block text-xs text-fg-muted">{row.package.lotNo}</span>
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-semibold tabular-nums">
-                      {n(row.qty)} {row.product.unitName ?? ""}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table reorderable className="min-w-[920px]">
+            <TableHeader>
+              <TableRow>
+                <TableHead>เลขที่ DO</TableHead>
+                <TableHead>ออเดอร์ / ใบจัดงาน</TableHead>
+                <TableHead>ลูกค้า</TableHead>
+                <TableHead>สินค้า</TableHead>
+                <TableHead>กล่อง / Lot</TableHead>
+                <TableHead className="text-right">จำนวน</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {report.items.map((row) => (
+                <TableRow key={row.id} className="align-top">
+                  <TableCell>
+                    <span className="font-mono font-medium text-fg">{row.issueNo}</span>
+                    <span className="block text-xs text-fg-muted">
+                      {formatThaiDateTime(row.issuedAt)} · {row.issuedByName || "—"}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <span className="block font-mono text-xs text-fg">{row.salesOrder.code}</span>
+                    <Link
+                      href={`/sales/job-orders/${row.jobOrder.id}`}
+                      className="font-mono text-xs text-primary hover:underline"
+                    >
+                      {row.jobOrder.code}
+                    </Link>
+                  </TableCell>
+                  <TableCell>
+                    <span className="block text-fg">{row.customer.nameTh}</span>
+                    <span className="text-xs text-fg-muted">{row.customer.code}</span>
+                  </TableCell>
+                  <TableCell>
+                    <span className="block font-mono text-xs text-fg-muted">{row.product.code}</span>
+                    <span className="text-fg">{row.product.name}</span>
+                  </TableCell>
+                  <TableCell>
+                    <Link
+                      href={`/reports/production?q=${encodeURIComponent(row.package.qrCode)}`}
+                      className="font-mono text-xs text-primary hover:underline"
+                    >
+                      {row.package.qrCode}
+                    </Link>
+                    <span className="block text-xs text-fg-muted">{row.package.lotNo}</span>
+                  </TableCell>
+                  <TableCell className="text-right font-semibold tabular-nums">
+                    {n(row.qty)} {row.product.unitName ?? ""}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         )}
+        <SalesPagination meta={report.meta} embedded />
       </ChartCard>
-      <SalesPagination meta={report.meta} />
     </div>
   );
 }

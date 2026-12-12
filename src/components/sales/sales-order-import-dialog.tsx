@@ -15,7 +15,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FieldError } from "@/components/ui/field-error";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   Select,
   SelectContent,
@@ -171,13 +173,13 @@ function SalesOrderImportDialog({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="so-import-file">ไฟล์ Excel *</Label>
-              <input
+              <Input
                 id="so-import-file"
                 type="file"
                 accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 disabled={!!pending}
                 onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
-                className="block w-full rounded-md border border-border-strong bg-surface text-sm text-fg file:mr-3 file:border-0 file:border-r file:border-border file:bg-surface-2 file:px-3 file:py-2 file:text-sm file:text-fg pointer-coarse:min-h-11"
+                className="h-auto cursor-pointer p-0 file:mr-3 file:h-9 file:border-0 file:border-r file:border-border file:bg-muted file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-foreground"
               />
             </div>
           </div>
@@ -242,42 +244,42 @@ function SalesOrderImportDialog({
                 </p>
               )}
 
-              <div className="scroll-cue-x overflow-x-auto rounded-lg border border-border">
-                <table className="w-full min-w-[720px] text-sm">
-                  <thead className="bg-surface-2 text-left text-xs text-fg-muted">
-                    <tr>
-                      <th className="px-3 py-2">แถว</th>
-                      <th className="px-3 py-2">PartNo / สินค้า</th>
-                      <th className="px-3 py-2 text-right">จำนวน</th>
-                      <th className="px-3 py-2">PO</th>
-                      <th className="px-3 py-2">Home</th>
-                      <th className="px-3 py-2">LINE</th>
-                      <th className="px-3 py-2">TIME</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+              <div className="overflow-hidden rounded-lg border border-border">
+                <Table reorderable className="min-w-[720px]">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>แถว</TableHead>
+                      <TableHead>PartNo / สินค้า</TableHead>
+                      <TableHead className="text-right">จำนวน</TableHead>
+                      <TableHead>PO</TableHead>
+                      <TableHead>Home</TableHead>
+                      <TableHead>LINE</TableHead>
+                      <TableHead>TIME</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {preview.lines.slice(0, PREVIEW_ROWS).map((line) => (
-                      <tr key={line.row} className="border-t border-border">
-                        <td className="px-3 py-1.5 text-fg-muted tabular-nums">{line.row}</td>
-                        <td className="px-3 py-1.5">
+                      <TableRow key={line.row}>
+                        <TableCell className="py-2 text-fg-muted tabular-nums">{line.row}</TableCell>
+                        <TableCell className="py-2">
                           <span className="font-mono text-[13px] text-fg">{line.partNo}</span>
                           <span
                             className={`block text-xs ${line.product ? "text-fg-secondary" : "text-danger"}`}
                           >
                             {line.product ? line.product.name : "ไม่พบในรหัสสินค้า"}
                           </span>
-                        </td>
-                        <td className="px-3 py-1.5 text-right tabular-nums">
+                        </TableCell>
+                        <TableCell className="py-2 text-right tabular-nums">
                           {Number(line.quantity).toLocaleString("th-TH", { maximumFractionDigits: 0 })}
-                        </td>
-                        <td className="px-3 py-1.5 font-mono text-[13px]">{line.customerPo ?? "—"}</td>
-                        <td className="px-3 py-1.5">{line.deliveryPoint ?? "—"}</td>
-                        <td className="px-3 py-1.5">{line.customerLine ?? "—"}</td>
-                        <td className="px-3 py-1.5">{line.deliveryTime ?? "—"}</td>
-                      </tr>
+                        </TableCell>
+                        <TableCell className="py-2 font-mono text-[13px]">{line.customerPo ?? "—"}</TableCell>
+                        <TableCell className="py-2">{line.deliveryPoint ?? "—"}</TableCell>
+                        <TableCell className="py-2">{line.customerLine ?? "—"}</TableCell>
+                        <TableCell className="py-2">{line.deliveryTime ?? "—"}</TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
               {preview.lines.length > PREVIEW_ROWS && (
                 <p className="text-xs text-fg-muted">

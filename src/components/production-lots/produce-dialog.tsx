@@ -21,7 +21,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ScanInput, type ScanResult } from "@/components/ui/scan-input";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { AllocationPreview, BoardStep, BoxCheck, LineBoard, ReplacementPart, StepBoxRow, StepTag, StockShortfall } from "@/lib/api/production-lots";
 import { defaultPartQuantity, HOLD_TYPE_LABELS, validateDefectRows, type DefectType } from "@/lib/production-holds";
 import { currentProductionDay, formatThaiDate, type Shift } from "@/lib/production-day";
@@ -482,16 +484,17 @@ export function ProduceDialog({
                     ))}
                   </ul>
                 )}
-                <label className="flex items-start gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5 size-4"
+                <label htmlFor="pd-partial" className="flex cursor-pointer items-start gap-2 text-sm">
+                  <Checkbox
+                    id="pd-partial"
+                    className="mt-0.5"
                     checked={partial}
                     disabled={scanned.length === 0}
-                    onChange={(e) => {
-                      setPartial(e.target.checked);
+                    onCheckedChange={(val) => {
+                      const next = val === true;
+                      setPartial(next);
                       // Start from the full amount; the user lowers it.
-                      if (e.target.checked) setGood(String(goodQty));
+                      if (next) setGood(String(goodQty));
                     }}
                   />
                   <span>
@@ -542,33 +545,33 @@ export function ProduceDialog({
             )}
             {canPick && !byBoxes && (
               <div className="overflow-hidden rounded-md border border-border">
-                <table className="w-full text-sm">
-                  <caption className="sr-only">Lot ต้นทางที่รอผลิตที่ {step.code}</caption>
-                  <thead className="bg-surface-2 text-xs text-fg-muted">
-                    <tr>
-                      <th className="px-3 py-2 text-left font-medium">Lot ต้นทาง</th>
-                      <th className="px-3 py-2 text-right font-medium">รอผลิต</th>
-                      <th className="px-3 py-2 text-right font-medium">{manual ? "ใช้ครั้งนี้" : "ใช้ (ประมาณ)"}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <Table reorderable>
+                  <TableCaption className="sr-only">Lot ต้นทางที่รอผลิตที่ {step.code}</TableCaption>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Lot ต้นทาง</TableHead>
+                      <TableHead className="text-right">รอผลิต</TableHead>
+                      <TableHead className="text-right">{manual ? "ใช้ครั้งนี้" : "ใช้ (ประมาณ)"}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {!preview && !previewError && (
-                      <tr>
-                        <td colSpan={3} className="px-3 py-3 text-center text-xs text-fg-muted">
+                      <TableRow>
+                        <TableCell colSpan={3} className="py-3 text-center text-xs text-fg-muted">
                           <Loader2 className="mr-1 inline size-3.5 animate-spin" /> กำลังโหลด Lot ต้นทาง…
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     )}
                     {previewError && (
-                      <tr>
-                        <td colSpan={3} className="px-3 py-3 text-xs text-danger">
+                      <TableRow>
+                        <TableCell colSpan={3} className="py-3 text-xs text-danger">
                           {previewError}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     )}
                     {pickRows.map(({ source }, i) => (
-                      <tr key={source.lotId} className="border-t border-border align-top">
-                        <td className="px-3 py-2">
+                      <TableRow key={source.lotId} className="align-top">
+                        <TableCell className="py-2">
                           <span className="font-mono text-xs font-medium">{source.lotNo}</span>
                           <span className="ml-2 text-xs text-fg-muted">
                             {formatThaiDate(source.productionDate)} กะ {source.shift}
@@ -578,9 +581,9 @@ export function ProduceDialog({
                               ต้นทาง {source.origins.map((o) => `${o.lotNo} ${o.qty}`).join(", ")}
                             </p>
                           )}
-                        </td>
-                        <td className="px-3 py-2 text-right tabular-nums">{source.waitingQty}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">
+                        </TableCell>
+                        <TableCell className="py-2 text-right tabular-nums">{source.waitingQty}</TableCell>
+                        <TableCell className="py-2 text-right tabular-nums">
                           {manual ? (
                             <Input
                               aria-label={`จำนวนที่ใช้จาก ${source.lotNo}`}
@@ -594,11 +597,11 @@ export function ProduceDialog({
                           ) : (
                             <span className={fifoSplit[i] ? "font-semibold text-fg" : "text-fg-muted"}>{fifoSplit[i]}</span>
                           )}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             )}
             {manual && pickOver && (
@@ -665,9 +668,27 @@ export function ProduceDialog({
                     <Trash2 className="size-4" />
                   </Button>
                 </div>
-                <div role="radiogroup" aria-label={`ประเภทของเสีย ${i + 1}`} className="flex flex-wrap gap-3 text-sm">
-                  {(["SCRAP", "REPLACEMENT", "REPAIR"] as const).map((type) => <label key={type} className="flex items-center gap-1"><input type="radio" name={`defect-${row.key}`} checked={row.type === type} onChange={() => setRejects((rows) => rows.map((r) => r.key === row.key ? { ...r, type } : r))} />{HOLD_TYPE_LABELS[type]}</label>)}
-                </div>
+                <RadioGroup
+                  aria-label={`ประเภทของเสีย ${i + 1}`}
+                  value={row.type}
+                  onValueChange={(val) =>
+                    setRejects((rows) =>
+                      rows.map((r) => (r.key === row.key ? { ...r, type: val as DefectType } : r)),
+                    )
+                  }
+                  className="flex flex-wrap gap-3 text-sm"
+                >
+                  {(["SCRAP", "REPLACEMENT", "REPAIR"] as const).map((type) => (
+                    <Label
+                      key={type}
+                      htmlFor={`defect-${row.key}-${type}`}
+                      className="flex cursor-pointer items-center gap-1.5 font-normal"
+                    >
+                      <RadioGroupItem id={`defect-${row.key}-${type}`} value={type} />
+                      {HOLD_TYPE_LABELS[type]}
+                    </Label>
+                  ))}
+                </RadioGroup>
                 {row.type === "REPAIR" && <div className="grid gap-2 sm:grid-cols-2">
                   <div><Label htmlFor={`repairer-${row.key}`}>ผู้รับไปซ่อม</Label><Input id={`repairer-${row.key}`} value={row.repairerName} maxLength={120} aria-invalid={!!(attempted && defectErrors[`${i}.repairerName`])} aria-describedby={attempted && defectErrors[`${i}.repairerName`] ? `repairer-error-${row.key}` : undefined} onChange={(e) => setRejects((rows) => rows.map((r) => r.key === row.key ? { ...r, repairerName: e.target.value } : r))} /><FieldError id={`repairer-error-${row.key}`} message={attempted ? defectErrors[`${i}.repairerName`] : undefined} /></div>
                   <div><Label htmlFor={`due-${row.key}`}>กำหนดเสร็จ</Label><Input id={`due-${row.key}`} type="date" min={today} value={row.dueDate} aria-invalid={!!(attempted && defectErrors[`${i}.dueDate`])} aria-describedby={attempted && defectErrors[`${i}.dueDate`] ? `due-error-${row.key}` : undefined} onChange={(e) => setRejects((rows) => rows.map((r) => r.key === row.key ? { ...r, dueDate: e.target.value } : r))} /><FieldError id={`due-error-${row.key}`} message={attempted ? defectErrors[`${i}.dueDate`] : undefined} /></div>

@@ -2,7 +2,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Loading() {
   return (
-    <div className="@container flex flex-col gap-5">
+    <div className="@container mx-auto flex w-full max-w-[1120px] flex-col gap-4">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <Skeleton className="h-8 w-52" />
@@ -15,13 +15,14 @@ export default function Loading() {
         </div>
       </div>
 
-      <Skeleton className="h-14 w-full rounded-md" />
-
-      <Skeleton className="h-52 rounded-xl" />
-
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.75fr)]">
-        <Skeleton className="h-[420px] rounded-xl" />
-        <Skeleton className="h-[420px] rounded-xl" />
+      <div className="grid gap-4 @4xl:grid-cols-12">
+        <Skeleton className="h-72 rounded-xl @4xl:col-span-6 @4xl:row-span-2" />
+        <Skeleton className="h-32 rounded-xl @4xl:col-span-3" />
+        <Skeleton className="h-32 rounded-xl @4xl:col-span-3" />
+        <Skeleton className="h-32 rounded-xl @4xl:col-span-3" />
+        <Skeleton className="h-32 rounded-xl @4xl:col-span-3" />
+        <Skeleton className="h-[420px] rounded-xl @4xl:col-span-7" />
+        <Skeleton className="h-[420px] rounded-xl @4xl:col-span-5" />
       </div>
     </div>
   );

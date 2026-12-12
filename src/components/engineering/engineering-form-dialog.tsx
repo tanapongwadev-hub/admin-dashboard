@@ -10,6 +10,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2, Layers3, Package, Save, CheckCircle2,
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -107,7 +108,24 @@ export function EngineeringFormDialog({ scope, kind, owner, materials, processSt
           {kind === 'bom' ? <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
             <div className="space-y-1.5"><Label htmlFor={`component-${index}`}>วัสดุส่วนประกอบ *</Label>{materialsForOwner.filter(isPickableComponent).length === 0 ? <MasterDataEmptyLink href="/materials/catalog" resourceLabel="วัสดุส่วนประกอบ" /> : <Controller control={form.control} name={`entries.${index}.materialId`} render={({ field }) => <SearchableFilterSelect id={`component-${index}`} label="วัสดุส่วนประกอบ" value={field.value} onChange={field.onChange} onBlur={field.onBlur} triggerRef={field.ref} disabled={pending} invalid={!!form.formState.errors.entries?.[index]?.materialId} placeholder="เลือกรหัสหรือชื่อวัสดุ" allLabel="เลือกวัสดุส่วนประกอบ" searchPlaceholder="ค้นหารหัสหรือชื่อวัสดุ..." options={materialsForOwner.filter((material) => material.id === field.value || (isPickableComponent(material) && !selected.some((entry) => entry.materialId === material.id))).map((material) => ({ value: material.id, label: `${material.code} · ${material.name}` }))} />} />}{form.formState.errors.entries?.[index]?.materialId && <FieldError message={form.formState.errors.entries?.[index]?.materialId?.message} />}</div>
             <div className="space-y-1.5"><Label htmlFor={`quantity-${index}`}>จำนวนที่ใช้ * ({materials.find((material) => material.id === selected[index]?.materialId)?.unit?.nameTh || 'หน่วยวัสดุ'})</Label><Input id={`quantity-${index}`} type="number" inputMode="decimal" required min="0.0001" step="0.0001" max="1000000000" {...form.register(`entries.${index}.quantity`, { valueAsNumber: true })} aria-invalid={!!form.formState.errors.entries?.[index]?.quantity} />{form.formState.errors.entries?.[index]?.quantity && <FieldError message={form.formState.errors.entries?.[index]?.quantity?.message} />}</div>
-            <label className="flex min-h-11 items-center gap-3 rounded-lg border border-border bg-surface-2/40 px-3 text-sm text-fg-secondary"><input className="size-4 accent-primary" type="checkbox" {...form.register(`entries.${index}.isScrap`)} />เศษวัสดุ</label><div className="space-y-1.5"><Label htmlFor={`wastage-${index}`}>เผื่อสูญเสีย (%)</Label><Input id={`wastage-${index}`} type="number" min="0" max="100" step="0.0001" {...form.register(`entries.${index}.wastagePercent`, { valueAsNumber: true })} />{form.formState.errors.entries?.[index]?.wastagePercent && <p role="alert" className="text-xs text-danger">ระบุค่าระหว่าง 0–100</p>}</div>
+            <Controller
+              control={form.control}
+              name={`entries.${index}.isScrap`}
+              render={({ field }) => (
+                <Label
+                  htmlFor={`scrap-${index}`}
+                  className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border bg-surface-2/40 px-3 text-sm font-normal text-fg-secondary"
+                >
+                  <Checkbox
+                    id={`scrap-${index}`}
+                    checked={field.value}
+                    disabled={pending}
+                    onCheckedChange={(val) => field.onChange(val === true)}
+                  />
+                  เศษวัสดุ
+                </Label>
+              )}
+            /><div className="space-y-1.5"><Label htmlFor={`wastage-${index}`}>เผื่อสูญเสีย (%)</Label><Input id={`wastage-${index}`} type="number" min="0" max="100" step="0.0001" {...form.register(`entries.${index}.wastagePercent`, { valueAsNumber: true })} />{form.formState.errors.entries?.[index]?.wastagePercent && <p role="alert" className="text-xs text-danger">ระบุค่าระหว่าง 0–100</p>}</div>
           </div> : <div className="space-y-1.5"><Label htmlFor={`process-${index}`}>ขั้นตอนกระบวนการ</Label>{processSteps.length === 0 ? <MasterDataEmptyLink href="/master-data/process-steps" resourceLabel="ขั้นตอนกระบวนการ" /> : <Controller control={form.control} name={`entries.${index}.processStepId`} render={({ field }) => <Select value={field.value} onValueChange={field.onChange} disabled={pending}><SelectTrigger id={`process-${index}`} ref={field.ref} onBlur={field.onBlur} aria-invalid={!!form.formState.errors.entries?.[index]?.processStepId}><SelectValue placeholder="เลือกขั้นตอน" /></SelectTrigger><SelectContent>{processSteps.map((step) => <SelectItem key={step.id} value={step.id}>{step.code} · {step.nameTh}</SelectItem>)}</SelectContent></Select>} />}{form.formState.errors.entries?.[index]?.processStepId && <FieldError message={form.formState.errors.entries?.[index]?.processStepId?.message} />}</div>}
           <div className="space-y-1.5"><Label htmlFor={`description-${index}`}>{kind === 'bom' ? 'หมายเหตุส่วนประกอบ' : 'รายละเอียดขั้นตอน'}</Label><Input id={`description-${index}`} maxLength={255} {...form.register(`entries.${index}.description`)} /></div>
         </section>)}

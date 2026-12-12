@@ -56,7 +56,7 @@ export function MaterialTraceabilityTable({
 
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
-      <Table className="min-w-[88rem]">
+      <Table reorderable className="min-w-[88rem]">
         <TableHeader>
           <TableRow>
             <TableHead>วันที่/เวลา</TableHead>

@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ScanInput, type ScanResult } from "@/components/ui/scan-input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type {
   MaterialJobOrderDetail,
   MaterialJobOrderPickLine,
@@ -347,34 +348,34 @@ export function MaterialJobOrderDetailView({
       <section className="rounded-lg border border-border bg-surface p-4">
         <h2 className="mb-3 text-lg font-semibold text-fg">วัสดุที่ต้องใช้</h2>
         <div className="overflow-hidden rounded-lg border border-border">
-          <table className="w-full text-sm">
-            <thead className="bg-surface-2 text-left text-fg-muted">
-              <tr>
-                <th className="px-3 py-2">วัสดุ</th>
-                <th className="px-3 py-2">กันไว้</th>
-                <th className="px-3 py-2">จ่ายออกแล้ว</th>
-                <th className="px-3 py-2">คงค้าง</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table reorderable>
+            <TableHeader>
+              <TableRow>
+                <TableHead>วัสดุ</TableHead>
+                <TableHead>กันไว้</TableHead>
+                <TableHead>จ่ายออกแล้ว</TableHead>
+                <TableHead>คงค้าง</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {jobOrder.materials.map((material) => (
-                <tr key={material.materialCode} className="border-t border-border">
-                  <td className="px-3 py-2">
+                <TableRow key={material.materialCode}>
+                  <TableCell className="py-2">
                     {material.materialCode} · {material.materialName}
-                  </td>
-                  <td className="px-3 py-2 tabular-nums">
+                  </TableCell>
+                  <TableCell className="py-2 tabular-nums">
                     {formatNumber(Number(material.reserved))}
-                  </td>
-                  <td className="px-3 py-2 tabular-nums">
+                  </TableCell>
+                  <TableCell className="py-2 tabular-nums">
                     {formatNumber(Number(material.issued))}
-                  </td>
-                  <td className="px-3 py-2 tabular-nums font-medium">
+                  </TableCell>
+                  <TableCell className="py-2 font-medium tabular-nums">
                     {formatNumber(Number(material.outstanding))}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       </section>
 
@@ -405,83 +406,81 @@ export function MaterialJobOrderDetailView({
           รายการที่ต้องหยิบ ({jobOrder.pickLines.length} กล่อง ·{" "}
           {materialGroups.length} วัสดุ)
         </h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-surface-2 text-left text-fg-muted">
-              <tr>
-                <th className="px-3 py-2">QR</th>
-                <th className="px-3 py-2">Lot ภายใน</th>
-                <th className="px-3 py-2">Lot ผู้ผลิต</th>
-                <th className="px-3 py-2">กล่อง</th>
-                <th className="px-3 py-2">คงเหลือในกล่อง</th>
-                <th className="px-3 py-2">กันไว้</th>
-                <th className="px-3 py-2">จ่ายออกแล้ว</th>
-                <th className="px-3 py-2">สถานะกล่อง</th>
-                <th className="px-3 py-2">หยิบแล้ว</th>
-              </tr>
-            </thead>
-            <tbody>
-              {materialGroups.map((group) => (
-                <React.Fragment key={group.materialCode}>
-                  <tr className="border-t border-border bg-surface-2">
-                    <td colSpan={9} className="px-3 py-2">
-                      <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <span className="font-semibold text-fg">
-                          {group.materialCode} · {group.materialName}
-                        </span>
-                        <span className="text-xs text-fg-muted">
-                          {group.lines.length} กล่อง · กันไว้{" "}
-                          {formatNumber(group.reserved)} · จ่ายออกแล้ว{" "}
-                          {formatNumber(group.issued)} · คงเหลือ{" "}
-                          {formatNumber(group.outstanding)}
-                        </span>
-                      </div>
-                    </td>
-                  </tr>
-                  {group.lines.map((line: MaterialJobOrderPickLine) => {
-                    const badge = pickStatusBadge(line.status);
-                    return (
-                      <tr key={line.reservationId} className="border-t border-border">
-                        <td className="px-3 py-2 font-mono text-xs">
-                          {line.qrCode ?? "—"}
-                        </td>
-                        <td className="px-3 py-2 font-mono text-xs">{line.internalLotNo}</td>
-                        <td className="px-3 py-2 font-mono text-xs">{line.supplierLotNo}</td>
-                        <td className="px-3 py-2">{line.packageNo}</td>
-                        <td className="px-3 py-2 tabular-nums">
-                          {formatNumber(Number(line.currentQuantity))}
-                        </td>
-                        <td className="px-3 py-2 tabular-nums">
-                          {formatNumber(Number(line.reservedQuantity))}
-                        </td>
-                        <td className="px-3 py-2 tabular-nums">
-                          {formatNumber(Number(line.issuedQuantity))}
-                        </td>
-                        <td className="px-3 py-2">
-                          <Badge variant={badge.variant} dot>
-                            {badge.label}
-                          </Badge>
-                        </td>
-                        <td className="px-3 py-2">
-                          {line.releasedAt ? (
-                            <span className="text-fg-muted">จ่ายออกแล้ว</span>
-                          ) : line.pickedAt ? (
-                            <span className="flex items-center gap-1 text-success">
-                              <CheckCircle2 className="size-4" />
-                              หยิบแล้ว
-                            </span>
-                          ) : (
-                            canPick && !["CANCELLED", "ISSUED"].includes(jobOrder.status) ? <Button type="button" variant="secondary" size="sm" disabled={bulkBusy} onClick={() => void handleManualPick(line)}>ยืนยันตรวจด้วยมือ</Button> : <span className="text-fg-muted">ยังไม่หยิบ</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </React.Fragment>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table reorderable>
+          <TableHeader>
+            <TableRow>
+              <TableHead>QR</TableHead>
+              <TableHead>Lot ภายใน</TableHead>
+              <TableHead>Lot ผู้ผลิต</TableHead>
+              <TableHead>กล่อง</TableHead>
+              <TableHead>คงเหลือในกล่อง</TableHead>
+              <TableHead>กันไว้</TableHead>
+              <TableHead>จ่ายออกแล้ว</TableHead>
+              <TableHead>สถานะกล่อง</TableHead>
+              <TableHead>หยิบแล้ว</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {materialGroups.map((group) => (
+              <React.Fragment key={group.materialCode}>
+                <TableRow className="bg-surface-2 hover:bg-surface-2">
+                  <TableCell colSpan={9} className="py-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="font-semibold text-fg">
+                        {group.materialCode} · {group.materialName}
+                      </span>
+                      <span className="text-xs text-fg-muted">
+                        {group.lines.length} กล่อง · กันไว้{" "}
+                        {formatNumber(group.reserved)} · จ่ายออกแล้ว{" "}
+                        {formatNumber(group.issued)} · คงเหลือ{" "}
+                        {formatNumber(group.outstanding)}
+                      </span>
+                    </div>
+                  </TableCell>
+                </TableRow>
+                {group.lines.map((line: MaterialJobOrderPickLine) => {
+                  const badge = pickStatusBadge(line.status);
+                  return (
+                    <TableRow key={line.reservationId}>
+                      <TableCell className="py-2 font-mono text-xs">
+                        {line.qrCode ?? "—"}
+                      </TableCell>
+                      <TableCell className="py-2 font-mono text-xs">{line.internalLotNo}</TableCell>
+                      <TableCell className="py-2 font-mono text-xs">{line.supplierLotNo}</TableCell>
+                      <TableCell className="py-2">{line.packageNo}</TableCell>
+                      <TableCell className="py-2 tabular-nums">
+                        {formatNumber(Number(line.currentQuantity))}
+                      </TableCell>
+                      <TableCell className="py-2 tabular-nums">
+                        {formatNumber(Number(line.reservedQuantity))}
+                      </TableCell>
+                      <TableCell className="py-2 tabular-nums">
+                        {formatNumber(Number(line.issuedQuantity))}
+                      </TableCell>
+                      <TableCell className="py-2">
+                        <Badge variant={badge.variant} dot>
+                          {badge.label}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="py-2">
+                        {line.releasedAt ? (
+                          <span className="text-fg-muted">จ่ายออกแล้ว</span>
+                        ) : line.pickedAt ? (
+                          <span className="flex items-center gap-1 text-success">
+                            <CheckCircle2 className="size-4" />
+                            หยิบแล้ว
+                          </span>
+                        ) : (
+                          canPick && !["CANCELLED", "ISSUED"].includes(jobOrder.status) ? <Button type="button" variant="secondary" size="sm" disabled={bulkBusy} onClick={() => void handleManualPick(line)}>ยืนยันตรวจด้วยมือ</Button> : <span className="text-fg-muted">ยังไม่หยิบ</span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </React.Fragment>
+            ))}
+          </TableBody>
+        </Table>
       </section>
 
       {jobOrder.disbursements.length > 0 && (

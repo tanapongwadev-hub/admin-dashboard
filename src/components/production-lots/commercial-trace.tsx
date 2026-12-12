@@ -43,7 +43,7 @@ export function CommercialTraceSections({ trace }: { trace: CommercialTrace }) {
           <Empty>ยังไม่มีกล่อง FG — ยังไม่ได้แพ็กสินค้าของรายการนี้</Empty>
         ) : (
           <div className="overflow-x-auto">
-            <Table>
+            <Table reorderable>
               <TableHeader>
                 <TableRow>
                   <TableHead>กล่อง</TableHead>
@@ -77,7 +77,7 @@ export function CommercialTraceSections({ trace }: { trace: CommercialTrace }) {
           <Empty>ยังไม่มีการขาย — ยังไม่มีกล่องของ Lot นี้ที่ถูกตัดสต็อกขาย</Empty>
         ) : (
           <div className="overflow-x-auto">
-            <Table>
+            <Table reorderable>
               <TableHeader>
                 <TableRow>
                   <TableHead>วันที่ขาย</TableHead>
@@ -116,7 +116,7 @@ export function CommercialTraceSections({ trace }: { trace: CommercialTrace }) {
           <Empty>ยังไม่มีการจ่ายวัตถุดิบให้แผนผลิตนี้</Empty>
         ) : (
           <div className="overflow-x-auto">
-            <Table>
+            <Table reorderable>
               <TableHeader>
                 <TableRow>
                   <TableHead>วัตถุดิบ</TableHead>

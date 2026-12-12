@@ -7,6 +7,8 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FilterChip } from "@/components/ui/filter-chip";
 import { FilterDropdown } from "@/components/ui/filter-dropdown";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { SearchInput } from "@/components/ui/search-input";
 import {
   buildMaterialJobOrdersChips,
@@ -98,30 +100,30 @@ export function MaterialJobOrderFilters({ totalItems }: { totalItems: number }) 
           />
           <div className="flex flex-wrap items-end gap-2">
             <div className="space-y-1.5">
-            <label htmlFor="jo-approved-from" className="block text-xs font-medium text-fg-secondary">
-              อนุมัติตั้งแต่
-            </label>
-            <input
-              id="jo-approved-from"
-              type="date"
-              value={filters.approvedDateFrom}
-              max={filters.approvedDateTo || undefined}
-              onChange={(e) => update({ approvedDateFrom: e.target.value || null })}
-              className="h-9 max-w-full rounded-md border border-border-strong bg-surface px-2 text-sm text-fg pointer-coarse:min-h-11"
-            />
+              <Label htmlFor="jo-approved-from" className="block text-xs font-medium text-fg-secondary">
+                อนุมัติตั้งแต่
+              </Label>
+              <Input
+                id="jo-approved-from"
+                type="date"
+                value={filters.approvedDateFrom}
+                max={filters.approvedDateTo || undefined}
+                onChange={(e) => update({ approvedDateFrom: e.target.value || null })}
+                className="w-auto max-w-full px-2"
+              />
             </div>
             <div className="space-y-1.5">
-            <label htmlFor="jo-approved-to" className="block text-xs font-medium text-fg-secondary">
-              อนุมัติถึง
-            </label>
-            <input
-              id="jo-approved-to"
-              type="date"
-              value={filters.approvedDateTo}
-              min={filters.approvedDateFrom || undefined}
-              onChange={(e) => update({ approvedDateTo: e.target.value || null })}
-              className="h-9 max-w-full rounded-md border border-border-strong bg-surface px-2 text-sm text-fg pointer-coarse:min-h-11"
-            />
+              <Label htmlFor="jo-approved-to" className="block text-xs font-medium text-fg-secondary">
+                อนุมัติถึง
+              </Label>
+              <Input
+                id="jo-approved-to"
+                type="date"
+                value={filters.approvedDateTo}
+                min={filters.approvedDateFrom || undefined}
+                onChange={(e) => update({ approvedDateTo: e.target.value || null })}
+                className="w-auto max-w-full px-2"
+              />
             </div>
           </div>
         </div>

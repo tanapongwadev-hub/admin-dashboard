@@ -8,8 +8,11 @@ import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import { Download, PackageSearch } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { FilterChip } from "@/components/ui/filter-chip";
 import { FilterDropdown } from "@/components/ui/filter-dropdown";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { SearchInput } from "@/components/ui/search-input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ProductLotReport, ProductLotRow } from "@/lib/api/production-lots";
@@ -33,10 +36,10 @@ function rowStatus(row: ProductLotRow): "UNSOLD" | "PARTIAL" | "SOLD" | null {
 
 function Kpi({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md border border-border bg-surface p-4 shadow-sm">
+    <Card className="p-4 shadow-sm">
       <p className="text-xs text-fg-muted">{label}</p>
       <p className="mt-1 text-2xl font-semibold tabular-nums text-fg">{value}</p>
-    </div>
+    </Card>
   );
 }
 
@@ -121,14 +124,14 @@ export function ProductLotReportView({
             className="w-44"
           />
         )}
-        <label className="flex items-center gap-1.5 text-xs text-fg-muted">
+        <Label className="flex items-center gap-1.5 text-xs font-normal text-fg-muted">
           ผลิตตั้งแต่
-          <input type="date" value={filters.dateFrom} max={filters.dateTo || undefined} onChange={(e) => push({ dateFrom: e.target.value })} className="h-9 rounded-md border border-border-strong bg-surface px-2 text-sm text-fg" />
-        </label>
-        <label className="flex items-center gap-1.5 text-xs text-fg-muted">
+          <Input type="date" value={filters.dateFrom} max={filters.dateTo || undefined} onChange={(e) => push({ dateFrom: e.target.value })} className="w-auto px-2" />
+        </Label>
+        <Label className="flex items-center gap-1.5 text-xs font-normal text-fg-muted">
           ถึง
-          <input type="date" value={filters.dateTo} min={filters.dateFrom || undefined} onChange={(e) => push({ dateTo: e.target.value })} className="h-9 rounded-md border border-border-strong bg-surface px-2 text-sm text-fg" />
-        </label>
+          <Input type="date" value={filters.dateTo} min={filters.dateFrom || undefined} onChange={(e) => push({ dateTo: e.target.value })} className="w-auto px-2" />
+        </Label>
         <span className="ml-auto text-sm text-fg-muted">พบ {fmt(meta.totalItems)} รายการ</span>
         <Button variant="outline" size="sm" onClick={exportCsv} disabled={items.length === 0}>
           <Download className="size-4" /> CSV
@@ -140,9 +143,9 @@ export function ProductLotReportView({
           {chips.map((c) => (
             <FilterChip key={c.key} label={c.label} onRemove={() => push(c.clear)} />
           ))}
-          <button type="button" className="text-xs text-primary hover:underline" onClick={() => push({ search: "", soldStatus: "", dateFrom: "", dateTo: "" })}>
+          <Button type="button" variant="link" className="text-xs" onClick={() => push({ search: "", soldStatus: "", dateFrom: "", dateTo: "" })}>
             ล้างตัวกรองทั้งหมด
-          </button>
+          </Button>
         </div>
       )}
 
@@ -154,7 +157,7 @@ export function ProductLotReportView({
         </div>
       ) : (
         <div className="overflow-x-auto rounded-md border border-border bg-surface">
-          <Table>
+          <Table reorderable>
             <TableHeader>
               <TableRow>
                 <TableHead>Lot FG</TableHead>

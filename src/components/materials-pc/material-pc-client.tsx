@@ -15,14 +15,16 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   DataTableHeader,
-  DataTableHealthBar,
   DataTableLineTabs,
   DataTableShell,
 } from "@/components/ui/data-table";
 import { ViewToggle } from "@/components/ui/view-toggle";
 import { useViewMode } from "@/hooks/use-view-mode";
 import { MaterialPcFilters } from "@/components/materials-pc/material-pc-filters";
-import { MaterialPcTable } from "@/components/materials-pc/material-pc-table";
+import {
+  DEFAULT_MATERIAL_COLUMNS,
+  MaterialPcTable,
+} from "@/components/materials-pc/material-pc-table";
 import { MaterialPcFormDialog } from "@/components/materials-pc/material-pc-form-dialog";
 import { MaterialPcDraftsDialog } from "@/components/materials-pc/material-pc-drafts-dialog";
 import { MaterialPcStatusDialog } from "@/components/materials-pc/material-pc-status-dialog";
@@ -40,7 +42,6 @@ import type {
   Material,
   MaterialDraftRecord,
   MaterialLookups,
-  MaterialStockStatus,
   StockBalance,
 } from "@/lib/api/materials";
 import { cn } from "@/lib/utils";
@@ -214,7 +215,7 @@ export function MaterialPcClient({
   }
 
   const [view, setView] = useViewMode("materials-pc-v2", "table", "card");
-  const [groupByStock, setGroupByStock] = React.useState(true);
+  const [columnOrder, setColumnOrder] = React.useState(DEFAULT_MATERIAL_COLUMNS);
   const [formTarget, setFormTarget] = React.useState<Material | null | undefined>(
     initialEditMaterial ?? undefined,
   );
@@ -385,8 +386,9 @@ export function MaterialPcClient({
       <DataTableShell>
         {/* 1. Card Header (Datatable 16 style) */}
         <DataTableHeader
+          as="h1"
           title="ทะเบียนวัสดุ"
-          description={`${meta.totalItems.toLocaleString("th-TH")} ${activeTab === "raw" ? "คู่แปรรูป" : "รายการ"} ตามเงื่อนไขปัจจุบัน · แยกตามการไหลของสต็อกและความพร้อมใช้งาน`}
+          description={`แสดง ${meta.totalItems.toLocaleString("th-TH")} ${activeTab === "raw" ? "คู่แปรรูป" : "รายการ"} จากวัสดุทั้งหมด ${tabCounts.all.toLocaleString("th-TH")} รายการ`}
           actions={
             <>
               {canEdit && (
@@ -410,39 +412,6 @@ export function MaterialPcClient({
             </>
           }
         />
-
-        {/* 2. Proportional Stock Health Bar + Metric Filter Cards (Datatable 16 SLA Health) */}
-        {stockCounts && (
-          <DataTableHealthBar<MaterialStockStatus>
-            title="สุขภาพความพร้อมของสต็อก"
-            hint="คลิกแถบสีหรือการ์ดเพื่อกรองสถานะ (คลิกซ้ำเพื่อดูทั้งหมด)"
-            activeValue={viewParams.stockStatus ?? null}
-            onSelect={(status) => setViewParams({ stockStatus: status, page: null })}
-            segments={[
-              {
-                value: "OUT_OF_STOCK",
-                label: "หมดสต็อก",
-                count: stockCounts.OUT_OF_STOCK,
-                subtext: "ต้องรับเข้าหรือแปรรูปด่วน",
-                tone: "danger",
-              },
-              {
-                value: "LOW_STOCK",
-                label: "ต่ำกว่าขั้นต่ำ",
-                count: stockCounts.LOW_STOCK,
-                subtext: "ต่ำกว่าเกณฑ์ Minimum Stock",
-                tone: "warning",
-              },
-              {
-                value: "NORMAL",
-                label: "สต็อกปกติ",
-                count: stockCounts.NORMAL,
-                subtext: "พร้อมจ่ายเข้าสายการผลิต",
-                tone: "success",
-              },
-            ]}
-          />
-        )}
 
         {/* 3. Line Tabs for 4 Material Flow Archetypes (Datatable 16 Line Tabs) */}
         <DataTableLineTabs<CatalogTab>
@@ -468,11 +437,11 @@ export function MaterialPcClient({
           lookups={lookups}
           canViewStock={canViewStock}
           subFilterSlot={subFilterSlot}
-          groupByStock={activeView === "table" && !viewParams.stockStatus ? groupByStock : undefined}
-          onGroupByStockChange={
-            activeView === "table" && !viewParams.stockStatus
-              ? setGroupByStock
-              : undefined
+          stockCounts={stockCounts}
+          activeStockStatus={viewParams.stockStatus}
+          onStockStatusChange={(status) => setViewParams({ stockStatus: status, page: null })}
+          onResetColumns={
+            activeView === "table" ? () => setColumnOrder(DEFAULT_MATERIAL_COLUMNS) : undefined
           }
           viewControl={
             <ViewToggle
@@ -489,7 +458,13 @@ export function MaterialPcClient({
           mode={activeTab}
           flowById={flowById}
           groupRelated={false}
-          groupByStock={groupByStock && !viewParams.stockStatus}
+          columnOrder={columnOrder}
+          onColumnOrderChange={setColumnOrder}
+          footerNote={
+            stockCounts
+              ? `${(stockCounts.OUT_OF_STOCK + stockCounts.LOW_STOCK).toLocaleString("th-TH")} รายการต้องดูแล · หมดสต็อก ${stockCounts.OUT_OF_STOCK.toLocaleString("th-TH")} รายการ`
+              : undefined
+          }
           embedded
           meta={meta}
           onPageChange={(page) =>

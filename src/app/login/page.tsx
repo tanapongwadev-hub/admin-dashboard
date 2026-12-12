@@ -324,13 +324,15 @@ export default function LoginPage() {
                     >
                       {loading ? "กำลังเข้าสู่ระบบ..." : "ดำเนินการต่อ"}
                     </Button>
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       onClick={() => setDepartmentStep(null)}
-                      className="text-center text-sm text-fg-muted transition-colors hover:text-fg"
+                      className="text-muted-foreground hover:text-foreground"
                     >
                       กลับไปหน้าเข้าสู่ระบบ
-                    </button>
+                    </Button>
                   </form>
                 ) : (
                   <form
@@ -385,20 +387,22 @@ export default function LoginPage() {
                           minLength={6}
                           className="h-10 pl-9 pr-10"
                         />
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="icon"
                           onClick={() => setShowPassword((v) => !v)}
-                          className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
+                          className="absolute right-1.5 top-1/2 size-7 -translate-y-1/2 rounded text-muted-foreground hover:bg-accent hover:text-foreground pointer-coarse:size-8"
                           aria-label={
                             showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"
                           }
                         >
                           {showPassword ? (
-                            <EyeOff className="h-4 w-4" />
+                            <EyeOff className="size-4" />
                           ) : (
-                            <Eye className="h-4 w-4" />
+                            <Eye className="size-4" />
                           )}
-                        </button>
+                        </Button>
                       </div>
                     </div>
 

@@ -7,6 +7,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatNumber } from "@/lib/utils";
 import type { Product } from "@/lib/api/products";
 import type { Bom, BomStatus } from "@/lib/api/boms";
@@ -382,37 +383,39 @@ export function ProductsDetailsView({
                           </div>
                         ))}
                       </div>
-                      <table className="hidden w-full text-sm sm:table">
-                        <thead>
-                          <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-fg-muted">
-                            <th className="px-4 py-2 font-medium">วัตถุดิบ</th>
-                            <th className="px-4 py-2 font-medium">จำนวน</th>
-                            <th className="px-4 py-2 font-medium">สูญเสีย</th>
-                            <th className="px-4 py-2 font-medium">หมายเหตุ</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {bom.items.map((item) => (
-                            <tr key={item.id} className="border-b border-border last:border-b-0">
-                              <td className="px-4 py-2 text-fg">
-                                {item.materialCode} · {item.materialName}
-                                {item.isScrap && (
-                                  <Badge variant="outline" className="ml-1.5 px-1.5 py-0 text-xs">
-                                    เศษ
-                                  </Badge>
-                                )}
-                              </td>
-                              <td className="px-4 py-2 tabular-nums text-fg-secondary">
-                                {formatNumber(item.quantity)} {item.unitNameTh}
-                              </td>
-                              <td className="px-4 py-2 tabular-nums text-fg-secondary">
-                                {item.wastagePercent != null ? `${item.wastagePercent}%` : "—"}
-                              </td>
-                              <td className="px-4 py-2 text-fg-secondary">{item.remark || "—"}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                      <div className="hidden sm:block">
+                        <Table reorderable>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>วัตถุดิบ</TableHead>
+                              <TableHead>จำนวน</TableHead>
+                              <TableHead>สูญเสีย</TableHead>
+                              <TableHead>หมายเหตุ</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {bom.items.map((item) => (
+                              <TableRow key={item.id}>
+                                <TableCell className="py-2 text-fg">
+                                  {item.materialCode} · {item.materialName}
+                                  {item.isScrap && (
+                                    <Badge variant="outline" className="ml-1.5 px-1.5 py-0 text-xs">
+                                      เศษ
+                                    </Badge>
+                                  )}
+                                </TableCell>
+                                <TableCell className="py-2 tabular-nums text-fg-secondary">
+                                  {formatNumber(item.quantity)} {item.unitNameTh}
+                                </TableCell>
+                                <TableCell className="py-2 tabular-nums text-fg-secondary">
+                                  {item.wastagePercent != null ? `${item.wastagePercent}%` : "—"}
+                                </TableCell>
+                                <TableCell className="py-2 text-fg-secondary">{item.remark || "—"}</TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
                     </div>
                   );
                 })}

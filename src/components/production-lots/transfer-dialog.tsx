@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { BoardStep, LineBoard, StepTag } from "@/lib/api/production-lots";
 import { currentProductionDay, formatThaiDate, type Shift } from "@/lib/production-day";
 import { cn } from "@/lib/utils";
@@ -157,25 +158,25 @@ export function TransferDialog({
               </div>
             )}
             <div className="overflow-hidden rounded-md border border-border">
-              <table className="w-full text-sm">
-                <thead className="bg-surface-2 text-xs text-fg-muted">
-                  <tr>
-                    <th className="px-3 py-2 text-left font-medium">Lot</th>
-                    <th className="px-3 py-2 text-right font-medium">รอส่ง</th>
-                    <th className="px-3 py-2 text-right font-medium">ส่งครั้งนี้</th>
-                  </tr>
-                </thead>
-                <tbody>
+              <Table reorderable>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Lot</TableHead>
+                    <TableHead className="text-right">รอส่ง</TableHead>
+                    <TableHead className="text-right">ส่งครั้งนี้</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {ready.map((lot, i) => (
-                    <tr key={lot.id} className="border-t border-border">
-                      <td className="px-3 py-2">
+                    <TableRow key={lot.id}>
+                      <TableCell className="py-2">
                         <span className="font-mono text-xs">{lot.lotNo}</span>
                         <span className="ml-2 text-xs text-fg-muted">
                           {formatThaiDate(lot.productionDate)} กะ {lot.shift}
                         </span>
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums">{lot.remainingQty}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">
+                      </TableCell>
+                      <TableCell className="py-2 text-right tabular-nums">{lot.remainingQty}</TableCell>
+                      <TableCell className="py-2 text-right tabular-nums">
                         {mode === "FIFO" ? (
                           <span className={preview[i] ? "font-semibold text-fg" : "text-fg-muted"}>{preview[i]}</span>
                         ) : (
@@ -189,11 +190,11 @@ export function TransferDialog({
                             onChange={(e) => setManual((m) => ({ ...m, [lot.id]: e.target.value }))}
                           />
                         )}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="tf-pack">ชิ้นต่อกล่อง (สร้าง QR ต่อกล่อง)</Label>

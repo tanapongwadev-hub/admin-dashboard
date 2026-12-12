@@ -1,8 +1,9 @@
+"use client";
+
+import * as React from "react";
 import { PageTitle } from "@/components/ui/page-title";
 import Link from "next/link";
 import {
-  AlertTriangle,
-  ArrowRight,
   Boxes,
   CheckCircle2,
   ClipboardList,
@@ -24,7 +25,6 @@ import type { MaterialReceiving, MaterialReceivingStatus } from "@/lib/api/mater
 import type { MaterialsOverview } from "@/lib/api/materials-dashboard";
 import { cn } from "@/lib/utils";
 import { MaterialsMovementOverview } from "./materials-movement-overview";
-import { MaterialsDashboardTabs } from "./materials-dashboard-tabs";
 
 function formatCount(value: number) {
   return new Intl.NumberFormat("th-TH").format(value);
@@ -43,15 +43,21 @@ function formatThaiDate(value: string) {
   }).format(new Date(value));
 }
 
-function formatUpdatedDate() {
+function formatUpdatedDate(today: string) {
   return new Intl.DateTimeFormat("th-TH", {
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
     timeZone: "Asia/Bangkok",
-  }).format(new Date());
+  }).format(new Date(`${today}T00:00:00+07:00`));
 }
+
+// Bento tiles share one surface; list panels also keep the render-skipping class.
+const TILE = "min-w-0 rounded-xl shadow-sm";
+const LIST_TILE = `materials-dashboard-panel ${TILE} overflow-hidden`;
+
+type QueueFilter = "all" | "out" | "low";
 
 const stockStatusMeta: Record<MaterialStockStatus, { label: string; variant: "success" | "warning" | "danger" }> = {
   NORMAL: { label: "ปกติ", variant: "success" },
@@ -68,100 +74,161 @@ const receivingStatusMeta: Record<MaterialReceivingStatus, { label: string; vari
 function StockHealth({
   summary,
   materialTotal,
-  pendingDrafts,
   canViewMaterials,
+  className,
 }: {
   summary: MaterialInventorySummary;
   materialTotal: number;
-  pendingDrafts: number | null;
   canViewMaterials: boolean;
+  className?: string;
 }) {
   const actionable = summary.lowStock + summary.outOfStock;
-  const healthyPercent = summary.total > 0 ? Math.round((summary.normal / summary.total) * 100) : 0;
-  const normalWidth = summary.total > 0 ? (summary.normal / summary.total) * 100 : 0;
-  const lowWidth = summary.total > 0 ? (summary.lowStock / summary.total) * 100 : 0;
-  const outWidth = summary.total > 0 ? (summary.outOfStock / summary.total) * 100 : 0;
+  const share = (value: number) => (summary.total > 0 ? (value / summary.total) * 100 : 0);
+  const healthyPercent = Math.round(share(summary.normal));
+  const normalEnd = share(summary.normal);
+  const lowEnd = normalEnd + share(summary.lowStock);
+  const outEnd = lowEnd + share(summary.outOfStock);
 
   return (
-    <Card className="materials-dashboard-panel overflow-hidden">
-      <div className="grid gap-0 lg:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.75fr)]">
-        <div className="p-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-5">
-            <div>
-              <h2 className="text-xl font-semibold text-fg">ความพร้อมของวัตถุดิบ</h2>
-              <p className="mt-1 text-sm text-fg-muted">
-                วัดจากวัสดุเปิดใช้งาน {formatCount(materialTotal)} รายการ เทียบกับจุดสต็อกขั้นต่ำ
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="text-4xl font-semibold tracking-tight tabular-nums text-fg">{healthyPercent}%</p>
-              <p className="text-xs text-fg-muted">อยู่ในระดับปกติ</p>
-            </div>
-          </div>
-
-          <div
-            className="mt-6 flex h-3 w-full overflow-hidden rounded-full bg-surface-2"
-            role="img"
-            aria-label={`สต็อกปกติ ${summary.normal} รายการ สต็อกต่ำ ${summary.lowStock} รายการ หมดสต็อก ${summary.outOfStock} รายการ`}
-          >
-            <span className="bg-success" style={{ width: `${normalWidth}%` }} />
-            <span className="bg-warning" style={{ width: `${lowWidth}%` }} />
-            <span className="bg-danger" style={{ width: `${outWidth}%` }} />
-          </div>
-
-          <div className="mt-4 grid grid-cols-3 gap-3">
-            <HealthLegend
-              label="ปกติ"
-              value={summary.normal}
-              dotClassName="bg-success"
-              href={canViewMaterials ? "/materials/catalog?stockStatus=NORMAL" : undefined}
-            />
-            <HealthLegend
-              label="สต็อกต่ำ"
-              value={summary.lowStock}
-              dotClassName="bg-warning"
-              href={canViewMaterials ? "/materials/catalog?stockStatus=LOW_STOCK" : undefined}
-            />
-            <HealthLegend
-              label="หมดสต็อก"
-              value={summary.outOfStock}
-              dotClassName="bg-danger"
-              href={canViewMaterials ? "/materials/catalog?stockStatus=OUT_OF_STOCK" : undefined}
-            />
-          </div>
+    <Card className={cn(TILE, "flex flex-wrap items-center gap-6 p-6", className)}>
+      <div
+        className="flex size-44 shrink-0 items-center justify-center rounded-full"
+        style={{
+          background: `conic-gradient(var(--success) 0 ${normalEnd}%, var(--warning) ${normalEnd}% ${lowEnd}%, var(--danger) ${lowEnd}% ${outEnd}%, var(--surface-2) ${outEnd}% 100%)`,
+        }}
+        role="img"
+        aria-label={`สต็อกปกติ ${summary.normal} รายการ สต็อกต่ำ ${summary.lowStock} รายการ หมดสต็อก ${summary.outOfStock} รายการ`}
+      >
+        <div className="flex size-36 flex-col items-center justify-center rounded-full bg-surface">
+          <span className="text-4xl font-semibold tabular-nums text-fg">{healthyPercent}%</span>
+          <span className="text-xs text-fg-muted">อยู่ในระดับปกติ</span>
         </div>
+      </div>
 
-        <div className="flex flex-col justify-between border-t border-border bg-surface-2/55 p-5 sm:p-6 lg:border-l lg:border-t-0">
-          <div>
-            <span className={cn(
-              "flex size-10 items-center justify-center rounded-md",
-              actionable > 0 ? "bg-warning-soft text-warning-fg" : "bg-success-soft text-success-fg"
-            )}>
-              {actionable > 0 ? <AlertTriangle className="size-5" /> : <CheckCircle2 className="size-5" />}
-            </span>
-            <p className="mt-4 text-lg font-semibold text-fg">
-              {actionable > 0 ? `${formatCount(actionable)} รายการต้องตรวจสอบ` : "สต็อกพร้อมสำหรับการผลิต"}
-            </p>
-            <p className="mt-1 text-sm leading-6 text-fg-muted">
-              {actionable > 0
-                ? "เริ่มจากรายการหมดสต็อก แล้วตรวจแผนรับเข้าของรายการที่ต่ำกว่าจุดขั้นต่ำ"
-                : "ยังไม่มีวัสดุที่ต่ำกว่าจุดขั้นต่ำในขณะนี้"}
-            </p>
-            {pendingDrafts !== null && pendingDrafts > 0 && (
-              <p className="mt-2 text-xs font-medium text-fg-secondary">
-                มีเอกสารร่างรอยืนยัน {formatCount(pendingDrafts)} ใบในช่วงเวลานี้
-              </p>
-            )}
-          </div>
-          {canViewMaterials && (
-            <Button asChild variant="outline" className="mt-5 w-full justify-between">
-              <Link href="/materials/catalog?stockStatus=OUT_OF_STOCK">
-                {summary.outOfStock > 0 ? "ดูรายการหมดสต็อก" : "เปิดรายการสต็อก"}
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-            </Button>
-          )}
+      <div className="flex min-w-52 flex-1 flex-col gap-3">
+        <div>
+          <h2 className="text-lg font-semibold text-fg">ความพร้อมของวัตถุดิบ</h2>
+          <p className="mt-1 text-sm text-fg-muted">
+            วัดจากวัสดุเปิดใช้งาน {formatCount(materialTotal)} รายการ เทียบกับจุดสต็อกขั้นต่ำ
+          </p>
         </div>
+        <div className="divide-y divide-border">
+          <HealthLegend
+            label="ปกติ"
+            value={summary.normal}
+            dotClassName="bg-success"
+            href={canViewMaterials ? "/materials/catalog?stockStatus=NORMAL" : undefined}
+          />
+          <HealthLegend
+            label="สต็อกต่ำ"
+            value={summary.lowStock}
+            dotClassName="bg-warning"
+            href={canViewMaterials ? "/materials/catalog?stockStatus=LOW_STOCK" : undefined}
+          />
+          <HealthLegend
+            label="หมดสต็อก"
+            value={summary.outOfStock}
+            dotClassName="bg-danger"
+            href={canViewMaterials ? "/materials/catalog?stockStatus=OUT_OF_STOCK" : undefined}
+          />
+        </div>
+        <p className="text-sm font-medium text-fg-secondary">
+          {actionable > 0 ? `${formatCount(actionable)} รายการต้องตรวจสอบ` : "สต็อกพร้อมสำหรับการผลิต"}
+        </p>
+      </div>
+    </Card>
+  );
+}
+
+function StatusTile({
+  label,
+  value,
+  tone,
+  pressed,
+  onToggle,
+  className,
+}: {
+  label: string;
+  value: number;
+  tone: string;
+  pressed: boolean;
+  onToggle: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onToggle}
+      className={cn(
+        "flex min-h-32 flex-col justify-between gap-2 rounded-xl border-2 p-4 text-left shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        tone,
+        pressed ? "border-current" : "border-transparent",
+        className
+      )}
+    >
+      <span className="text-sm font-semibold">{label}</span>
+      <span className="text-4xl font-semibold tabular-nums">{formatCount(value)}</span>
+      <span className="text-xs">{pressed ? "กดอีกครั้งเพื่อแสดงทั้งหมด" : "กดเพื่อกรองคิวงาน"}</span>
+    </button>
+  );
+}
+
+// Confirmed documents for today; falls back to the whole range when the chosen
+// range does not include today.
+function MovementTile({
+  kind,
+  overview,
+  today,
+  className,
+}: {
+  kind: "receiving" | "disbursement";
+  overview: MaterialsOverview | null;
+  today: string;
+  className?: string;
+}) {
+  const label = kind === "receiving" ? "รับเข้า" : "จ่ายออก";
+  const allowed = !!overview?.access[kind];
+  const day = overview?.daily.find((d) => d.date === today);
+  const source = day ?? overview?.totals;
+  const docs = kind === "receiving" ? source?.receivedDocs : source?.disbursedDocs;
+  const qty = kind === "receiving" ? source?.receivedQty : source?.disbursedQty;
+
+  return (
+    <Card className={cn(TILE, "flex min-h-32 flex-col justify-between gap-2 p-4", className)}>
+      <h2 className="text-sm font-semibold text-fg">{day || !overview ? `${label}วันนี้` : `${label}ในช่วงที่เลือก`}</h2>
+      <p className={cn("text-4xl font-semibold tabular-nums", kind === "receiving" ? "text-success-fg" : "text-warning-fg")}>
+        {allowed ? formatCount(docs ?? 0) : "—"}
+        {allowed && <span className="ml-1.5 text-sm font-normal text-fg-muted">ใบ</span>}
+      </p>
+      <p className="text-xs text-fg-muted">
+        {allowed ? `ยืนยันแล้ว · ปริมาณรวม ${formatCount(qty ?? 0)}` : "ไม่มีข้อมูลหรือไม่มีสิทธิ์ดู"}
+      </p>
+    </Card>
+  );
+}
+
+function DraftTile({ totals, className }: { totals: MaterialsOverview["totals"]; className?: string }) {
+  const count = totals.receivingDraft + totals.disbursementDraft;
+  return (
+    <Card className={cn(TILE, "flex flex-wrap items-center justify-between gap-3 bg-primary-soft p-5", className)}>
+      <div>
+        <h2 className="text-lg font-semibold text-fg">
+          {count > 0 ? `เอกสารร่างรอยืนยัน ${formatCount(count)} ใบ` : "ไม่มีเอกสารร่างรอยืนยัน"}
+        </h2>
+        <p className="text-xs text-fg-secondary">ในช่วงเวลาที่เลือก · ยังไม่นับในยอดคงคลัง</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {totals.receivingDraft > 0 && (
+          <Button asChild variant="outline">
+            <Link href="/materials/receiving?status=draft">ร่างรับเข้า {formatCount(totals.receivingDraft)}</Link>
+          </Button>
+        )}
+        {totals.disbursementDraft > 0 && (
+          <Button asChild variant="outline">
+            <Link href="/materials/disbursements?status=draft">ร่างจ่ายออก {formatCount(totals.disbursementDraft)}</Link>
+          </Button>
+        )}
       </div>
     </Card>
   );
@@ -180,20 +247,21 @@ function HealthLegend({
 }) {
   const inner = (
     <>
-      <div className="flex items-center gap-2 text-xs text-fg-muted">
+      <span className="flex items-center gap-2 text-sm text-fg-secondary">
         <span className={cn("size-2 shrink-0 rounded-full", dotClassName)} aria-hidden="true" />
-        <span className="truncate">{label}</span>
-      </div>
-      <p className="mt-1 pl-4 text-sm font-semibold tabular-nums text-fg">{formatCount(value)}</p>
+        {label}
+      </span>
+      <span className="text-sm font-semibold tabular-nums text-fg">{formatCount(value)}</span>
     </>
   );
+  const rowClassName = "flex min-h-9 items-center justify-between gap-3";
 
-  if (!href) return <div className="min-w-0">{inner}</div>;
+  if (!href) return <div className={rowClassName}>{inner}</div>;
 
   return (
     <Link
       href={href}
-      className="min-w-0 rounded-md p-1.5 -m-1.5 transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-ring"
+      className={cn(rowClassName, "transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11")}
     >
       {inner}
     </Link>
@@ -242,31 +310,60 @@ function CriticalMaterialRow({ material, canOpen }: { material: MaterialInventor
 
 function CriticalMaterials({
   items,
+  filter,
+  total,
+  onShowAll,
   canViewStock,
   canViewMaterials,
+  className,
 }: {
   items: MaterialInventoryItem[];
+  filter: QueueFilter;
+  total: number | null;
+  onShowAll: () => void;
   canViewStock: boolean;
   canViewMaterials: boolean;
+  className?: string;
 }) {
+  const hint =
+    filter === "out"
+      ? "เฉพาะรายการหมดสต็อก"
+      : filter === "low"
+        ? "เฉพาะรายการต่ำกว่าจุดขั้นต่ำ"
+        : "หมดสต็อกก่อน แล้วตามด้วยรายการต่ำกว่าจุดขั้นต่ำ";
+
   return (
-    <Card className="materials-dashboard-panel min-w-0 overflow-hidden">
-      <header className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+    <Card className={cn(LIST_TILE, className)}>
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border px-5 py-4">
         <div>
           <h2 className="text-lg font-semibold text-fg">คิววัตถุดิบที่ต้องดูแล</h2>
-          <p className="mt-1 text-xs text-fg-muted">หมดสต็อกก่อน แล้วตามด้วยรายการต่ำกว่าจุดขั้นต่ำ</p>
+          <p className="mt-1 text-xs text-fg-muted" aria-live="polite">
+            {hint}
+            {total !== null && total > items.length && ` · แสดง ${formatCount(items.length)} จาก ${formatCount(total)} รายการ`}
+          </p>
         </div>
-        {canViewMaterials && (
-          <Button asChild variant="link" size="sm" className="min-h-6 pointer-coarse:min-h-11">
-            <Link href="/materials/catalog">ดูทั้งหมด</Link>
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {filter !== "all" && (
+            <Button type="button" variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={onShowAll}>
+              แสดงทั้งหมด
+            </Button>
+          )}
+          {canViewMaterials && (
+            <Button asChild variant="link" size="sm" className="min-h-6 pointer-coarse:min-h-11">
+              <Link href="/materials/catalog">ดูในทะเบียน</Link>
+            </Button>
+          )}
+        </div>
       </header>
 
       {!canViewStock ? (
         <EmptyPanel icon={Warehouse} title="ไม่มีสิทธิ์ดูยอดคงเหลือ" description="ยังเปิดดูข้อมูลพื้นฐานวัตถุดิบได้จาก Material Master" />
       ) : items.length === 0 ? (
-        <EmptyPanel icon={CheckCircle2} title="ไม่มีรายการที่ต้องติดตาม" description="วัสดุที่เปิดใช้งานทั้งหมดอยู่ในระดับปกติ" />
+        <EmptyPanel
+          icon={CheckCircle2}
+          title={filter === "out" ? "ไม่มีรายการหมดสต็อก" : filter === "low" ? "ไม่มีรายการต่ำกว่าจุดขั้นต่ำ" : "ไม่มีรายการที่ต้องติดตาม"}
+          description="วัสดุที่เปิดใช้งานอยู่ในเกณฑ์ที่กำหนด"
+        />
       ) : (
         <div className="divide-y divide-border">
           {items.map((material) => (
@@ -278,9 +375,9 @@ function CriticalMaterials({
   );
 }
 
-function RecentReceiving({ items, total }: { items: MaterialReceiving[]; total: number | null }) {
+function RecentReceiving({ items, total, className }: { items: MaterialReceiving[]; total: number | null; className?: string }) {
   return (
-    <Card className="materials-dashboard-panel min-w-0 overflow-hidden">
+    <Card className={cn(LIST_TILE, className)}>
       <header className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
         <div>
           <h2 className="text-lg font-semibold text-fg">รับเข้าล่าสุด</h2>
@@ -347,12 +444,12 @@ function EmptyPanel({ icon: Icon, title, description }: { icon: typeof Warehouse
 export function MaterialsDashboardView({
   inventorySummary,
   materialTotal,
-  criticalMaterials,
+  outOfStockMaterials,
+  lowStockMaterials,
   recentReceivings,
   receivingTotal,
   overview,
   today,
-  initialTab = "overview",
   canViewMaterials,
   canViewStock,
   canViewReceiving,
@@ -361,73 +458,40 @@ export function MaterialsDashboardView({
 }: {
   inventorySummary: MaterialInventorySummary | null;
   materialTotal: number;
-  criticalMaterials: MaterialInventoryItem[];
+  outOfStockMaterials: MaterialInventoryItem[];
+  lowStockMaterials: MaterialInventoryItem[];
   recentReceivings: MaterialReceiving[];
   receivingTotal: number | null;
   overview: MaterialsOverview | null;
   today: string;
-  initialTab?: "overview" | "analytics";
   canViewMaterials: boolean;
   canViewStock: boolean;
   canViewReceiving: boolean;
   canViewDisbursement: boolean;
   canCreateReceiving: boolean;
 }) {
-  const actionableCount = inventorySummary ? inventorySummary.outOfStock + inventorySummary.lowStock : 0;
-  const pendingDrafts = overview ? overview.totals.receivingDraft + overview.totals.disbursementDraft : null;
-
-  const controlTower = (
-    <div className="flex flex-col gap-5">
-      {inventorySummary ? (
-        <StockHealth
-          summary={inventorySummary}
-          materialTotal={materialTotal}
-          pendingDrafts={pendingDrafts}
-          canViewMaterials={canViewMaterials}
-        />
-      ) : (
-        <Card className="materials-dashboard-panel border-dashed p-6">
-          <div className="flex items-start gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-info-soft text-info-fg" aria-hidden="true">
-              <Warehouse className="size-5" />
-            </span>
-            <div>
-              <h2 className="text-lg font-semibold text-fg">ภาพรวมสต็อกถูกจำกัดตามสิทธิ์</h2>
-              <p className="mt-1 text-sm leading-6 text-fg-muted">
-                คุณยังดูและจัดการข้อมูลทะเบียนวัสดุได้ (ทั้งหมด {formatCount(materialTotal)} รายการ) แต่ยอดคงเหลือและรายการรับเข้าต้องได้รับสิทธิ์ดูงานรับเข้าวัสดุจากผู้ดูแลระบบ
-              </p>
-            </div>
-          </div>
-        </Card>
-      )}
-
-      <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.75fr)]">
-        <CriticalMaterials items={criticalMaterials} canViewStock={canViewStock} canViewMaterials={canViewMaterials} />
-        {canViewReceiving ? (
-          <RecentReceiving items={recentReceivings} total={receivingTotal} />
-        ) : (
-          <Card className="materials-dashboard-panel min-w-0 overflow-hidden">
-            <header className="border-b border-border px-5 py-4">
-              <h2 className="text-lg font-semibold text-fg">รับเข้าล่าสุด</h2>
-              <p className="mt-1 text-xs text-fg-muted">เอกสารและล็อตที่เคลื่อนไหวล่าสุด</p>
-            </header>
-            <EmptyPanel
-              icon={ClipboardList}
-              title="ไม่มีสิทธิ์ดูรายการรับเข้า"
-              description="ติดต่อผู้ดูแลระบบเพื่อขอสิทธิ์ดูงานรับเข้าวัสดุและสถานะเอกสาร"
-            />
-          </Card>
-        )}
-      </div>
-    </div>
-  );
+  const [filter, setFilter] = React.useState<QueueFilter>("all");
+  const queue =
+    filter === "out"
+      ? outOfStockMaterials
+      : filter === "low"
+        ? lowStockMaterials
+        : [...outOfStockMaterials, ...lowStockMaterials].slice(0, 6);
+  const queueTotal = inventorySummary
+    ? filter === "out"
+      ? inventorySummary.outOfStock
+      : filter === "low"
+        ? inventorySummary.lowStock
+        : inventorySummary.outOfStock + inventorySummary.lowStock
+    : null;
+  const toggle = (next: QueueFilter) => setFilter((current) => (current === next ? "all" : next));
 
   return (
-    <div className="@container flex flex-col gap-5">
+    <div className="@container mx-auto flex w-full max-w-[1120px] flex-col gap-4">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <PageTitle>ภาพรวมวัตถุดิบ</PageTitle>
-          <p className="mt-1.5 text-sm text-fg-muted">สถานะคลังและคิวงาน ณ {formatUpdatedDate()}</p>
+          <p className="mt-1.5 text-sm text-fg-muted">สถานะคลังและคิวงาน ณ {formatUpdatedDate(today)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {canViewMaterials && (
@@ -457,12 +521,78 @@ export function MaterialsDashboardView({
         </div>
       </header>
 
-      <MaterialsDashboardTabs
-        initialTab={initialTab}
-        actionableCount={actionableCount}
-        controlTower={controlTower}
-        analytics={overview ? <MaterialsMovementOverview overview={overview} today={today} /> : null}
-      />
+      <div className="grid min-w-0 grid-cols-1 gap-4 @xl:grid-cols-2 @4xl:grid-cols-12">
+        {inventorySummary ? (
+          <>
+            <StockHealth
+              summary={inventorySummary}
+              materialTotal={materialTotal}
+              canViewMaterials={canViewMaterials}
+              className="@xl:col-span-2 @4xl:col-span-6 @4xl:row-span-2"
+            />
+            <StatusTile
+              label="หมดสต็อก"
+              value={inventorySummary.outOfStock}
+              tone="bg-danger-soft text-danger-fg"
+              pressed={filter === "out"}
+              onToggle={() => toggle("out")}
+              className="@4xl:col-span-3"
+            />
+            <StatusTile
+              label="ต่ำกว่าจุดขั้นต่ำ"
+              value={inventorySummary.lowStock}
+              tone="bg-warning-soft text-warning-fg"
+              pressed={filter === "low"}
+              onToggle={() => toggle("low")}
+              className="@4xl:col-span-3"
+            />
+          </>
+        ) : (
+          <Card className={cn(TILE, "border-dashed p-6 @xl:col-span-2 @4xl:col-span-6")}>
+            <div className="flex items-start gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-info-soft text-info-fg" aria-hidden="true">
+                <Warehouse className="size-5" />
+              </span>
+              <div>
+                <h2 className="text-lg font-semibold text-fg">ภาพรวมสต็อกถูกจำกัดตามสิทธิ์</h2>
+                <p className="mt-1 text-sm leading-6 text-fg-muted">
+                  คุณยังดูและจัดการข้อมูลทะเบียนวัสดุได้ (ทั้งหมด {formatCount(materialTotal)} รายการ) แต่ยอดคงเหลือและรายการรับเข้าต้องได้รับสิทธิ์ดูงานรับเข้าวัสดุจากผู้ดูแลระบบ
+                </p>
+              </div>
+            </div>
+          </Card>
+        )}
+        <MovementTile kind="receiving" overview={overview} today={today} className="@4xl:col-span-3" />
+        <MovementTile kind="disbursement" overview={overview} today={today} className="@4xl:col-span-3" />
+
+        <CriticalMaterials
+          items={queue}
+          filter={filter}
+          total={queueTotal}
+          onShowAll={() => setFilter("all")}
+          canViewStock={canViewStock}
+          canViewMaterials={canViewMaterials}
+          className={cn("@xl:col-span-2 @4xl:col-span-7", overview && "@4xl:row-span-2")}
+        />
+        {canViewReceiving ? (
+          <RecentReceiving items={recentReceivings} total={receivingTotal} className="@xl:col-span-2 @4xl:col-span-5" />
+        ) : (
+          <Card className={cn(LIST_TILE, "@xl:col-span-2 @4xl:col-span-5")}>
+            <header className="border-b border-border px-5 py-4">
+              <h2 className="text-lg font-semibold text-fg">รับเข้าล่าสุด</h2>
+              <p className="mt-1 text-xs text-fg-muted">เอกสารและล็อตที่เคลื่อนไหวล่าสุด</p>
+            </header>
+            <EmptyPanel
+              icon={ClipboardList}
+              title="ไม่มีสิทธิ์ดูรายการรับเข้า"
+              description="ติดต่อผู้ดูแลระบบเพื่อขอสิทธิ์ดูงานรับเข้าวัสดุและสถานะเอกสาร"
+            />
+          </Card>
+        )}
+        {overview && <DraftTile totals={overview.totals} className="self-start @xl:col-span-2 @4xl:col-span-5" />}
+      </div>
+
+      {overview && <MaterialsMovementOverview overview={overview} today={today} />}
     </div>
   );
 }

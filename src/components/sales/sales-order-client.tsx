@@ -22,7 +22,20 @@ import {
 } from "@/app/(dashboard)/sales/actions";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  DataTableEmpty,
+  DataTableProgressBar,
+  DataTableShell,
+} from "@/components/ui/data-table";
 import { RowActionsMenu, type RowAction } from "@/components/ui/row-actions-menu";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import type {
   PageMeta,
   SalesLookups,
@@ -164,34 +177,35 @@ export function SalesOrderClient({
         customers={lookups.customers}
       />
 
-      {orders.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border py-16 text-center">
-          <ShoppingCart className="size-8 text-fg-muted" />
-          <p className="font-medium text-fg">ยังไม่มีออเดอร์ขาย</p>
-          <p className="text-sm text-fg-muted">สร้างออเดอร์ หรือปรับตัวกรองเพื่อดูรายการอื่น</p>
-        </div>
-      ) : (
-        <div className="scroll-cue-x overflow-x-auto rounded-lg border border-border bg-surface">
-          <table className="w-full min-w-[880px] text-sm">
-            <thead className="bg-surface-2 text-left text-xs text-fg-muted">
-              <tr>
-                <th className="px-3 py-2.5">เลขที่ออเดอร์</th>
-                <th className="px-3 py-2.5">ลูกค้า</th>
-                <th className="px-3 py-2.5">วันที่สั่ง / กำหนดส่ง</th>
-                <th className="px-3 py-2.5 text-right">จำนวน (ส่งแล้ว / สั่ง)</th>
-                <th className="px-3 py-2.5">สถานะ</th>
-                <th className="px-3 py-2.5">ใบจัดงานขาย</th>
-                <th className="px-3 py-2.5 text-right">การจัดการ</th>
-              </tr>
-            </thead>
-            <tbody>
+      <DataTableShell>
+        {orders.length === 0 ? (
+          <DataTableEmpty
+            icon={ShoppingCart}
+            title="ยังไม่มีออเดอร์ขาย"
+            description="สร้างออเดอร์ หรือปรับตัวกรองเพื่อดูรายการอื่น"
+            borderTop={false}
+          />
+        ) : (
+          <Table reorderable className="min-w-[880px]">
+            <TableHeader>
+              <TableRow>
+                <TableHead>เลขที่ออเดอร์</TableHead>
+                <TableHead>ลูกค้า</TableHead>
+                <TableHead>วันที่สั่ง / กำหนดส่ง</TableHead>
+                <TableHead>จำนวน (ส่งแล้ว / สั่ง)</TableHead>
+                <TableHead>สถานะ</TableHead>
+                <TableHead>ใบจัดงานขาย</TableHead>
+                <TableHead pinned className="text-right">การจัดการ</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {orders.map((order) => {
                 const pct = order.totalQuantity
                   ? Math.round((order.shippedQuantity / order.totalQuantity) * 100)
                   : 0;
                 return (
-                  <tr key={order.id} className="border-t border-border align-top">
-                    <td className="px-3 py-3">
+                  <TableRow key={order.id} className="align-top">
+                    <TableCell>
                       <button
                         type="button"
                         className="font-mono font-medium text-primary hover:underline"
@@ -202,39 +216,31 @@ export function SalesOrderClient({
                       {order.customerPo && (
                         <span className="block text-xs text-fg-muted">PO {order.customerPo}</span>
                       )}
-                    </td>
-                    <td className="px-3 py-3">
+                    </TableCell>
+                    <TableCell>
                       <span className="block font-medium text-fg">{order.customer.nameTh}</span>
                       <span className="text-xs text-fg-muted">
                         {order.customer.code} · {order.lineCount} รายการ
                       </span>
-                    </td>
-                    <td className="px-3 py-3 text-fg-secondary">
+                    </TableCell>
+                    <TableCell className="text-fg-secondary">
                       {formatThaiDate(order.orderDate)}
                       <span className="block text-xs text-fg-muted">
                         ส่ง {formatThaiDate(order.dueDate)}
                       </span>
-                    </td>
-                    <td className="px-3 py-3 text-right">
-                      <span className="tabular-nums font-semibold text-fg">
-                        {Number(order.shippedQuantity).toLocaleString("th-TH", { maximumFractionDigits: 0 })} /{" "}
-                        {Number(order.totalQuantity).toLocaleString("th-TH", { maximumFractionDigits: 0 })}
-                      </span>
-                      <div
-                        className="ml-auto mt-1.5 h-1.5 w-28 overflow-hidden rounded-full bg-surface-2"
-                        role="progressbar"
-                        aria-valuenow={pct}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-label={`ส่งแล้ว ${pct}%`}
-                      >
-                        <div className="h-full bg-success" style={{ width: `${pct}%` }} />
-                      </div>
-                    </td>
-                    <td className="px-3 py-3">
+                    </TableCell>
+                    <TableCell>
+                      <DataTableProgressBar
+                        tone={pct >= 100 ? "success" : pct > 0 ? "info" : "neutral"}
+                        percent={pct}
+                        label={`${Number(order.shippedQuantity).toLocaleString("th-TH", { maximumFractionDigits: 0 })} / ${Number(order.totalQuantity).toLocaleString("th-TH", { maximumFractionDigits: 0 })}`}
+                        className="min-w-36"
+                      />
+                    </TableCell>
+                    <TableCell>
                       <SalesOrderStatusBadge status={order.status} />
-                    </td>
-                    <td className="px-3 py-3">
+                    </TableCell>
+                    <TableCell>
                       {order.jobOrder ? (
                         <div className="flex flex-col items-start gap-1">
                           <Link
@@ -248,8 +254,8 @@ export function SalesOrderClient({
                       ) : (
                         <span className="text-fg-muted">—</span>
                       )}
-                    </td>
-                    <td className="px-3 py-3 text-right">
+                    </TableCell>
+                    <TableCell pinned className="text-right">
                       <RowActionsMenu
                         itemLabel={order.code}
                         actions={getSalesOrderRowActions(order, permissions, {
@@ -265,15 +271,15 @@ export function SalesOrderClient({
                             order.jobOrder && router.push(`/sales/job-orders/${order.jobOrder.id}`),
                         })}
                       />
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <SalesPagination meta={meta} />
+            </TableBody>
+          </Table>
+        )}
+        <SalesPagination meta={meta} embedded />
+      </DataTableShell>
 
       {formTarget !== undefined && (
         <SalesOrderFormDialog

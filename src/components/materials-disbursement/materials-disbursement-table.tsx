@@ -446,7 +446,7 @@ function MaterialsDisbursementCollection({
 
   return (
     <div className="max-h-[68vh] overflow-auto rounded-lg border border-border bg-surface">
-      <Table className="min-w-[48rem]">
+      <Table reorderable className="min-w-[48rem]">
         <TableHeader className="sticky top-0 z-20 bg-surface-2 shadow-[0_1px_0_0_var(--border)]">
           <TableRow>
             <TableHead>วัสดุ</TableHead>
@@ -454,7 +454,7 @@ function MaterialsDisbursementCollection({
             <TableHead className="text-right">จำนวนที่จ่าย</TableHead>
             <TableHead>วันที่จ่ายออก</TableHead>
             <TableHead>สถานะ</TableHead>
-            <TableHead className="w-px text-right">การจัดการ</TableHead>
+            <TableHead pinned className="w-px text-right">การจัดการ</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -523,7 +523,7 @@ function MaterialsDisbursementCollection({
                     {status.label}
                   </Badge>
                 </TableCell>
-                <TableCell className="text-right">
+                <TableCell pinned className="text-right">
                   <RowActionsMenu actions={actions} itemLabel={disbursement.disbursementNo} />
                 </TableCell>
               </TableRow>

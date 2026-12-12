@@ -154,7 +154,7 @@ export function UsersClient({
         </div>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-          <Table className="min-w-[48rem]">
+          <Table reorderable className="min-w-[48rem]">
             <TableHeader>
               <TableRow>
                 <TableHead>ผู้ใช้</TableHead>
@@ -162,7 +162,7 @@ export function UsersClient({
                 <TableHead>อีเมล</TableHead>
                 <TableHead>สถานะ</TableHead>
                 <TableHead>สร้างเมื่อ</TableHead>
-                <TableHead className="w-12 text-right">
+                <TableHead pinned className="w-12 text-right">
                   <span className="sr-only">การจัดการ</span>
                 </TableHead>
               </TableRow>
@@ -214,7 +214,7 @@ export function UsersClient({
                     <TableCell className="whitespace-nowrap text-sm text-fg-secondary">
                       {formatDate(user.createdAt)}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell pinned className="text-right">
                       <RowActionsMenu actions={getUserRowActions(user, currentUserId, handlers)} itemLabel={name} />
                     </TableCell>
                   </TableRow>

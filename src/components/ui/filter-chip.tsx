@@ -1,22 +1,27 @@
 "use client";
 
 import { X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
-// Generic removable filter chip — used by any list page's active-filter row
-// (currently Materials PC; reuse as-is for the next data table that needs
-// one, don't hand-roll a new chip markup per page).
+// Generic removable filter chip — used by any list page's active-filter row.
 export function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface py-1 pl-3 pr-1.5 text-xs font-medium text-fg-secondary">
+    <Badge
+      variant="outline"
+      className="gap-1.5 rounded-full border-border bg-surface py-1 pl-3 pr-1 text-xs font-medium text-fg-secondary"
+    >
       {label}
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="icon"
         onClick={onRemove}
         aria-label={`ลบตัวกรอง ${label}`}
-        className="flex size-4 items-center justify-center rounded-full text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
+        className="size-4 rounded-full p-0 text-muted-foreground hover:bg-muted hover:text-foreground pointer-coarse:size-5"
       >
         <X className="size-3" />
-      </button>
-    </span>
+      </Button>
+    </Badge>
   );
 }

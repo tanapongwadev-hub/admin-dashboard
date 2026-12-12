@@ -50,7 +50,7 @@ export function RecentDocuments({
   }
 
   return (
-    <Table className="min-w-[44rem]">
+    <Table reorderable className="min-w-[44rem]">
       <TableHeader>
         <TableRow>
           <TableHead>เอกสาร</TableHead>

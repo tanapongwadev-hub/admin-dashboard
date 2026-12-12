@@ -6,13 +6,13 @@ import Image from "next/image";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useUrlNavigation } from "@/hooks/use-url-navigation";
 import {
-  ArrowRight,
   ArrowUpDown,
   Boxes,
   ClipboardList,
-  CornerDownRight,
+  Clock3,
   Eye,
   Factory,
+  GripVertical,
   ImageOff,
   Network,
   PackagePlus,
@@ -26,7 +26,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import {
   DataTableEmpty,
   DataTableFooter,
-  DataTableGroupHeaderRow,
   DataTableProgressBar,
   type DataTableTone,
 } from "@/components/ui/data-table";
@@ -98,111 +97,6 @@ function MaterialGroupHeading({ group }: { group: MaterialGroup }) {
           ? `Material main + sub · ${group.members.length} รายการ`
           : "Material"}
       </span>
-    </div>
-  );
-}
-
-// =====================================================================
-// SUPPLY ORIGIN PILL — tells warehouse/planning staff immediately where
-// an item's stock comes from without hunting or guessing why "รับเข้า"
-// is present or absent.
-// =====================================================================
-function FlowOriginSummary({
-  material,
-  flowMeta,
-  canViewBom,
-  onSelectMaterial,
-}: {
-  material: Material;
-  flowMeta?: MaterialFlowMeta;
-  canViewBom?: boolean;
-  onSelectMaterial?: (m: Material) => void;
-}) {
-  if (!flowMeta) {
-    const sup = supplierNames(material);
-    return (
-      <div className="min-w-0">
-        <Badge variant="neutral">ซื้อเข้าตรง</Badge>
-        {sup !== "—" && (
-          <p className="mt-1 max-w-48 truncate text-xs text-fg-muted" title={sup}>
-            {sup}
-          </p>
-        )}
-      </div>
-    );
-  }
-
-  if (flowMeta.flow === "raw") {
-    const shape = rawShapeMeta(material.materialType);
-    const out = flowMeta.outputMaterial ?? material.processingMaterial;
-    return (
-      <div className="min-w-0">
-        <Badge variant="info">{shape.label}</Badge>
-        {out ? (
-          <p className="mt-1 truncate text-xs text-fg-muted">
-            แปรรูปเป็น{" "}
-            <span className="font-mono font-medium text-primary">{out.code}</span>
-          </p>
-        ) : (
-          <p className="mt-1 text-xs text-warning-fg">ยังไม่ผูกชิ้นงานปลายทาง</p>
-        )}
-      </div>
-    );
-  }
-
-  if (flowMeta.flow === "internal") {
-    return (
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant="primary">ผลิตภายใน</Badge>
-          {canViewBom && (
-            <Badge variant={flowMeta.hasBom ? "success" : "warning"}>
-              {flowMeta.hasBom ? "มี BOM" : "รอ BOM"}
-            </Badge>
-          )}
-        </div>
-        <p className="mt-1 truncate text-xs text-fg-muted">
-          เติมสต็อกจากใบสั่งผลิตภายใน
-        </p>
-      </div>
-    );
-  }
-
-  if (flowMeta.origin === "processed") {
-    const src = flowMeta.sourceRawMaterial;
-    return (
-      <div className="min-w-0">
-        <Badge variant="info">ชิ้นงานหลังแปรรูป</Badge>
-        {src ? (
-          <p className="mt-1 truncate text-xs text-fg-muted">
-            จาก{" "}
-            {onSelectMaterial ? (
-              <button
-                type="button"
-                onClick={() => onSelectMaterial(src)}
-                className="font-mono font-medium text-primary underline-offset-2 hover:underline"
-              >
-                {src.code}
-              </button>
-            ) : (
-              <span className="font-mono font-medium text-primary">{src.code}</span>
-            )}
-            {src.ratio ? ` (1 → ${formatNumber(src.ratio)})` : ""}
-          </p>
-        ) : (
-          <p className="mt-1 text-xs text-fg-muted">สต็อกจากเมนูแปรรูปวัตถุดิบ</p>
-        )}
-      </div>
-    );
-  }
-
-  const sup = supplierNames(material);
-  return (
-    <div className="min-w-0">
-      <Badge variant="neutral">ซื้อเข้าตรง</Badge>
-      <p className="mt-1 max-w-48 truncate text-xs text-fg-muted" title={sup}>
-        {sup !== "—" ? sup : "ยังไม่ได้ผูกซัพพลายเออร์"}
-      </p>
     </div>
   );
 }
@@ -1079,16 +973,19 @@ export interface CatalogFooterProps {
   unitWord: string;
   onPageChange: (page: number) => void;
   onPageSizeChange: (limit: string) => void;
+  note?: ReactNode;
 }
 
 function StockProgressCell({
   quantity,
   minimumStock,
   unit,
+  className = "min-w-40",
 }: {
   quantity: number;
   minimumStock: number;
   unit: string;
+  className?: string;
 }) {
   const tone = getStockTone(quantity, minimumStock);
   const barTone: DataTableTone =
@@ -1115,23 +1012,85 @@ function StockProgressCell({
           </span>
         </>
       }
-      className="min-w-40"
+      className={className}
+      showPercent={false}
     />
   );
 }
 
-const STOCK_GROUPS = [
-  { key: "muted" as const, label: "หมดสต็อก", badgeVariant: "danger" as const, hint: "ต้องรับเข้าหรือสั่งแปรรูปด่วน" },
-  { key: "warning" as const, label: "ต่ำกว่าขั้นต่ำ", badgeVariant: "warning" as const, hint: "ต่ำกว่าเกณฑ์ Minimum Stock" },
-  { key: "primary" as const, label: "สต็อกปกติ", badgeVariant: "success" as const, hint: "พร้อมเบิกใช้งาน" },
+export type MaterialColumnKey =
+  | "material"
+  | "flow"
+  | "status"
+  | "next"
+  | "place"
+  | "received"
+  | "level";
+
+export const DEFAULT_MATERIAL_COLUMNS: MaterialColumnKey[] = [
+  "material",
+  "flow",
+  "status",
+  "next",
+  "place",
+  "received",
+  "level",
 ];
+
+// Columns that only exist when the user may see stock balances.
+const STOCK_ONLY_COLUMNS: MaterialColumnKey[] = ["status", "level"];
+
+const COLUMN_CLASS: Record<MaterialColumnKey, string> = {
+  material: "min-w-44",
+  flow: "min-w-36",
+  status: "w-24",
+  next: "w-24",
+  place: "min-w-28",
+  received: "w-32",
+  level: "min-w-28",
+};
+
+const NEXT_STEP_TONE: Record<"muted" | "warning" | "primary", string> = {
+  muted: "text-danger-fg",
+  warning: "text-warning-fg",
+  primary: "text-primary",
+};
+
+const CODE_LINK =
+  "rounded-sm font-mono font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+function CellLines({
+  top,
+  bottom,
+  width = "max-w-40",
+  wrap = false,
+}: {
+  top: ReactNode;
+  bottom?: ReactNode;
+  width?: string;
+  /** Wrap instead of truncating when every part of the text matters. */
+  wrap?: boolean;
+}) {
+  // Truncated text keeps a tooltip so the full value stays reachable.
+  const clip = wrap ? "break-words" : "truncate";
+  return (
+    <div className="min-w-0">
+      <div className={cn(clip, "text-sm font-medium text-fg", width)} title={typeof top === "string" ? top : undefined}>
+        {top}
+      </div>
+      {bottom && (
+        <div className={cn(clip, "text-xs text-fg-muted", width)} title={typeof bottom === "string" ? bottom : undefined}>
+          {bottom}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function MaterialPcSelectableTable({
   materials,
   mode = "all",
   flowById,
-  groupRelated = true,
-  groupByStock = false,
   embedded = false,
   collectionHeader,
   stockByMaterialId,
@@ -1151,24 +1110,23 @@ function MaterialPcSelectableTable({
   onPrintQr,
   onPreview,
   footerProps,
+  columnOrder = DEFAULT_MATERIAL_COLUMNS,
+  onColumnOrderChange,
 }: Omit<MaterialCollectionProps, "view"> & {
   onPreview: (material: Material) => void;
   footerProps?: CatalogFooterProps;
+  columnOrder?: MaterialColumnKey[];
+  onColumnOrderChange?: (next: MaterialColumnKey[]) => void;
 }) {
-  const groups = groupRelated
-    ? groupMaterials(materials)
-    : materials.map((main) => ({ id: main.id, main, members: [main] }));
-  const groupByMemberId = new Map(
-    groups.flatMap((group) =>
-      group.members.map((member) => [member.id, group] as const),
-    ),
-  );
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const draggedColumn = React.useRef<MaterialColumnKey | null>(null);
   const router = useRouter();
-  const allSelected =
-    materials.length > 0 && selected.size === materials.length;
+  const allSelected = materials.length > 0 && selected.size === materials.length;
   const someSelected = selected.size > 0 && !allSelected;
+  const columns = columnOrder.filter(
+    (key) => stockByMaterialId || !STOCK_ONLY_COLUMNS.includes(key),
+  );
 
   function toggleAll(checked: boolean) {
     setSelected(checked ? new Set(materials.map((m) => m.id)) : new Set());
@@ -1181,61 +1139,261 @@ function MaterialPcSelectableTable({
       return next;
     });
   }
-  const [collapsedBands, setCollapsedBands] = useState<Set<string>>(new Set());
-  function toggleBand(key: string) {
-    setCollapsedBands((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  }
-  function toggleBandSelection(items: Material[], checked: boolean) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      for (const m of items) {
-        if (checked) next.add(m.id);
-        else next.delete(m.id);
-      }
-      return next;
-    });
-  }
-  const useStockBands = Boolean(groupByStock && stockByMaterialId && !groupRelated);
 
-  function wrapRowsWithBands(
-    items: Material[],
-    colSpan: number,
-    renderRow: (material: Material) => ReactNode,
-  ): ReactNode {
-    if (!useStockBands || !stockByMaterialId) return items.map(renderRow);
-    return STOCK_GROUPS.map((band) => {
-      const bandItems = items.filter((m) => {
-        const qty = Number(stockByMaterialId[m.id]?.quantity ?? 0);
-        return getStockTone(qty, Number(m.minimumStock)) === band.key;
-      });
-      if (bandItems.length === 0) return null;
-      const expanded = !collapsedBands.has(band.key);
-      const allBand = bandItems.every((m) => selected.has(m.id));
-      const someBand = !allBand && bandItems.some((m) => selected.has(m.id));
+  function moveColumn(from: MaterialColumnKey, to: MaterialColumnKey) {
+    if (from === to || !onColumnOrderChange) return;
+    const target = columnOrder.indexOf(to);
+    const next = columnOrder.filter((key) => key !== from);
+    next.splice(target, 0, from);
+    onColumnOrderChange(next);
+  }
+
+  function handleGripKey(
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    key: MaterialColumnKey,
+  ) {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const neighbour = columns[columns.indexOf(key) + (event.key === "ArrowLeft" ? -1 : 1)];
+    if (!neighbour) return;
+    const grip = event.currentTarget;
+    moveColumn(key, neighbour);
+    // Reordering moves the header in the DOM, which can drop keyboard focus.
+    requestAnimationFrame(() => grip.focus());
+  }
+
+  const columnLabel: Record<MaterialColumnKey, string> = {
+    material: "วัสดุ",
+    flow: "การไหลของสต็อก",
+    status: "สถานะ",
+    next: "งานถัดไป",
+    place: "จัดเก็บ",
+    received: stockByMaterialId ? "รับเข้าล่าสุด" : "สร้าง / แก้ไข",
+    level: "ระดับสต็อก",
+  };
+
+  function headerContent(key: MaterialColumnKey): ReactNode {
+    if (key === "material") {
       return (
-        <React.Fragment key={band.key}>
-          <DataTableGroupHeaderRow
-            colSpan={colSpan}
-            label={band.label}
-            badgeVariant={band.badgeVariant}
-            count={bandItems.length}
-            unitLabel={mode === "raw" ? "คู่แปรรูป" : "รายการ"}
-            expanded={expanded}
-            onToggle={() => toggleBand(band.key)}
-            selectable
-            checked={allBand ? true : someBand ? "indeterminate" : false}
-            onCheckedChange={(checked) => toggleBandSelection(bandItems, checked)}
-            meta={<span className="text-fg-muted">{band.hint}</span>}
-          />
-          {expanded && bandItems.map(renderRow)}
-        </React.Fragment>
+        <span className="flex items-center gap-2">
+          <SortableButton label={mode === "raw" ? "รหัสต้นทาง" : "รหัส"} field="code" />
+          <span className="text-border-strong" aria-hidden="true">
+            /
+          </span>
+          <SortableButton label="ชื่อ" field="name" />
+        </span>
       );
-    });
+    }
+    if (key === "level") return <SortableButton label={columnLabel.level} field="currentStock" />;
+    if (key === "received") {
+      return (
+        <SortableButton
+          label={columnLabel.received}
+          field={stockByMaterialId ? "lastReceivedAt" : "createdAt"}
+        />
+      );
+    }
+    return <span className="whitespace-nowrap">{columnLabel[key]}</span>;
+  }
+
+  function cellContent(key: MaterialColumnKey, material: Material): ReactNode {
+    const flowMeta = flowById?.get(material.id);
+    const balance = stockByMaterialId?.[material.id];
+    const quantity = balance ? Number(balance.quantity) : 0;
+    const tone = stockByMaterialId
+      ? getStockTone(quantity, Number(material.minimumStock))
+      : "primary";
+    const shape = rawShapeMeta(material.materialType);
+    const isRaw = flowMeta?.flow === "raw";
+    const isInternal =
+      flowMeta?.flow === "internal" || material.locationType === "internal";
+
+    switch (key) {
+      case "material":
+        return (
+          <div className="flex items-center gap-3">
+            <MaterialThumbnail material={material} onPreview={onPreview} />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onViewDetails(material)}
+                  className={cn(CODE_LINK, "break-all text-left text-[13px]")}
+                  aria-label={`ดูรายละเอียดวัสดุ ${material.code}`}
+                >
+                  {material.code}
+                </button>
+                {isRaw && <Badge variant="info">{shape.label}</Badge>}
+                {material.type && material.type !== "PC" && (
+                  <MaterialTypeTag material={material} />
+                )}
+                {!material.isActive && <Badge variant="neutral">ไม่ใช้งาน</Badge>}
+              </div>
+              <p className="max-w-36 truncate text-xs text-fg-muted" title={material.name}>
+                {material.name}
+              </p>
+            </div>
+          </div>
+        );
+
+      case "flow": {
+        if (isRaw) {
+          const output = flowMeta?.outputMaterial ?? null;
+          const outputRef = output ?? material.processingMaterial ?? null;
+          if (!outputRef) return <Badge variant="warning">ยังไม่ผูกชิ้นงานปลายทาง</Badge>;
+          const outputBalance = stockByMaterialId?.[outputRef.id];
+          return (
+            <CellLines
+              wrap
+              top={
+                <>
+                  แปรรูปเป็น{" "}
+                  {output ? (
+                    <button type="button" onClick={() => onViewDetails(output)} className={CODE_LINK}>
+                      {outputRef.code}
+                    </button>
+                  ) : (
+                    <span className="font-mono text-primary">{outputRef.code}</span>
+                  )}
+                </>
+              }
+              bottom={[
+                material.ratio ? `1 ${shape.unitTh} → ${formatNumber(material.ratio)} ชิ้น` : null,
+                stockByMaterialId
+                  ? `ชิ้นงานคงเหลือ ${formatNumber(Number(outputBalance?.quantity ?? 0))}`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            />
+          );
+        }
+        if (flowMeta?.flow === "internal") {
+          return (
+            <CellLines
+              top="ผลิตภายใน"
+              bottom={
+                canViewBom
+                  ? flowMeta.hasBom
+                    ? "ผูก BOM แล้ว"
+                    : "ยังไม่ผูก BOM"
+                  : "เติมสต็อกจากใบสั่งผลิตภายใน"
+              }
+            />
+          );
+        }
+        if (flowMeta?.origin === "processed") {
+          const source = flowMeta.sourceRawMaterial;
+          return (
+            <CellLines
+              top="หลังแปรรูป"
+              bottom={
+                source ? (
+                  <>
+                    จาก{" "}
+                    <button type="button" onClick={() => onViewDetails(source)} className={CODE_LINK}>
+                      {source.code}
+                    </button>
+                  </>
+                ) : (
+                  "สต็อกจากเมนูแปรรูปวัตถุดิบ"
+                )
+              }
+            />
+          );
+        }
+        return (
+          <CellLines
+            top="ซื้อเข้าตรง"
+            bottom={
+              material.packingQuantity
+                ? `${formatNumber(material.packingQuantity)} / กล่อง`
+                : undefined
+            }
+          />
+        );
+      }
+
+      case "status": {
+        const health = getStockHealthLabel(tone);
+        return (
+          <Badge variant={health.variant} dot className="whitespace-nowrap">
+            {health.label}
+          </Badge>
+        );
+      }
+
+      case "next": {
+        if (!material.isActive) return <span className="text-xs text-fg-muted">—</span>;
+        const receivable = isReceivable ? isReceivable(material) : true;
+        const processable = !!onProcess && (isRaw || flowMeta?.origin === "processed");
+        // A raw source with enough stock is ready to cut; otherwise restock first.
+        const step = isInternal && !receivable
+          ? { label: "แผนผลิต", icon: ClipboardList, run: onReceive }
+          : processable && (!receivable || (isRaw && tone === "primary"))
+            ? { label: "แปรรูป", icon: Scissors, run: onProcess! }
+            : receivable
+              ? { label: "รับเข้า", icon: Plus, run: onReceive }
+              : null;
+        if (!step) return <span className="text-xs text-fg-muted">—</span>;
+        const Icon = step.icon;
+        return (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className={cn("h-8 gap-1.5 whitespace-nowrap px-2 font-semibold", NEXT_STEP_TONE[tone])}
+            onClick={() => step.run(material)}
+            aria-label={`${step.label} ${material.code}`}
+          >
+            <Icon className="size-3.5" aria-hidden="true" />
+            {step.label}
+          </Button>
+        );
+      }
+
+      case "place": {
+        const point = loadingPointLabel(material);
+        return (
+          <CellLines
+            width="max-w-28"
+            top={point !== "—" ? point : locationTypeLabel(material)}
+            bottom={isInternal ? processLineLabel(material) : supplierNames(material)}
+          />
+        );
+      }
+
+      case "received":
+        if (!stockByMaterialId) {
+          return (
+            <CellLines
+              top={formatDate(material.createdAt)}
+              bottom={`แก้ไข ${formatDate(material.updatedAt)}`}
+            />
+          );
+        }
+        if (!balance?.lastReceivedAt) return <span className="text-xs text-fg-muted">ยังไม่เคยรับเข้า</span>;
+        return (
+          <div className="flex items-start gap-1.5">
+            <Clock3 className="mt-0.5 size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
+            <CellLines
+              width="max-w-24"
+              top={<span className="font-normal text-fg-secondary">{formatDate(balance.lastReceivedAt)}</span>}
+              bottom={balance.lastReceivedBy ? `โดย ${balance.lastReceivedBy}` : undefined}
+            />
+          </div>
+        );
+
+      case "level":
+        return (
+          <StockProgressCell
+            quantity={quantity}
+            minimumStock={Number(material.minimumStock)}
+            unit={isRaw ? shape.unitTh : unitLabel(material)}
+            className="min-w-28"
+          />
+        );
+    }
   }
 
   const bulkActionsNode =
@@ -1254,34 +1412,6 @@ function MaterialPcSelectableTable({
 
   return (
     <div className="flex flex-col gap-2">
-      {!footerProps && selected.size > 0 && (
-        <div className="flex items-center justify-between rounded-lg border border-primary/30 bg-primary-soft px-3 py-2 text-sm text-primary">
-          <span>เลือกแล้ว {selected.size} รายการ</span>
-          <div className="flex items-center gap-1">
-            {canDelete && onDeletePermanent && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setBulkDeleteOpen(true)}
-                className="h-7 gap-1 px-2 text-danger hover:text-danger"
-              >
-                <Trash2 className="size-3.5" aria-hidden="true" />
-                ลบที่เลือก
-              </Button>
-            )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setSelected(new Set())}
-              className="h-7 px-2 text-primary hover:text-primary"
-            >
-              ล้างการเลือก
-            </Button>
-          </div>
-        </div>
-      )}
       {bulkDeleteOpen && (
         <MaterialPcBulkDeleteDialog
           materials={materials.filter((m) => selected.has(m.id))}
@@ -1300,753 +1430,100 @@ function MaterialPcSelectableTable({
           embedded ? "border-t border-border" : "rounded-lg border border-border",
         )}
       >
-        {mode === "raw" ? (
-          <Table className="min-w-[940px]">
-            <TableHeader className="sticky top-0 z-20 bg-surface-2 shadow-[0_1px_0_0_var(--border)] [&_th]:h-10">
-              <TableRow>
-                <TableHead className="w-11 min-w-11 bg-surface-2 sm:sticky sm:left-0 sm:z-30">
-                  <Checkbox
-                    checked={
-                      allSelected ? true : someSelected ? "indeterminate" : false
-                    }
-                    onCheckedChange={(checked) => toggleAll(checked === true)}
-                    aria-label="เลือกวัสดุทั้งหมดในหน้านี้"
-                  />
-                </TableHead>
-                <TableHead className="min-w-64 bg-surface-2 sm:sticky sm:left-11 sm:z-30">
-                  <div className="flex items-center gap-2">
-                    <SortableButton label="รหัสต้นทาง" field="code" />
-                    <span className="text-border-strong" aria-hidden="true">
-                      /
-                    </span>
-                    <SortableButton label="ชื่อวัตถุดิบ" field="name" />
-                  </div>
-                </TableHead>
-                {stockByMaterialId && (
-                  <TableHead className="text-right">
-                    <SortableButton label="สต็อกต้นทาง" field="currentStock" />
-                  </TableHead>
-                )}
-                <TableHead>อัตราแปรรูป → ชิ้นงานปลายทาง</TableHead>
-                {stockByMaterialId && (
-                  <TableHead className="text-right">สต็อกชิ้นงาน (PCS)</TableHead>
-                )}
-                <TableHead className="text-right">
-                  <span className="sr-only">การจัดการ</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {wrapRowsWithBands(materials, stockByMaterialId ? 6 : 4, (material) => {
-                const flowMeta = flowById?.get(material.id);
-                const shape = rawShapeMeta(material.materialType);
-                const balance = stockByMaterialId?.[material.id];
-                const rawQty = balance ? Number(balance.quantity) : 0;
-                const output = flowMeta?.outputMaterial ?? null;
-                const outputRef = output ?? material.processingMaterial ?? null;
-                const outBalance =
-                  outputRef && stockByMaterialId
-                    ? stockByMaterialId[outputRef.id]
-                    : undefined;
-                const outQty = outBalance ? Number(outBalance.quantity) : 0;
-                const outMin = output ? Number(output.minimumStock) : 0;
-                const isSelected = selected.has(material.id);
-                const rowSurface = isSelected
-                  ? "bg-primary-soft"
-                  : "bg-surface group-hover:bg-surface-2";
-
-                return (
-                  <TableRow
-                    key={material.id}
-                    data-state={isSelected ? "selected" : undefined}
-                    className="group hover:bg-surface-2/70"
-                  >
-                    <TableCell
-                      className={cn(
-                        "w-11 min-w-11 sm:sticky sm:left-0 sm:z-10",
-                        rowSurface,
-                      )}
-                    >
-                      <Checkbox
-                        checked={isSelected}
-                        onCheckedChange={(checked) =>
-                          toggleOne(material.id, checked === true)
-                        }
-                        aria-label={`เลือกวัสดุ ${material.name}`}
-                      />
-                    </TableCell>
-                    <TableCell
-                      className={cn(
-                        "min-w-64 max-w-96 py-2.5 sm:sticky sm:left-11 sm:z-10",
-                        rowSurface,
-                      )}
-                    >
-                      <div className="flex items-center gap-3">
-                        <MaterialThumbnail
-                          material={material}
-                          onPreview={onPreview}
-                        />
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => onViewDetails(material)}
-                              className="break-all text-left font-mono text-[13px] font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                              aria-label={`ดูรายละเอียดวัสดุ ${material.code}`}
-                            >
-                              {material.code}
-                            </button>
-                            <Badge variant="info">{shape.label}</Badge>
-                            {material.type && material.type !== "PC" && (
-                              <MaterialTypeTag material={material} />
-                            )}
-                            {!material.isActive && (
-                              <Badge variant="neutral">ไม่ใช้งาน</Badge>
-                            )}
-                          </div>
-                          <p
-                            className="max-w-72 truncate text-sm font-medium text-fg"
-                            title={material.name}
-                          >
-                            {material.name}
-                          </p>
-                          <p
-                            className="max-w-72 truncate text-xs text-fg-muted"
-                            title={supplierNames(material)}
-                          >
-                            ซัพฯ: {supplierNames(material)}
-                          </p>
-                        </div>
-                      </div>
-                    </TableCell>
-
-                    {stockByMaterialId && (
-                      <TableCell className="whitespace-nowrap">
-                        <StockProgressCell
-                          quantity={rawQty}
-                          minimumStock={Number(material.minimumStock)}
-                          unit={shape.unitTh}
-                        />
-                      </TableCell>
-                    )}
-
-                    <TableCell className="min-w-64 py-2.5">
-                      {outputRef ? (
-                        <div className="flex flex-col gap-1">
-                          <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                            <span className="inline-flex items-center gap-1 rounded-md bg-primary-soft px-2 py-0.5 font-medium text-primary">
-                              <Scissors className="size-3" aria-hidden="true" />
-                              {material.ratio
-                                ? `1 ${shape.unitTh} → ${formatNumber(material.ratio)} ชิ้น`
-                                : "แปรรูป"}
-                            </span>
-                            {outputRef.packingQuantity && (
-                              <span className="text-fg-muted">
-                                · บรรจุ {formatNumber(outputRef.packingQuantity)}/กล่อง
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <ArrowRight
-                              className="size-3.5 shrink-0 text-fg-muted"
-                              aria-hidden="true"
-                            />
-                            {output ? (
-                              <button
-                                type="button"
-                                onClick={() => onViewDetails(output)}
-                                className="font-mono text-xs font-semibold text-primary underline-offset-4 hover:underline"
-                              >
-                                {outputRef.code}
-                              </button>
-                            ) : (
-                              <span className="font-mono text-xs font-semibold text-primary">
-                                {outputRef.code}
-                              </span>
-                            )}
-                            <span
-                              className="max-w-48 truncate text-xs text-fg-secondary"
-                              title={outputRef.name}
-                            >
-                              {outputRef.name}
-                            </span>
-                          </div>
-                        </div>
-                      ) : (
-                        <Badge variant="warning">ยังไม่ผูกชิ้นงานปลายทาง</Badge>
-                      )}
-                    </TableCell>
-
-                    {stockByMaterialId && (
-                      <TableCell className="whitespace-nowrap">
-                        {outputRef ? (
-                          <StockProgressCell
-                            quantity={outQty}
-                            minimumStock={outMin}
-                            unit={output ? unitLabel(output) : "ชิ้น"}
-                          />
-                        ) : (
-                          <span className="text-xs text-fg-muted">—</span>
-                        )}
-                      </TableCell>
-                    )}
-
-                    <TableCell className="whitespace-nowrap text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        {material.isActive &&
-                          (isReceivable ? isReceivable(material) : true) && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              className="h-8 px-2.5 text-primary"
-                              onClick={() => onReceive(material)}
-                              aria-label={`รับเข้า ${material.code}`}
-                            >
-                              <Plus className="size-4" aria-hidden="true" />
-                              รับเข้า
-                            </Button>
-                          )}
-                        {material.isActive && onProcess && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            className="h-8 px-2.5"
-                            onClick={() => onProcess(material)}
-                            aria-label={`แปรรูป ${material.code}`}
-                          >
-                            <Scissors className="size-3.5" aria-hidden="true" />
-                            แปรรูป
-                          </Button>
-                        )}
-                        <MaterialActions
-                          material={material}
-                          flowMeta={flowMeta}
-                          canEdit={canEdit}
-                          canDelete={canDelete}
-                          onEdit={onEdit}
-                          onToggleStatus={onToggleStatus}
-                          onViewDetails={onViewDetails}
-                          onReceive={onReceive}
-                          onProcess={onProcess}
-                          isReceivable={isReceivable}
-                          onViewReceivingHistory={onViewReceivingHistory}
-                          onViewDisbursementHistory={onViewDisbursementHistory}
-                          onViewBomUsage={onViewBomUsage}
-                          onDeletePermanent={onDeletePermanent}
-                          onPrintQr={onPrintQr}
-                        />
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        ) : mode === "internal" ? (
-          <Table className="min-w-[880px]">
-            <TableHeader className="sticky top-0 z-20 bg-surface-2 shadow-[0_1px_0_0_var(--border)] [&_th]:h-10">
-              <TableRow>
-                <TableHead className="w-11 min-w-11 bg-surface-2 sm:sticky sm:left-0 sm:z-30">
-                  <Checkbox
-                    checked={
-                      allSelected ? true : someSelected ? "indeterminate" : false
-                    }
-                    onCheckedChange={(checked) => toggleAll(checked === true)}
-                    aria-label="เลือกวัสดุทั้งหมดในหน้านี้"
-                  />
-                </TableHead>
-                <TableHead className="min-w-64 bg-surface-2 sm:sticky sm:left-11 sm:z-30">
-                  <div className="flex items-center gap-2">
-                    <SortableButton label="รหัส" field="code" />
-                    <span className="text-border-strong" aria-hidden="true">
-                      /
-                    </span>
-                    <SortableButton label="ชื่อวัสดุภายใน" field="name" />
-                  </div>
-                </TableHead>
-                <TableHead>สูตรผลิต (BOM)</TableHead>
-                <TableHead>สายการผลิต / การจัดเก็บ</TableHead>
-                {stockByMaterialId && (
-                  <TableHead className="text-right">
-                    <SortableButton label="คงเหลือ" field="currentStock" />
-                  </TableHead>
-                )}
-                {stockByMaterialId && <TableHead>สถานะสต็อก</TableHead>}
-                <SortableHead label="อัปเดตล่าสุด" field="createdAt" />
-                <TableHead className="text-right">
-                  <span className="sr-only">การจัดการ</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {wrapRowsWithBands(materials, stockByMaterialId ? 8 : 6, (material) => {
-                const flowMeta = flowById?.get(material.id);
-                const balance = stockByMaterialId?.[material.id];
-                const quantity = balance ? Number(balance.quantity) : 0;
-                const stockHealth = getStockHealthLabel(
-                  getStockTone(quantity, Number(material.minimumStock)),
-                );
-                const isSelected = selected.has(material.id);
-                const rowSurface = isSelected
-                  ? "bg-primary-soft"
-                  : "bg-surface group-hover:bg-surface-2";
-
-                return (
-                  <TableRow
-                    key={material.id}
-                    data-state={isSelected ? "selected" : undefined}
-                    className="group hover:bg-surface-2/70"
-                  >
-                    <TableCell
-                      className={cn(
-                        "w-11 min-w-11 sm:sticky sm:left-0 sm:z-10",
-                        rowSurface,
-                      )}
-                    >
-                      <Checkbox
-                        checked={isSelected}
-                        onCheckedChange={(checked) =>
-                          toggleOne(material.id, checked === true)
-                        }
-                        aria-label={`เลือกวัสดุ ${material.name}`}
-                      />
-                    </TableCell>
-                    <TableCell
-                      className={cn(
-                        "min-w-64 max-w-96 py-2.5 sm:sticky sm:left-11 sm:z-10",
-                        rowSurface,
-                      )}
-                    >
-                      <div className="flex items-center gap-3">
-                        <MaterialThumbnail
-                          material={material}
-                          onPreview={onPreview}
-                        />
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => onViewDetails(material)}
-                              className="break-all text-left font-mono text-[13px] font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            >
-                              {material.code}
-                            </button>
-                            {material.type && material.type !== "PC" && (
-                              <MaterialTypeTag material={material} />
-                            )}
-                            {!material.isActive && (
-                              <Badge variant="neutral">ไม่ใช้งาน</Badge>
-                            )}
-                          </div>
-                          <p
-                            className="max-w-72 truncate text-sm font-medium text-fg"
-                            title={material.name}
-                          >
-                            {material.name}
-                          </p>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      {canViewBom ? (
-                        <button
-                          type="button"
-                          onClick={() => onViewBomUsage(material)}
-                          className="inline-flex items-center gap-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          <Badge variant={flowMeta?.hasBom ? "success" : "warning"}>
-                            {flowMeta?.hasBom ? "ผูก BOM แล้ว" : "ยังไม่ผูก BOM"}
-                          </Badge>
-                        </button>
-                      ) : (
-                        <Badge variant="primary">ผลิตภายใน</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-sm">
-                      <p className="text-fg-secondary">
-                        {processLineLabel(material) !== "—"
-                          ? processLineLabel(material)
-                          : "ยังไม่ระบุสายผลิต"}
-                      </p>
-                      <p className="text-xs text-fg-muted">
-                        {loadingPointLabel(material) !== "—"
-                          ? `จุดเก็บ: ${loadingPointLabel(material)}`
-                          : "ยังไม่ระบุจุดเก็บ"}
-                        {material.packingQuantity
-                          ? ` · ${formatNumber(material.packingQuantity)}/กล่อง`
-                          : ""}
-                      </p>
-                    </TableCell>
-                    {stockByMaterialId && (
-                      <TableCell className="whitespace-nowrap">
-                        <StockProgressCell
-                          quantity={quantity}
-                          minimumStock={Number(material.minimumStock)}
-                          unit={unitLabel(material)}
-                        />
-                      </TableCell>
-                    )}
-                    {stockByMaterialId && (
-                      <TableCell className="whitespace-nowrap">
-                        <Badge variant={stockHealth.variant} dot>
-                          {stockHealth.label}
-                        </Badge>
-                      </TableCell>
-                    )}
-                    <TableCell className="whitespace-nowrap text-sm">
-                      <span
-                        className="text-fg-secondary"
-                        title={`แก้ไขล่าสุด ${formatDateTime(material.updatedAt)}`}
+        <Table className="min-w-[960px] [&_td]:px-2 [&_th]:px-2">
+          <TableHeader className="sticky top-0 z-20 bg-surface shadow-[0_1px_0_0_var(--border)] [&_th]:h-11">
+            <TableRow>
+              <TableHead className="w-11 min-w-11 pl-4">
+                <Checkbox
+                  checked={allSelected ? true : someSelected ? "indeterminate" : false}
+                  onCheckedChange={(checked) => toggleAll(checked === true)}
+                  aria-label="เลือกวัสดุทั้งหมดในหน้านี้"
+                />
+              </TableHead>
+              {columns.map((key) => (
+                <TableHead
+                  key={key}
+                  className={COLUMN_CLASS[key]}
+                  onDragOver={(event) => {
+                    if (draggedColumn.current) event.preventDefault();
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    if (draggedColumn.current) moveColumn(draggedColumn.current, key);
+                    draggedColumn.current = null;
+                  }}
+                >
+                  <div className="flex items-center gap-1.5">
+                    {onColumnOrderChange && (
+                      <button
+                        type="button"
+                        draggable
+                        onDragStart={(event) => {
+                          draggedColumn.current = key;
+                          event.dataTransfer.effectAllowed = "move";
+                          event.dataTransfer.setData("text/plain", key);
+                        }}
+                        onDragEnd={() => {
+                          draggedColumn.current = null;
+                        }}
+                        onKeyDown={(event) => handleGripKey(event, key)}
+                        aria-label={`ย้ายคอลัมน์ ${columnLabel[key]} ลากหรือกดลูกศรซ้ายขวา`}
+                        className="cursor-grab rounded-sm text-fg-muted hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        {formatDate(material.updatedAt)}
-                      </span>
-                      <p className="text-xs text-fg-muted">
-                        สร้าง {formatDate(material.createdAt)}
-                      </p>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        {material.isActive && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            className="h-8 px-2.5 text-primary"
-                            onClick={() => onReceive(material)}
-                          >
-                            <ClipboardList className="size-3.5" aria-hidden="true" />
-                            แผนผลิต
-                          </Button>
-                        )}
-                        <MaterialActions
-                          material={material}
-                          flowMeta={flowMeta}
-                          canEdit={canEdit}
-                          canDelete={canDelete}
-                          onEdit={onEdit}
-                          onToggleStatus={onToggleStatus}
-                          onViewDetails={onViewDetails}
-                          onReceive={onReceive}
-                          onProcess={onProcess}
-                          isReceivable={isReceivable}
-                          onViewReceivingHistory={onViewReceivingHistory}
-                          onViewDisbursementHistory={onViewDisbursementHistory}
-                          onViewBomUsage={onViewBomUsage}
-                          onDeletePermanent={onDeletePermanent}
-                          onPrintQr={onPrintQr}
-                        />
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        ) : (
-          /* Mode C: `normal` & `all` — Supply-Aware Catalog Table */
-          <Table className="min-w-[900px]">
-            <TableHeader className="sticky top-0 z-20 bg-surface-2 shadow-[0_1px_0_0_var(--border)] [&_th]:h-10">
-              <TableRow>
-                <TableHead className="w-11 min-w-11 bg-surface-2 sm:sticky sm:left-0 sm:z-30">
-                  <Checkbox
-                    checked={
-                      allSelected ? true : someSelected ? "indeterminate" : false
-                    }
-                    onCheckedChange={(checked) => toggleAll(checked === true)}
-                    aria-label="เลือกวัสดุทั้งหมดในหน้านี้"
-                  />
-                </TableHead>
-                <TableHead className="min-w-64 bg-surface-2 sm:sticky sm:left-11 sm:z-30">
-                  <div className="flex items-center gap-3">
-                    <SortableButton label="รหัส" field="code" />
-                    <span className="text-border-strong" aria-hidden="true">
-                      /
-                    </span>
-                    <SortableButton label="ชื่อวัสดุ" field="name" />
+                        <GripVertical className="size-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                    {headerContent(key)}
                   </div>
                 </TableHead>
-                <TableHead>ที่มาสต็อก / ซัพพลายเออร์</TableHead>
-                <TableHead>การบรรจุ / จัดเก็บ</TableHead>
-                {stockByMaterialId && (
-                  <TableHead className="text-right">
-                    <SortableButton label="คงเหลือ" field="currentStock" />
-                  </TableHead>
-                )}
-                {stockByMaterialId && <TableHead>สถานะสต็อก</TableHead>}
-                {stockByMaterialId ? (
-                  <SortableHead
-                    label="รับเข้าล่าสุด"
-                    field="lastReceivedAt"
+              ))}
+              <TableHead className="sticky right-0 w-12 bg-surface text-right">
+                <span className="sr-only">ตัวเลือก</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {materials.map((material) => (
+              <TableRow
+                key={material.id}
+                data-state={selected.has(material.id) ? "selected" : undefined}
+                className="group hover:bg-surface-2 data-[state=selected]:bg-primary-soft"
+              >
+                <TableCell className="w-11 min-w-11 pl-4">
+                  <Checkbox
+                    checked={selected.has(material.id)}
+                    onCheckedChange={(checked) => toggleOne(material.id, checked === true)}
+                    aria-label={`เลือกวัสดุ ${material.name}`}
                   />
-                ) : (
-                  <SortableHead label="สร้าง / แก้ไขล่าสุด" field="createdAt" />
-                )}
-                <TableHead className="text-right">
-                  <span className="sr-only">การจัดการ</span>
-                </TableHead>
+                </TableCell>
+                {columns.map((key) => (
+                  <TableCell key={key} className="py-2.5">
+                    {cellContent(key, material)}
+                  </TableCell>
+                ))}
+                <TableCell className="sticky right-0 bg-surface text-right shadow-[inset_0_-1px_0_var(--border)] group-hover:bg-surface-2 group-data-[state=selected]:bg-primary-soft">
+                  <MaterialActions
+                    material={material}
+                    flowMeta={flowById?.get(material.id)}
+                    canEdit={canEdit}
+                    canDelete={canDelete}
+                    onEdit={onEdit}
+                    onToggleStatus={onToggleStatus}
+                    onViewDetails={onViewDetails}
+                    onReceive={onReceive}
+                    onProcess={onProcess}
+                    isReceivable={isReceivable}
+                    onViewReceivingHistory={onViewReceivingHistory}
+                    onViewDisbursementHistory={onViewDisbursementHistory}
+                    onViewBomUsage={onViewBomUsage}
+                    onDeletePermanent={onDeletePermanent}
+                    onPrintQr={onPrintQr}
+                  />
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {wrapRowsWithBands(groups.flatMap((group) => group.members), stockByMaterialId ? 8 : 6, (material) => {
-                const group = groupByMemberId.get(material.id)!;
-                const flowMeta = flowById?.get(material.id);
-                const balance = stockByMaterialId?.[material.id];
-                const quantity = balance ? Number(balance.quantity) : 0;
-                const stockHealth = getStockHealthLabel(
-                  getStockTone(quantity, Number(material.minimumStock)),
-                );
-                const isSelected = selected.has(material.id);
-                const isMain =
-                  group.members.length > 1 && material.id === group.main.id;
-                const isSub =
-                  group.members.length > 1 && material.id !== group.main.id;
-                const rowSurface = isSelected
-                  ? "bg-primary-soft"
-                  : isMain
-                    ? "bg-primary-soft/40 group-hover:bg-primary-soft"
-                    : "bg-surface group-hover:bg-surface-2";
-                const receivable = isReceivable ? isReceivable(material) : true;
-                const isInternal =
-                  flowMeta?.flow === "internal" ||
-                  material.locationType === "internal";
-                const isProcessed =
-                  flowMeta?.origin === "processed" ||
-                  flowMeta?.flow === "raw";
-
-                return (
-                  <TableRow
-                    key={material.id}
-                    data-state={isSelected ? "selected" : undefined}
-                    className={cn(
-                      "group hover:bg-surface-2/70",
-                      isMain && "bg-primary-soft/40 hover:bg-primary-soft",
-                    )}
-                  >
-                    <TableCell
-                      className={cn(
-                        "w-11 min-w-11 sm:sticky sm:left-0 sm:z-10",
-                        rowSurface,
-                      )}
-                    >
-                      <Checkbox
-                        checked={isSelected}
-                        onCheckedChange={(checked) =>
-                          toggleOne(material.id, checked === true)
-                        }
-                        aria-label={`เลือกวัสดุ ${material.name}`}
-                      />
-                    </TableCell>
-                    <TableCell
-                      className={cn(
-                        "min-w-64 max-w-96 py-2.5 sm:sticky sm:left-11 sm:z-10",
-                        rowSurface,
-                      )}
-                    >
-                      <div className={cn("flex items-center gap-3", isSub && "pl-6")}>
-                        {isSub && (
-                          <CornerDownRight
-                            className="size-4 shrink-0 text-primary/60"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <MaterialThumbnail
-                          material={material}
-                          onPreview={onPreview}
-                        />
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => onViewDetails(material)}
-                              className="break-all text-left font-mono text-[13px] font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                              aria-label={`ดูรายละเอียดวัสดุ ${material.code}`}
-                            >
-                              {material.code}
-                            </button>
-                            {material.type && material.type !== "PC" && (
-                              <MaterialTypeTag material={material} />
-                            )}
-                            {group.members.length > 1 && (
-                              <Badge
-                                variant={
-                                  material.id === group.main.id
-                                    ? "primary"
-                                    : "info"
-                                }
-                              >
-                                {material.id === group.main.id ? "Main" : "Sub"}
-                              </Badge>
-                            )}
-                            {!material.isActive && (
-                              <Badge variant="neutral">ไม่ใช้งาน</Badge>
-                            )}
-                          </div>
-                          <p
-                            className="max-w-72 truncate text-sm text-fg"
-                            title={material.name}
-                          >
-                            {material.name}
-                          </p>
-                          {isSub && (
-                            <span className="sr-only">
-                              Material sub ของ {group.main.code}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </TableCell>
-
-                    <TableCell className="py-2.5">
-                      <FlowOriginSummary
-                        material={material}
-                        flowMeta={flowMeta}
-                        canViewBom={canViewBom}
-                        onSelectMaterial={onViewDetails}
-                      />
-                    </TableCell>
-
-                    <TableCell className="whitespace-nowrap text-sm">
-                      <p className="text-fg-secondary">
-                        {material.packingQuantity
-                          ? `${formatNumber(material.packingQuantity)} / กล่อง`
-                          : flowMeta?.flow === "raw" && material.ratio
-                            ? `1 ${rawShapeMeta(material.materialType).unitTh} → ${formatNumber(material.ratio)} ชิ้น`
-                            : "—"}
-                      </p>
-                      <p className="max-w-44 truncate text-xs text-fg-muted">
-                        {loadingPointLabel(material) !== "—"
-                          ? loadingPointLabel(material)
-                          : locationTypeLabel(material)}
-                      </p>
-                    </TableCell>
-
-                    {stockByMaterialId && (
-                      <TableCell className="whitespace-nowrap">
-                        <StockProgressCell
-                          quantity={quantity}
-                          minimumStock={Number(material.minimumStock)}
-                          unit={unitLabel(material)}
-                        />
-                      </TableCell>
-                    )}
-
-                    {stockByMaterialId && (
-                      <TableCell className="whitespace-nowrap">
-                        <Badge variant={stockHealth.variant} dot>
-                          {stockHealth.label}
-                        </Badge>
-                      </TableCell>
-                    )}
-
-                    {stockByMaterialId ? (
-                      <TableCell className="whitespace-nowrap text-sm">
-                        <span className="text-fg-secondary">
-                          {balance?.lastReceivedAt
-                            ? formatDate(balance.lastReceivedAt)
-                            : formatDate(material.updatedAt)}
-                        </span>
-                        {balance?.lastReceivedBy ? (
-                          <p
-                            className="max-w-36 truncate text-xs text-fg-muted"
-                            title={`ผู้รับเข้า ${balance.lastReceivedBy}`}
-                          >
-                            โดย {balance.lastReceivedBy}
-                          </p>
-                        ) : (
-                          <p className="text-xs text-fg-muted">อัปเดต</p>
-                        )}
-                      </TableCell>
-                    ) : (
-                      <TableCell className="whitespace-nowrap text-sm">
-                        <span
-                          className="text-fg-secondary"
-                          title={`สร้างเมื่อ ${formatDateTime(material.createdAt)}`}
-                        >
-                          {formatDate(material.createdAt)}
-                        </span>
-                        <p
-                          className="text-xs text-fg-muted"
-                          title={`แก้ไขล่าสุด ${formatDateTime(material.updatedAt)}`}
-                        >
-                          แก้ไข {formatDate(material.updatedAt)}
-                        </p>
-                      </TableCell>
-                    )}
-
-                    <TableCell className="whitespace-nowrap text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        {material.isActive && receivable && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            className="h-8 px-2.5 text-primary"
-                            onClick={() => onReceive(material)}
-                            aria-label={`รับเข้า ${material.code}`}
-                          >
-                            <Plus className="size-4" aria-hidden="true" />
-                            รับเข้า
-                          </Button>
-                        )}
-                        {material.isActive &&
-                          !receivable &&
-                          isProcessed &&
-                          onProcess && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              className="h-8 px-2.5 text-primary"
-                              onClick={() => onProcess(material)}
-                              aria-label={`แปรรูป ${material.code}`}
-                            >
-                              <Scissors className="size-3.5" aria-hidden="true" />
-                              แปรรูป
-                            </Button>
-                          )}
-                        {material.isActive && !receivable && isInternal && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            className="h-8 px-2.5 text-primary"
-                            onClick={() => onReceive(material)}
-                            aria-label={`แผนผลิต ${material.code}`}
-                          >
-                            <ClipboardList
-                              className="size-3.5"
-                              aria-hidden="true"
-                            />
-                            แผนผลิต
-                          </Button>
-                        )}
-                        <MaterialActions
-                          material={material}
-                          flowMeta={flowMeta}
-                          canEdit={canEdit}
-                          canDelete={canDelete}
-                          onEdit={onEdit}
-                          onToggleStatus={onToggleStatus}
-                          onViewDetails={onViewDetails}
-                          onReceive={onReceive}
-                          onProcess={onProcess}
-                          isReceivable={isReceivable}
-                          onViewReceivingHistory={onViewReceivingHistory}
-                          onViewDisbursementHistory={onViewDisbursementHistory}
-                          onViewBomUsage={onViewBomUsage}
-                          onDeletePermanent={onDeletePermanent}
-                          onPrintQr={onPrintQr}
-                        />
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        )}
+            ))}
+          </TableBody>
+        </Table>
       </div>
       {footerProps && (
         <DataTableFooter
@@ -2057,6 +1534,8 @@ function MaterialPcSelectableTable({
           pageSize={footerProps.limit}
           onPageSizeChange={footerProps.onPageSizeChange}
           onPageChange={footerProps.onPageChange}
+          showPageNumbers
+          note={footerProps.note}
           selectedCount={selected.size}
           onClearSelection={() => setSelected(new Set())}
           bulkActions={bulkActionsNode}
@@ -2075,9 +1554,10 @@ export function MaterialPcCollection({
   mode,
   flowById,
   groupRelated = true,
-  groupByStock = false,
   embedded = false,
   footerProps,
+  columnOrder,
+  onColumnOrderChange,
   collectionHeader,
   view,
   canEdit,
@@ -2095,7 +1575,11 @@ export function MaterialPcCollection({
   onViewBomUsage,
   onDeletePermanent,
   onPrintQr,
-}: MaterialCollectionProps & { footerProps?: CatalogFooterProps }) {
+}: MaterialCollectionProps & {
+  footerProps?: CatalogFooterProps;
+  columnOrder?: MaterialColumnKey[];
+  onColumnOrderChange?: (next: MaterialColumnKey[]) => void;
+}) {
   const [previewTarget, setPreviewTarget] = useState<Material | null>(null);
   const groups = groupRelated
     ? groupMaterials(materials)
@@ -2128,10 +1612,10 @@ export function MaterialPcCollection({
           materials={materials}
           mode={mode}
           flowById={flowById}
-          groupRelated={groupRelated}
-          groupByStock={groupByStock}
           embedded={embedded}
           footerProps={footerProps}
+          columnOrder={columnOrder}
+          onColumnOrderChange={onColumnOrderChange}
           collectionHeader={collectionHeader}
           stockByMaterialId={stockByMaterialId}
           canEdit={canEdit}
@@ -2285,20 +1769,6 @@ type MaterialSortField =
   | "lastReceivedAt"
   | "createdAt";
 
-function SortableHead({
-  label,
-  field,
-}: {
-  label: string;
-  field: MaterialSortField;
-}) {
-  return (
-    <TableHead>
-      <SortableButton label={label} field={field} />
-    </TableHead>
-  );
-}
-
 function SortableButton({
   label,
   field,
@@ -2347,15 +1817,6 @@ function formatDate(value?: string | null): string {
   }).format(new Date(value));
 }
 
-function formatDateTime(value?: string | null): string {
-  if (!value) return "—";
-  return new Intl.DateTimeFormat("th-TH", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Asia/Bangkok",
-  }).format(new Date(value));
-}
-
 export function MaterialPcTable({
   materials,
   mode,
@@ -2381,10 +1842,14 @@ export function MaterialPcTable({
   onPrintQr,
   onPageChange,
   onPageSizeChange,
-  groupByStock = false,
   embedded = false,
+  columnOrder,
+  onColumnOrderChange,
+  footerNote,
 }: {
-  groupByStock?: boolean;
+  columnOrder?: MaterialColumnKey[];
+  onColumnOrderChange?: (next: MaterialColumnKey[]) => void;
+  footerNote?: ReactNode;
   embedded?: boolean;
   materials: Material[];
   mode?: CatalogTab;
@@ -2454,6 +1919,7 @@ export function MaterialPcTable({
     unitWord,
     onPageChange: goToPage,
     onPageSizeChange: changePageSize,
+    note: footerNote,
   };
 
   return (
@@ -2465,9 +1931,10 @@ export function MaterialPcTable({
           mode={mode}
           flowById={flowById}
           groupRelated={groupRelated}
-          groupByStock={groupByStock}
           embedded={embedded}
           footerProps={view === "table" ? footerProps : undefined}
+          columnOrder={columnOrder}
+          onColumnOrderChange={onColumnOrderChange}
           collectionHeader={collectionHeader}
           view={view}
           canEdit={canEdit}
@@ -2497,6 +1964,8 @@ export function MaterialPcTable({
           pageSize={footerProps.limit}
           onPageSizeChange={changePageSize}
           onPageChange={goToPage}
+          showPageNumbers
+          note={footerNote}
         />
       )}
     </div>

@@ -109,7 +109,7 @@ function View({ code, name, from, to }: { code: string; name: string; from: stri
               </div>
             ) : (
               <div className="mt-3 overflow-x-auto rounded-lg border border-border">
-                <Table>
+                <Table reorderable>
                   <TableHeader>
                     <TableRow>
                       <TableHead>วันเวลา</TableHead>

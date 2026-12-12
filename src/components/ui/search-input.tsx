@@ -2,6 +2,7 @@
 
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
 // Presentational search box (icon + accessible label) — debouncing is the
@@ -24,10 +25,10 @@ export function SearchInput({
 }) {
   return (
     <div className={cn("relative", className)}>
-      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted" />
-      <label htmlFor={id} className="sr-only">
+      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Label htmlFor={id} className="sr-only">
         {srLabel}
-      </label>
+      </Label>
       <Input
         id={id}
         value={value}
